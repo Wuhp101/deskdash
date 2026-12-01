@@ -37,9 +37,9 @@ struct ClockPage: View {
                     WeatherLine(weather: feed.weather, size: 15)
                 }
             case .systemMedium:
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .top) {
-                        time(64)
+                        time(56)
                         Spacer(minLength: 6)
                         if let w = feed.weather { WeatherRange(weather: w, size: 12, stacked: true).padding(.top, 6) }
                     }

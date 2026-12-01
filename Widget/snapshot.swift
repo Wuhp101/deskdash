@@ -51,6 +51,7 @@ enum Snapshot {
         PageView(page: page, entry: entry, family: size.0)
             .padding(page == "photos" ? 14 : 16)
             .frame(width: size.1.width, height: size.1.height)
+            .clipped()  // as the widgets themselves are: what does not fit is cut off, and shows here as it would
             .background(PageBackground(entry: entry, page: page))
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .environment(\.colorScheme, .dark)
