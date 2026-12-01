@@ -148,6 +148,16 @@ The limits page reads what each agent itself reports about your plan. deskdash n
 
 A window past its reset time shows as started over until the agent reports again. The numbers are only as fresh as the agent's last reply: usage elsewhere (claude.ai, the ChatGPT apps) shows up after the next one. `deskdash limits` prints what the page would show, with when each window resets and when it would run out at the pace so far. In `config.json`, `limits.claude` and `limits.codex` point elsewhere (`""` leaves one out), `limits.alertBelow` moves the 20% alert, and `limits.jumpOnAlert` turns its jump off.
 
+### On the Mac's desktop
+
+The same numbers can sit on the desktop of any Mac, dock screen or not, as a macOS widget: small (the window closest to running out, the other under it) or medium (both side by side). It reads the same `claude.json` from inside the widget sandbox, which may read that one folder and nothing else, so it works wherever the status line or `claude-usage.sh` keeps that file current. It needs Xcode's SDK and an Apple Development certificate (macOS lists only widgets signed by a developer team):
+
+```bash
+scripts/build-widget.sh
+```
+
+That installs `~/Applications/deskdash Widgets.app`. Open it once, then right-click the desktop → Edit Widgets and search for "deskdash". The widget reads the file every 15 minutes, and at once whenever `claude-usage.sh` writes it. To see its faces without installing, `swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Widget/snapshot.swift -o /tmp/widget-snapshot && /tmp/widget-snapshot DIR` draws each size to PNGs with sample numbers.
+
 ## How token counting works
 
 deskdash reads the logs the agents already keep, and only the token counts in them. There is nothing to set up, and nothing leaves this Mac.

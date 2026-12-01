@@ -27,3 +27,7 @@ mkdir -p "$dir" || exit 1
   | select(.rate_limits | length > 0)' > "$dir/claude.json.tmp" \
   && [ -s "$dir/claude.json.tmp" ] && mv -f "$dir/claude.json.tmp" "$dir/claude.json" && cat "$dir/claude.json" \
   || { rm -f "$dir/claude.json.tmp"; echo "claude-usage.sh: no plan limits in that JSON" >&2; exit 1; }
+
+# The desktop widget (scripts/build-widget.sh), if installed, reads the new numbers now rather than within 15 minutes.
+widgets="$HOME/Applications/deskdash Widgets.app/Contents/MacOS/deskdash-widgets"
+[ -x "$widgets" ] && "$widgets" reload >/dev/null 2>&1 || true
