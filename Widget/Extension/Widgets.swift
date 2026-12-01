@@ -81,8 +81,9 @@ struct RotationProvider: TimelineProvider {
         return pages.isEmpty ? ["clock"] : pages
     }
 
+    /// The page at `date`: a minute each, counted from the last turn by hand (`Turn`).
     static func page(at date: Date, of pages: [String]) -> String {
-        pages[Int(date.timeIntervalSince1970 / seconds) % pages.count]
+        pages[Turn.index(at: date, count: pages.count)]
     }
 
     func placeholder(in context: Context) -> FeedEntry {
@@ -99,9 +100,8 @@ struct RotationProvider: TimelineProvider {
         let now = Date()
         let base = FeedSource.entry(at: now)
         let pages = Self.pages(base.feed)
-        let turn = (now.timeIntervalSince1970 / Self.seconds).rounded(.down) * Self.seconds
-        let entries = (0..<10).map { i -> FeedEntry in
-            let date = i == 0 ? now : Date(timeIntervalSince1970: turn + Double(i) * Self.seconds)
+        let dates = [now] + Turn.boundaries(after: now, count: 9)
+        let entries = dates.map { date -> FeedEntry in
             var e = FeedEntry(date: date, feed: base.feed, cover: base.cover, photo: base.photo)
             e.page = Self.page(at: date, of: pages)
             return e
@@ -110,12 +110,44 @@ struct RotationProvider: TimelineProvider {
     }
 }
 
+/// The widget's left half goes back a page, its right half on: the dock screen's click and arrow keys.
+struct TurnButtons: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(intent: TurnPage(step: -1)) { Color.clear.contentShape(Rectangle()) }
+            Button(intent: TurnPage(step: 1)) { Color.clear.contentShape(Rectangle()) }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Which page of how many, as small dots in the bottom margin.
+struct PageDots: View {
+    let entry: FeedEntry
+
+    var body: some View {
+        let pages = RotationProvider.pages(entry.feed)
+        if pages.count > 1 {
+            HStack(spacing: 4) {
+                ForEach(Array(pages.enumerated()), id: \.offset) { _, page in
+                    Circle()
+                        .fill(page == entry.page ? Palette.text : Palette.faint)
+                        .frame(width: 4, height: 4)
+                }
+            }
+            .offset(y: 11)
+        }
+    }
+}
+
 struct RotatingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "deskdash.rotate", provider: RotationProvider()) { entry in
             FamilyPage(page: entry.page ?? "clock", entry: entry)
+                .overlay { TurnButtons() }
+                .overlay(alignment: .bottom) { PageDots(entry: entry) }
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }
-                .transition(.push(from: .bottom))
+                .transition(.push(from: .trailing))
         }
         .configurationDisplayName(Words.t("deskdash", "deskdash 輪播"))
         .description(Words.t("The dashboard's pages, a minute each, as on the dock screen.",

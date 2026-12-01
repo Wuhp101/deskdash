@@ -56,9 +56,27 @@ mkdir -p "$app/Contents/MacOS" "$appex/Contents/MacOS"
 xcrun swiftc -O -parse-as-library -target "$target" -sdk "$sdk" \
   Widget/Host/*.swift -o "$app/Contents/MacOS/deskdash-widgets"
 # The extension starts at NSExtensionMain, as Xcode links one; started at the WidgetBundle's own main it traps.
-xcrun swiftc -O -parse-as-library -application-extension -target "$target" -sdk "$sdk" \
+# Its App Intent (TurnPage: clicking turns the rotating widget's pages) needs the metadata Xcode would make: the
+# compiler's constant values, then appintentsmetadataprocessor, which writes Metadata.appintents into Resources.
+intents=$out/intents
+rm -rf "$intents"
+mkdir -p "$intents" "$appex/Contents/Resources"
+printf '%s' '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutsProvider","DynamicOptionsProvider"]' \
+  > "$intents/protocols.json"
+for f in Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift; do echo "$PWD/$f"; done > "$intents/sources.txt"
+echo "$PWD/$intents/DeskDashWidgets.swiftconstvalues" > "$intents/consts.txt"
+xcrun swiftc -O -wmo -parse-as-library -application-extension -target "$target" -sdk "$sdk" -module-name DeskDashWidgets \
   -Xlinker -e -Xlinker _NSExtensionMain \
+  -emit-const-values-path "$intents/DeskDashWidgets.swiftconstvalues" \
+  -Xfrontend -const-gather-protocols-file -Xfrontend "$intents/protocols.json" \
   Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift -o "$appex/Contents/MacOS/DeskDashWidgets"
+xcrun appintentsmetadataprocessor --output "$appex/Contents/Resources" \
+  --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")" --module-name DeskDashWidgets \
+  --sdk-root "$sdk" --xcode-version "$(xcodebuild -version | awk '/Build version/ { print $3 }')" \
+  --platform-family macOS --deployment-target 14.0 --target-triple "$target" \
+  --source-file-list "$intents/sources.txt" --swift-const-vals-list "$intents/consts.txt" \
+  --binary-file "$appex/Contents/MacOS/DeskDashWidgets" --quiet-warnings 2>&1 | grep -v "^20.*appintentsmetadataprocessor" || true
+[ -d "$appex/Contents/Resources/Metadata.appintents" ] || { echo "no App Intents metadata: clicks will not turn pages" >&2; }
 cp .build/release/deskdash "$app/Contents/MacOS/deskdash"
 
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"
