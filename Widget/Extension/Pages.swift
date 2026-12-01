@@ -19,53 +19,99 @@ extension WidgetFeed {
 
 // MARK: clock
 
-/// The time, live; the date; the weather; under them the Mac's load in a line.
+/// The time, live; the date; the weather and the day's range; under them the Mac's load in a line. The extra large
+/// size adds what is playing, or else what the agents are doing, in the middle.
 struct ClockPage: View {
     let entry: FeedEntry
     let feed: WidgetFeed
     let family: WidgetFamily
 
     var body: some View {
-        let size: CGFloat = family.isSmall ? 46 : family == .systemMedium ? 64 : family == .systemLarge ? 92 : 120
-        VStack(alignment: .leading, spacing: family.isSmall ? 2 : 6) {
-            Text(entry.date, style: .time)
-                .font(.dash(size))
-                .monospacedDigit()
-                .foregroundStyle(Palette.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .environment(\.locale, Locale(identifier: feed.use24h ? "en-GB" : "en-US"))
-                .padding(.top, family.isSmall ? 0 : -size * 0.12)
-            if family.isSmall {
-                dateText(13)
-                Spacer(minLength: 0)
-                WeatherLine(weather: feed.weather, size: 15)
-            } else if family == .systemLarge {
-                // Too narrow for the date and the weather side by side at this size: a row each, and the day's range.
-                dateText(24)
-                WeatherLine(weather: feed.weather, size: 24)
-                    .padding(.top, 2)
-                if let w = feed.weather { WeatherRange(weather: w).padding(.top, 2) }
-            } else {
-                HStack(alignment: .firstTextBaseline) {
-                    dateText(family == .systemMedium ? 17 : 24)
+        Group {
+            switch family {
+            case .systemSmall:
+                VStack(alignment: .leading, spacing: 2) {
+                    time(46)
+                    dateText(13)
+                    Spacer(minLength: 0)
+                    WeatherLine(weather: feed.weather, size: 15)
+                }
+            case .systemMedium:
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top) {
+                        time(64)
+                        Spacer(minLength: 6)
+                        if let w = feed.weather { WeatherRange(weather: w, size: 12, stacked: true).padding(.top, 6) }
+                    }
+                    HStack(alignment: .firstTextBaseline) {
+                        dateText(17)
+                        Spacer(minLength: 8)
+                        WeatherLine(weather: feed.weather, size: 17)
+                    }
+                    Spacer(minLength: 0)
+                    strip(big: false)
+                }
+            case .systemLarge:
+                VStack(alignment: .leading, spacing: 4) {
+                    time(92)
+                    dateText(24)
+                    WeatherLine(weather: feed.weather, size: 24).padding(.top, 2)
+                    if let w = feed.weather { WeatherRange(weather: w, size: 15).padding(.top, 2) }
                     Spacer(minLength: 8)
-                    WeatherLine(weather: feed.weather, size: family == .systemMedium ? 17 : 24)
+                    if let track = feed.track {
+                        TrackLine(track: track, cover: entry.cover)
+                    } else {
+                        Glance(entry: entry, feed: feed)
+                    }
+                    Spacer(minLength: 8)
+                    strip(big: false)
                 }
-            }
-            if !family.isSmall {
-                if family.isTall, let track = feed.track {
-                    TrackLine(track: track, cover: entry.cover)
-                        .padding(.top, 8)
-                }
-                Spacer(minLength: 0)
-                if let system = feed.system {
-                    StatsStrip(system: system, battery: feed.battery, big: family == .systemExtraLarge)
+            default:
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            time(120)
+                            dateText(26)
+                        }
+                        Spacer(minLength: 12)
+                        VStack(alignment: .trailing, spacing: 6) {
+                            WeatherLine(weather: feed.weather, size: 34)
+                            if let w = feed.weather { WeatherRange(weather: w, size: 17) }
+                        }
+                        .padding(.top, 14)
+                    }
+                    Spacer(minLength: 0)
+                    if let track = feed.track {
+                        TrackLine(track: track, cover: entry.cover)
+                    } else {
+                        Glance(entry: entry, feed: feed)
+                    }
+                    Spacer(minLength: 0)
+                    strip(big: true)
                 }
             }
         }
         .environment(\.timeZone, feed.zone)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func time(_ size: CGFloat) -> some View {
+        Text(entry.date, style: .time)
+            .font(.dash(size))
+            .monospacedDigit()
+            .foregroundStyle(Palette.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .environment(\.locale, Locale(identifier: feed.use24h ? "en-GB" : "en-US"))
+            .padding(.top, family.isSmall ? 0 : -size * 0.12)
+            .fixedSize()
+    }
+
+    @ViewBuilder
+    private func strip(big: Bool) -> some View {
+        if let system = feed.system {
+            StatsStrip(system: system, battery: feed.battery, big: big)
+        }
     }
 
     private func dateText(_ size: CGFloat) -> some View {
@@ -74,6 +120,49 @@ struct ClockPage: View {
             .foregroundStyle(Palette.text)
             .environment(\.locale, feed.locale)
             .lineLimit(1)
+    }
+}
+
+/// While nothing plays: what the agents are doing, and the plan limit closest to running out.
+struct Glance: View {
+    let entry: FeedEntry
+    let feed: WidgetFeed
+
+    var body: some View {
+        let limits = PlanLimits.all(entry).first?.at(entry.date)
+        let tightest = limits?.rows.min { $0.window.left < $1.window.left }
+        VStack(alignment: .leading, spacing: 10) {
+            AgentsLine(sessions: feed.sessions)
+            if let limits, let tightest {
+                HStack(spacing: 8) {
+                    Caption(limits.kind.uppercased(), size: 10)
+                    MiniRow(title: tightest.title, window: tightest.window, now: entry.date)
+                }
+            }
+        }
+    }
+}
+
+/// The agents in a line: how many need you, work, or are done.
+struct AgentsLine: View {
+    let sessions: [WidgetFeed.Session]
+
+    var body: some View {
+        let counts = ["waiting", "working", "done"].compactMap { state -> (String, Int)? in
+            let n = sessions.filter { $0.state == state }.count
+            return n > 0 ? (state, n) : nil
+        }
+        if !counts.isEmpty {
+            HStack(spacing: 18) {
+                ForEach(counts, id: \.0) { state, n in
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 2).fill(Palette.state(state)).frame(width: 4, height: 18)
+                        Text("\(n)").font(.dash(18)).foregroundStyle(Palette.text)
+                        Text(Words.state(state)).font(.dash(13, .heavy)).foregroundStyle(Palette.state(state))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -103,20 +192,30 @@ struct WeatherLine: View {
     }
 }
 
-/// Today's high and low, and the chance of rain.
+/// Today's high and low, and the chance of rain: in a line, or one above the other.
 struct WeatherRange: View {
     let weather: WidgetFeed.Weather
+    var size: CGFloat = 15
+    var stacked = false
 
     var body: some View {
-        let parts = [weather.high.map { Words.t("High ", "最高 ") + "\(Int($0.rounded()))°" },
-                     weather.low.map { Words.t("Low ", "最低 ") + "\(Int($0.rounded()))°" },
-                     weather.rainChance.map { Words.t("Rain ", "降雨 ") + "\(Int($0.rounded()))%" }].compactMap { $0 }
-        if !parts.isEmpty {
-            Text(parts.joined(separator: "  ·  "))
-                .font(.dash(15, .semibold))
-                .foregroundStyle(Palette.secondary)
-                .lineLimit(1)
+        let range = [weather.high.map { Words.t("High ", "最高 ") + "\(Int($0.rounded()))°" },
+                     weather.low.map { Words.t("Low ", "最低 ") + "\(Int($0.rounded()))°" }].compactMap { $0 }
+        let rain = weather.rainChance.map { Words.t("Rain ", "降雨 ") + "\(Int($0.rounded()))%" }
+        Group {
+            if stacked {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(range.joined(separator: " "))
+                    if let rain { Text(rain) }
+                }
+            } else {
+                Text((range + [rain].compactMap { $0 }).joined(separator: "  ·  "))
+            }
         }
+        .font(.dash(size, .semibold))
+        .foregroundStyle(Palette.secondary)
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 
@@ -356,15 +455,21 @@ struct AgentsPage: View {
         } else if family.isSmall {
             small(active, idle: idle)
         } else {
-            let rows = family == .systemMedium ? 3 : family == .systemLarge ? 7 : 7
+            // The ones that want attention first, then, where there is room, the idle ones, newest first and dimmed.
+            let rows = family == .systemMedium ? 3 : 7
+            let idleOnes = feed.sessions.filter { $0.state == "idle" }.sorted { $0.since > $1.since }
+            let shown = Array((active + idleOnes).prefix(rows))
+            let hidden = feed.sessions.count - shown.count
             VStack(alignment: .leading, spacing: family == .systemMedium ? 8 : 11) {
-                ForEach(Array(active.prefix(rows).enumerated()), id: \.offset) { _, s in
+                ForEach(Array(shown.enumerated()), id: \.offset) { _, s in
                     SessionRow(session: s, now: entry.date, big: family == .systemExtraLarge)
+                        .opacity(s.state == "idle" ? 0.55 : 1)
                 }
                 Spacer(minLength: 0)
-                if active.count > rows || idle > 0 {
-                    Text([active.count > rows ? Words.t("\(active.count - rows) more", "還有 \(active.count - rows) 個") : nil,
-                          idle > 0 ? Words.t("\(idle) idle", "\(idle) 個閒置") : nil].compactMap { $0 }.joined(separator: " · "))
+                if hidden > 0 {
+                    let hiddenIdle = idleOnes.count - shown.filter { $0.state == "idle" }.count
+                    Text(hiddenIdle == hidden ? Words.t("\(hidden) more idle", "還有 \(hidden) 個閒置")
+                         : Words.t("\(hidden) more, \(hiddenIdle) of them idle", "還有 \(hidden) 個，其中 \(hiddenIdle) 個閒置"))
                         .font(.dash(11, .medium))
                         .foregroundStyle(Palette.secondary)
                 }
@@ -477,7 +582,7 @@ struct TokensPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            Quiet(title: Words.t("TOKENS", "Token"), message: Words.t("Tokens page is off", "沒有開啟 token 頁"),
+            Quiet(title: Words.t("TOKENS", "Token"), message: Words.t("Counting…", "正在統計 token，約半分鐘"),
                   symbol: "chart.bar")
         }
     }
@@ -590,8 +695,8 @@ struct SystemPage: View {
                     if family == .systemExtraLarge {
                         HStack(spacing: 8) { cpuPanel; tempPanel; memoryPanel; diskPanel }
                     } else {
-                        HStack(spacing: 8) { cpuPanel; tempPanel }
-                        HStack(spacing: 8) { memoryPanel; diskPanel }
+                        HStack(spacing: 8) { cpuPanel; tempPanel }.frame(maxHeight: .infinity)
+                        HStack(spacing: 8) { memoryPanel; diskPanel }.frame(maxHeight: .infinity)
                     }
                     footer(s)
                 }
@@ -622,7 +727,7 @@ struct SystemPage: View {
 
     private func temp(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
         let c = Palette.quality(s.temperature, fair: 70, poor: 90)
-        return block(Words.t("TEMP", "溫度"), s.temperature.map { "\(Int($0.rounded()))" } ?? "–", "°", c,
+        return block(Words.t("TEMP", "溫度"), s.temperature.map { "\(Int($0.rounded()))°" } ?? "–", "", c,
                      s.temperature.map { $0 / 110 }, size)
     }
 
@@ -658,34 +763,66 @@ struct SystemPage: View {
         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
+    /// Each disk: this Mac's own (all its volumes, which share its space) and each attached one, with what is used
+    /// of how much, and under them how fast the disks read and write.
     private func volumes(_ s: WidgetFeed.System) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(s.volumes.prefix(3).enumerated()), id: \.offset) { _, v in
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text(v.name).font(.dash(11)).foregroundStyle(Palette.text)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(v.isInternal ? Words.t("This Mac", "這台 Mac") : v.name)
+                            .font(.dash(12)).foregroundStyle(Palette.text)
                         Spacer(minLength: 4)
                         Text(Words.t("\(Words.bytes(v.free)) free", "剩 \(Words.bytes(v.free))"))
-                            .font(.dash(10, .medium)).foregroundStyle(Palette.secondary)
+                            .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                     }
-                    .lineLimit(1)
                     Meter(value: v.used, color: Palette.quality(v.used, fair: 0.8, poor: 0.92), height: 4)
+                    Text(([v.name] + v.others).joined(separator: "、") + " · "
+                         + Words.bytes(v.total - v.free) + " / " + Words.bytes(v.total))
+                        .font(.dash(10, .medium)).foregroundStyle(Palette.secondary)
+                        .minimumScaleFactor(0.7)
                 }
+                .lineLimit(1)
             }
-            Spacer(minLength: 0)
+            if family.isTall, let reads = s.diskReadHistory, let writes = s.diskWriteHistory, reads.count > 1 {
+                let top = max(1e6, (reads + writes).compactMap { $0 }.max() ?? 0)
+                ZStack {
+                    AreaChart(values: reads, maximum: top, color: Palette.working)
+                    AreaChart(values: writes, maximum: top, color: Palette.waiting)
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                Spacer(minLength: 0)
+            }
+            if s.diskRead != nil || s.diskWrite != nil {
+                HStack(spacing: 10) {
+                    Text(Words.t("Read ", "讀 ") + Words.rate(s.diskRead)).foregroundStyle(Palette.working)
+                    Text(Words.t("Write ", "寫 ") + Words.rate(s.diskWrite)).foregroundStyle(Palette.waiting)
+                }
+                .font(.dash(11, .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
         }
     }
 
+    /// The battery, the load and the network; in the tall sizes the busiest processes on a line of their own.
     private func footer(_ s: WidgetFeed.System) -> some View {
-        let top = s.top.prefix(3).map { "\($0.name) \(Int(($0.cpu * 100).rounded()))%" }
         let power = feed.battery.map { [Words.t("battery", "電池") + " \(Words.percent($0.level)) " + BatteryStyle.note($0)] } ?? []
-        let parts = power + [Words.t("load", "負載") + String(format: " %.1f", s.load), "↓ " + Words.rate(s.download),
-                     "↑ " + Words.rate(s.upload)] + (family.isTall ? top : [])
-        return Text(parts.joined(separator: " · "))
-            .font(.dash(11, .medium))
-            .foregroundStyle(Palette.secondary)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let first = power + [Words.t("load", "負載") + String(format: " %.1f", s.load),
+                             "↓ " + Words.rate(s.download), "↑ " + Words.rate(s.upload)]
+        let top = s.top.prefix(3).map { "\($0.name) \(Int(($0.cpu * 100).rounded()))%" }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(first.joined(separator: " · "))
+            if family.isTall, !top.isEmpty {
+                Text(Words.t("Busiest: ", "最忙：") + top.joined(separator: " · "))
+            }
+        }
+        .font(.dash(11, .medium))
+        .foregroundStyle(Palette.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -22,6 +22,8 @@ extension WidgetFeed {
                          temperatureHistory: wave(60, 45, 8),
                          top: [.init(name: "swift-frontend", cpu: 0.31), .init(name: "Safari", cpu: 0.06),
                                .init(name: "WindowServer", cpu: 0.03)])
+        f.system?.diskReadHistory = wave(60, 1e6, 9e6)
+        f.system?.diskWriteHistory = wave(60, 2e5, 1.5e6)
         f.battery = .init(level: 0.82, charging: false, onPower: false, minutesLeft: 312, lowPower: false)
         f.track = .init(player: "Spotify", title: "Slow Current", artist: "The Quiet Engines", album: "Harbor Lines",
                         duration: 243, playing: true, position: 97, at: now, cover: nil)

@@ -8,7 +8,7 @@
 #   ~/.config/deskdash/config.json              its settings (weather place, tickers, photos), made once from
 #                                               config.example.json's defaults; edit it by hand
 #
-# Everything runs from the home folder, so the widgets keep working with this checkout's drive unplugged.
+# Everything runs from the home folder, so the widgets keep working even when this checkout's volume is not mounted.
 # Then right-click the desktop → Edit Widgets and search for "deskdash".
 #
 #   scripts/build-widget.sh            build, install, and (re)start the feeder

@@ -297,7 +297,7 @@ struct NoFeed: View {
             Text(Words.t("deskdash isn't running", "deskdash 沒有在執行"))
                 .font(.dash(14))
                 .foregroundStyle(Palette.text)
-            Text(Words.t("Start it with scripts/install-service.sh.", "用 scripts/install-service.sh 啟動它。"))
+            Text(Words.t("Install it with scripts/build-widget.sh.", "用 scripts/build-widget.sh 安裝它。"))
                 .font(.dash(11, .medium))
                 .foregroundStyle(Palette.secondary)
         }

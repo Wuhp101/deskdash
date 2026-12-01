@@ -156,7 +156,7 @@ The dashboard's pages also come as macOS desktop widgets, for a Mac without the 
 scripts/build-widget.sh
 ```
 
-That needs Xcode's SDK and an Apple Development certificate (macOS lists only widgets signed by a developer team), and installs three things in the home folder, so the widgets keep working with this checkout's drive unplugged:
+That needs Xcode's SDK and an Apple Development certificate (macOS lists only widgets signed by a developer team), and installs three things in the home folder, so the widgets keep working wherever this checkout lives, even on a volume that is not mounted:
 
 - `~/Applications/deskdash Widgets.app`: the widgets, with deskdash beside them.
 - The LaunchAgent `local.deskdash.widgets`, which runs `deskdash widgets` at login. It gathers what the dashboard would show, writes it to `~/.local/state/deskdash/widgets/feed.json` for the widgets, and does nothing else: no window, menu bar icon, sounds or notifications, and nothing that touches a display (it never keeps the screen awake, dims, or changes the main display; the Mac's own settings decide). It works as little as it can: nothing at all while the displays sleep or the screen is locked, catching up when you are back; on battery, the load sampled every 10 s instead of 2 and the widgets redrawn every 5 minutes (a minute when a session needs you); in Low Power Mode, no live market prices either. It used about 0.5% of a core on power, and about 100 MB.

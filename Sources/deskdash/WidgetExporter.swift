@@ -104,10 +104,11 @@ final class WidgetExporter {
                 thermal: s.thermal.rawValue, memoryUsed: s.memoryUsed, memoryTotal: s.memoryTotal,
                 pressure: Int(s.pressure.rawValue), swapUsed: s.swapUsed, download: s.download, upload: s.upload,
                 diskRead: s.diskRead, diskWrite: s.diskWrite,
-                volumes: s.volumes.map { .init(name: $0.name, isInternal: $0.isInternal, total: $0.total, free: $0.free) },
+                volumes: Self.byDisk(s.volumes),
                 cpuHistory: thin(dash.history.cpu), memoryHistory: thin(dash.history.memory),
                 temperatureHistory: thin(dash.history.temperature),
-                top: dash.topProcesses.map { .init(name: $0.name, cpu: $0.cpu) })
+                top: dash.topProcesses.map { .init(name: $0.name, cpu: $0.cpu) },
+                diskReadHistory: thin(dash.history.diskRead), diskWriteHistory: thin(dash.history.diskWrite))
         }
         if let t = dash.track {
             feed.track = .init(player: t.player.name, title: t.title, artist: t.artist, album: t.album, duration: t.duration,
@@ -138,6 +139,29 @@ final class WidgetExporter {
             return .init(symbol: symbol, price: q.price, change: q.change, funding: q.funding, spark: dash.sparks[symbol] ?? [])
         }
         return feed
+    }
+
+    /// The volumes, one per disk: the volumes of one APFS container (Macintosh HD and another volume on the same SSD)
+    /// share its space, so listing each would show the same free space twice. Named after the first, with the rest.
+    static func byDisk(_ volumes: [VolumeUsage]) -> [WidgetFeed.System.Volume] {
+        var order: [String] = []
+        var groups: [String: [VolumeUsage]] = [:]
+        for v in volumes {
+            var fs = statfs()
+            let device = statfs(v.path, &fs) == 0
+                ? withUnsafePointer(to: &fs.f_mntfromname) { $0.withMemoryRebound(to: CChar.self, capacity: Int(MNAMELEN)) {
+                    String(cString: $0) } }
+                : v.path
+            // /dev/disk3s1s1 and /dev/disk3s7 are both in the container disk3.
+            let disk = device.range(of: #"disk\d+"#, options: .regularExpression).map { String(device[$0]) } ?? device
+            if groups[disk] == nil { order.append(disk) }
+            groups[disk, default: []].append(v)
+        }
+        return order.compactMap { groups[$0] }.map { group in
+            let first = group[0]
+            return .init(name: first.name, isInternal: first.isInternal, total: first.total, free: first.free,
+                         others: group.dropFirst().map(\.name))
+        }
     }
 
     /// The track's cover as cover.jpg, written once per track.

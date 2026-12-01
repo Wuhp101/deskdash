@@ -43,9 +43,26 @@ struct PlanLimits: Equatable {
     let session: UsageWindow?
     let week: UsageWindow?
     let updated: Date
+    /// A plan's weekly limits for one model (Claude's Fable or Opus), beside the one for all models.
+    var models: [ModelWindow] = []
+
+    struct ModelWindow: Equatable {
+        let name: String
+        let window: UsageWindow
+    }
 
     func at(_ now: Date) -> PlanLimits {
-        PlanLimits(kind: kind, plan: plan, session: session?.at(now), week: week?.at(now), updated: updated)
+        PlanLimits(kind: kind, plan: plan, session: session?.at(now), week: week?.at(now), updated: updated,
+                   models: models.map { ModelWindow(name: $0.name, window: $0.window.at(now)) })
+    }
+
+    /// Every window, titled: the 5 hours, the week, then each model's week.
+    var rows: [(title: String, window: UsageWindow)] {
+        var out: [(String, UsageWindow)] = []
+        if let session { out.append((Words.t("LEFT 5H", "5 小時剩餘"), session)) }
+        if let week { out.append((Words.t("LEFT WEEK", "本週剩餘"), week)) }
+        for m in models { out.append((Words.t("\(m.name.uppercased()) WEEK", "\(m.name) 本週剩餘"), m.window)) }
+        return out
     }
 
     static func demo(_ now: Date) -> PlanLimits {
@@ -76,7 +93,18 @@ enum LimitsFile {
         let week = window("seven_day", 7 * 86400)
         guard session != nil || week != nil else { return nil }
         let updated = number(root["updatedAt"]).map { Date(timeIntervalSince1970: $0 > 1e12 ? $0 / 1000 : $0) } ?? Date()
-        return PlanLimits(plan: root["plan"] as? String, session: session, week: week, updated: updated)
+        return PlanLimits(plan: root["plan"] as? String, session: session, week: week, updated: updated,
+                          models: models(root))
+    }
+
+    /// weekly_models, which hooks/claude-usage.sh writes from the desktop app's usage card.
+    static func models(_ root: [String: Any]? = nil) -> [PlanLimits.ModelWindow] {
+        let root = root ?? (try? Data(contentsOf: claude)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        guard let list = root?["weekly_models"] as? [[String: Any]] else { return [] }
+        return list.compactMap { m in
+            guard let name = m["name"] as? String, !name.isEmpty, let used = number(m["used_percentage"]) else { return nil }
+            return .init(name: name, window: UsageWindow(used: used, resetsAt: date(m["resets_at"]), length: 7 * 86400))
+        }
     }
 
     private static func number(_ value: Any?) -> Double? {
@@ -111,7 +139,14 @@ extension PlanLimits {
 
     /// deskdash's feed has every agent's limits; without deskdash running, Claude's file alone still does.
     static func all(_ entry: FeedEntry) -> [PlanLimits] {
-        if let feed = entry.feed, !feed.limits.isEmpty { return feed.limits.map(PlanLimits.init) }
+        if let feed = entry.feed, !feed.limits.isEmpty {
+            // deskdash's feed leaves out the per-model weeks; they come from Claude's file itself.
+            return feed.limits.map { l in
+                var p = PlanLimits(l)
+                if p.kind == "claude" { p.models = LimitsFile.models() }
+                return p
+            }
+        }
         return LimitsFile.read().map { [$0] } ?? []
     }
 }
@@ -232,14 +267,12 @@ struct Header: View {
     }
 }
 
-/// The limits page for one size: Claude's in the small and medium sizes (the agent closest to running out, if it
-/// is not Claude), every agent's in rows in the large ones.
+/// The limits page for one size. Small: the window closest to running out, the next under it. Medium: two windows
+/// side by side (one across the width when there is only one). Large and extra large, one agent: its first window
+/// large, the others beside each other under it, and how the pace compares; two agents, one above the other.
 struct LimitsPage: View {
     let entry: FeedEntry
     let family: WidgetFamily
-
-    private var sessionTitle: String { Words.t("LEFT 5H", "5 小時剩餘") }
-    private var weekTitle: String { Words.t("LEFT WEEK", "本週剩餘") }
 
     var body: some View {
         let all = PlanLimits.all(entry).map { $0.at(entry.date) }
@@ -249,82 +282,126 @@ struct LimitsPage: View {
             case .systemMedium: medium(first)
             default:
                 if all.count == 1 {
-                    medium(first, size: 72)
+                    large(first)
                 } else {
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(Array(all.prefix(2).enumerated()), id: \.offset) { i, limits in
-                        if i > 0 { Rectangle().fill(Palette.faint).frame(height: 1) }
-                        medium(limits)
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(Array(all.prefix(2).enumerated()), id: \.offset) { i, limits in
+                            if i > 0 { Rectangle().fill(Palette.faint).frame(height: 1) }
+                            medium(limits)
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                Text("CLAUDE")
-                    .font(.system(size: 11, weight: .heavy, design: .rounded)).kerning(1)
-                    .foregroundStyle(Palette.secondary)
+                Caption("CLAUDE")
                 Spacer()
                 Text(Words.t("No limits yet", "還沒有額度資料"))
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .font(.dash(15))
                     .foregroundStyle(Palette.text)
                 Text(Words.t("A Claude session in the desktop app writes them.", "在 Claude 桌面版用一次，就會更新。"))
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .font(.dash(11, .medium))
                     .foregroundStyle(Palette.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    /// The window closest to running out large; the other, if reported, as a line under it.
     private func small(_ limits: PlanLimits) -> some View {
-        let windows = [(sessionTitle, limits.session), (weekTitle, limits.week)].compactMap { t, w in w.map { (t, $0) } }
-        let main = windows.min { $0.1.left < $1.1.left } ?? windows[0]
-        let other = windows.first { $0.0 != main.0 }
+        let rows = limits.rows.sorted { $0.window.left < $1.window.left }
         return VStack(alignment: .leading, spacing: 0) {
             Header(limits: limits, now: entry.date)
             Spacer(minLength: 4)
-            WindowBlock(title: main.0, window: main.1, now: entry.date, size: 40)
-            if let other {
-                Spacer(minLength: 6)
-                HStack(spacing: 6) {
-                    Text(other.0)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.secondary)
-                        .fixedSize()
-                    LimitBar(window: other.1, now: entry.date, height: 5)
-                    Text("\(Int(other.1.left.rounded()))%")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.text)
-                        .fixedSize()
-                }
+            WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: 40)
+            ForEach(Array(rows.dropFirst().prefix(2).enumerated()), id: \.offset) { _, row in
+                MiniRow(title: row.title, window: row.window, now: entry.date)
+                    .padding(.top, 6)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// Both windows side by side, as on the dock screen's limits page.
-    /// With only one window reported (the desktop app sometimes leaves out the 5-hour one), that one across the width.
-    private func medium(_ limits: PlanLimits, size: CGFloat = 40) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func medium(_ limits: PlanLimits) -> some View {
+        let rows = limits.rows
+        return VStack(alignment: .leading, spacing: 0) {
             Header(limits: limits, now: entry.date)
             Spacer(minLength: 6)
-            if limits.session == nil || limits.week == nil {
-                WindowBlock(title: limits.session == nil ? weekTitle : sessionTitle,
-                            window: limits.session ?? limits.week, now: entry.date, size: size * 1.2)
-                if size > 40 { Spacer(minLength: 0) }
+            if rows.count == 1 {
+                WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: 48)
+                Spacer(minLength: 0)
             } else {
                 HStack(alignment: .top, spacing: 18) {
-                    WindowBlock(title: sessionTitle, window: limits.session, now: entry.date, size: size)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    WindowBlock(title: weekTitle, window: limits.week, now: entry.date, size: size)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(Array(rows.prefix(2).enumerated()), id: \.offset) { _, row in
+                        WindowBlock(title: row.title, window: row.window, now: entry.date, size: 40)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 Spacer(minLength: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func large(_ limits: PlanLimits) -> some View {
+        let rows = limits.rows
+        let wide = family == .systemExtraLarge
+        return VStack(alignment: .leading, spacing: 0) {
+            Header(limits: limits, now: entry.date)
+            Spacer(minLength: 8)
+            WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: wide ? 84 : 72)
+            if rows.count > 1 {
+                Rectangle().fill(Palette.faint).frame(height: 1).padding(.vertical, 14)
+                HStack(alignment: .top, spacing: 18) {
+                    ForEach(Array(rows.dropFirst().prefix(wide ? 3 : 2).enumerated()), id: \.offset) { _, row in
+                        WindowBlock(title: row.title, window: row.window, now: entry.date, size: 34)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            Spacer(minLength: 8)
+            PaceNote(window: rows[0].window, now: entry.date)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// One window in a line: its name, a thin bar, what is left.
+struct MiniRow: View {
+    let title: String
+    let window: UsageWindow
+    let now: Date
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title).font(.dash(10, .semibold)).foregroundStyle(Palette.secondary).fixedSize()
+            LimitBar(window: window, now: now, height: 5)
+            Text("\(Int(window.left.rounded()))%").font(.dash(11)).monospacedDigit()
+                .foregroundStyle(LimitColor.color(window, now) == Palette.up ? Palette.text : LimitColor.color(window, now))
+                .fixedSize()
+        }
+    }
+}
+
+/// How what is left compares with an even pace (the bar's white tick), in words.
+struct PaceNote: View {
+    let window: UsageWindow
+    let now: Date
+
+    var body: some View {
+        if let elapsed = window.elapsed(now) {
+            let even = 100 * (1 - elapsed)
+            let ahead = Int((window.left - even).rounded())
+            let text = ahead >= 0
+                ? Words.t("At an even pace \(Int(even.rounded()))% would be left: \(ahead)% to spare.",
+                          "照平均速度，現在應剩 \(Int(even.rounded()))%，你多留了 \(ahead)%。")
+                : Words.t("At an even pace \(Int(even.rounded()))% would be left: \(-ahead)% over.",
+                          "照平均速度，現在應剩 \(Int(even.rounded()))%，你多用了 \(-ahead)%。")
+            Text(text)
+                .font(.dash(13, .medium))
+                .foregroundStyle(ahead >= 0 ? Palette.secondary : Palette.waiting)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

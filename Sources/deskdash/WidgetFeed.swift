@@ -76,6 +76,9 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         var memoryHistory: [Double?]
         var temperatureHistory: [Double?]
         var top: [Process]
+        /// The disks' reads and writes over the same 10 minutes, bytes a second (optional: added later).
+        var diskReadHistory: [Double?]? = nil
+        var diskWriteHistory: [Double?]? = nil
 
         var memory: Double { memoryTotal > 0 ? memoryUsed / memoryTotal : 0 }
 
@@ -84,6 +87,23 @@ struct WidgetFeed: Codable, Equatable, Sendable {
             var isInternal: Bool
             var total: Double
             var free: Double
+            /// Other volumes on the same disk, sharing its space.
+            var others: [String] = []
+
+            init(name: String, isInternal: Bool, total: Double, free: Double, others: [String] = []) {
+                (self.name, self.isInternal, self.total, self.free, self.others) = (name, isInternal, total, free, others)
+            }
+
+            // A field added later may be missing from a feed an older deskdash wrote: decode it as empty, rather than
+            // losing the whole feed until deskdash is rebuilt too.
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                name = try c.decode(String.self, forKey: .name)
+                isInternal = try c.decode(Bool.self, forKey: .isInternal)
+                total = try c.decode(Double.self, forKey: .total)
+                free = try c.decode(Double.self, forKey: .free)
+                others = try c.decodeIfPresent([String].self, forKey: .others) ?? []
+            }
             var used: Double { total > 0 ? min(1, max(0, 1 - free / total)) : 0 }
         }
 
