@@ -278,8 +278,8 @@ struct LimitsContent: View {
     let entry: LimitsEntry
     let family: WidgetFamily
 
-    private var sessionTitle: String { Words.t("LEFT 5H", "5 小時") }
-    private var weekTitle: String { Words.t("LEFT WEEK", "本週") }
+    private var sessionTitle: String { Words.t("LEFT 5H", "5 小時剩餘") }
+    private var weekTitle: String { Words.t("LEFT WEEK", "本週剩餘") }
 
     var body: some View {
         if let limits = entry.limits?.at(entry.date) {
