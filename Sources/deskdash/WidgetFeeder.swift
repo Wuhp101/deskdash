@@ -89,7 +89,8 @@ final class WidgetFeeder {
             if n % (thrifty ? 10 : 2) == 0 { stats.sample() }
             tokens.tick()
             limits.tick()
-            if n % 300 == 0 { photos.shown() }  // a new picture every 5 minutes, as if its page had come and gone
+            // A new picture every `photos.widgetMinutes`, as if its page had come and gone.
+            if n % max(30, Int(dash.config.photos.widgetMinutes * 60)) == 0 { photos.shown() }
             photos.tick()
             exporter.tick()
         }

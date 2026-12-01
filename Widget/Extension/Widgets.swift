@@ -121,7 +121,8 @@ struct RotationProvider: AppIntentTimelineProvider {
 
     /// The settings' own market symbols, fetched, for a markets page among `pages`.
     static func markets(_ configuration: RotationSettings, _ pages: [String]) async -> [WidgetFeed.Market]? {
-        let symbols = Quotes.symbols(configuration.symbols)
+        let own = Quotes.symbols(configuration.symbols)
+        let symbols = own.isEmpty ? Quotes.symbols(WidgetPages.read().symbols) : own
         guard pages.contains("markets"), !symbols.isEmpty else { return nil }
         return await Quotes.fetch(symbols)
     }
@@ -179,6 +180,20 @@ struct TurnButtons: View {
     }
 }
 
+/// A small gear in the bottom margin's corner that opens deskdash Widgets' settings (pages, places, photos).
+struct SettingsLink: View {
+    var body: some View {
+        Link(destination: URL(string: "deskdash-widgets://settings")!) {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: 10))
+                .foregroundStyle(Palette.idle)
+                .padding(4)
+                .contentShape(Rectangle())
+        }
+        .offset(x: 8, y: 14)
+    }
+}
+
 /// Which page of how many, as small dots in the bottom margin.
 struct PageDots: View {
     let entry: FeedEntry
@@ -206,6 +221,7 @@ struct RotatingWidget: Widget {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .overlay { TurnButtons(entry: entry) }
                 .overlay(alignment: .bottom) { PageDots(entry: entry) }
+                .overlay(alignment: .bottomTrailing) { SettingsLink() }
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }
                 .transition(.push(from: .trailing))
         }
@@ -281,7 +297,8 @@ struct MarketsProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: MarketSettings, in context: Context) async -> FeedEntry {
         var e = FeedSource.entry(preview: context.isPreview)
-        let symbols = Quotes.symbols(configuration.symbols)
+        let own = Quotes.symbols(configuration.symbols)
+        let symbols = own.isEmpty ? Quotes.symbols(WidgetPages.read().symbols) : own  // the app's, if this widget has none
         if !symbols.isEmpty { e.markets = await Quotes.fetch(symbols) }
         return e
     }

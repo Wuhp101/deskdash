@@ -22,12 +22,25 @@
 	<array>
 		<string>MacOSX</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>local.deskdash.widgets</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>deskdash-widgets</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>deskdash Widgets lists your albums, so you can choose the one its Photos widget shows. It only reads them.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

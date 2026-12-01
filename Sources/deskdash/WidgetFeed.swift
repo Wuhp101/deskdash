@@ -217,6 +217,10 @@ struct WidgetPages: Codable, Equatable, Sendable {
     var order: [String] = WidgetPages.all
     /// The pages left out.
     var off: [String] = []
+    /// Market symbols for the widgets whose own settings name none (Yahoo Finance's way: "2039.HK, AAPL").
+    var symbols: String? = nil
+    /// Whether the agents' pages list idle sessions where there is room.
+    var showIdle: Bool? = nil
 
     /// The pages to show, in order.
     var shown: [String] { order.filter { !off.contains($0) } }

@@ -459,7 +459,8 @@ struct AgentsPage: View {
             // Rows that fit the height at this size; the extra large size has two columns of them rather than bigger type.
             let perColumn = family == .systemMedium ? 3 : 6
             let columns = family == .systemExtraLarge ? 2 : 1
-            let idleOnes = feed.sessions.filter { $0.state == "idle" }.sorted { $0.since > $1.since }
+            let idleOnes = WidgetPages.read().showIdle == false ? []
+                : feed.sessions.filter { $0.state == "idle" }.sorted { $0.since > $1.since }
             let shown = Array((active + idleOnes).prefix(perColumn * columns))
             let hidden = feed.sessions.count - shown.count
             VStack(alignment: .leading, spacing: 8) {

@@ -82,6 +82,7 @@
     "folder": "",                   // e.g. "~/Pictures/deskdash", its subfolders included; "" has no photos page
     "album": "",                    // or an album in the Photos app, by name (e.g. "Favorites"); `deskdash ctl albums` logs them
     "shuffle": true,
+    "widgetMinutes": 5,             // the desktop widgets (deskdash widgets) show a new picture this often
     "fill": false,                  // crop to fill the screen; false shows each whole over a blurred copy of itself
     "clock": true,                  // the time and date in the corner
   },

@@ -163,6 +163,9 @@ struct Config: Codable, Equatable, Sendable {
         /// takes the folder's place. `deskdash ctl albums` logs the names.
         var album = ""
         var shuffle = true
+        /// The desktop widgets (`deskdash widgets`) show a new picture this often; the dock screen, each time its page
+        /// comes round.
+        var widgetMinutes = 5.0
         /// Crop each picture to fill the screen. false shows it whole, over a blurred copy of itself.
         var fill = false
         /// The time and date in the corner.
