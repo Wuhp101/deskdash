@@ -71,57 +71,21 @@ struct PhotoWidget: Widget {
 
 // MARK: rotation
 
-/// What each rotating widget shows, set from its Edit menu (right-click → Edit "deskdash"): whether it turns by
-/// itself and how fast, which pages in which order (a list to add to, take from, and drag into order), and the market
-/// symbols its markets page shows. Every widget on the desktop has its own.
+/// A rotating widget's own settings, from its Edit menu (right-click → Edit "deskdash"): whether it turns by itself,
+/// how fast, and the market symbols its markets page shows. Which pages, in which order, is set for all of them in
+/// deskdash Widgets.app (`WidgetPages`), where a list can be dragged into order.
 struct RotationSettings: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "deskdash pages"
-    static let description = IntentDescription("The pages to turn through, and how long each one stays.")
+    static let description = IntentDescription("Pages and their order: open the deskdash Widgets app.")
 
     @Parameter(title: "Turn pages by themselves", default: true) var auto: Bool
     @Parameter(title: "Each page for", default: .minute) var interval: RotationInterval
-    @Parameter(title: "Pages") var pages: [PageEntity]?
     @Parameter(title: "Market symbols", default: "") var symbols: String
 
     init() {}
 
-    /// The pages in the order set, or every page in the dashboard's order before any is set.
-    var order: [String] {
-        let set = (pages ?? []).map(\.id)
-        return set.isEmpty ? PageEntity.all : set
-    }
-}
-
-/// One of the dashboard's pages, as the rotating widget's page list offers it.
-struct PageEntity: AppEntity {
-    static let all = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Page"
-    static let defaultQuery = PageQuery()
-
-    let id: String
-
-    var name: String {
-        switch id {
-        case "clock": Words.t("Clock and weather", "時鐘天氣")
-        case "music": Words.t("Now playing", "正在播放")
-        case "photos": Words.t("Photos", "照片")
-        case "agents": Words.t("Agents", "代理工作")
-        case "limits": Words.t("Plan limits", "額度")
-        case "tokens": Words.t("Tokens", "Token 用量")
-        case "system": Words.t("System", "系統")
-        default: Words.t("Markets", "市場")
-        }
-    }
-
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
-}
-
-struct PageQuery: EntityQuery {
-    func entities(for identifiers: [String]) async throws -> [PageEntity] {
-        identifiers.filter(PageEntity.all.contains).map(PageEntity.init)
-    }
-
-    func suggestedEntities() async throws -> [PageEntity] { PageEntity.all.map(PageEntity.init) }
+    /// The pages set in deskdash Widgets.app, in order.
+    var order: [String] { WidgetPages.read().shown }
 }
 
 enum RotationInterval: String, AppEnum {
@@ -142,17 +106,17 @@ enum RotationInterval: String, AppEnum {
     }
 }
 
-/// The dashboard's own pages in its order, those chosen in the widget's settings, each for the chosen time. The page
+/// The pages set in deskdash Widgets.app, in their order, each for the time in the widget's settings. The page
 /// follows the clock, counted from the last turn by hand (`Turn`), so a fresh timeline after each reload carries on
 /// the same turn rather than starting over.
 struct RotationProvider: AppIntentTimelineProvider {
     static let drawn: Set<String> = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
 
     /// The pages set, in the order set, that have something to show now (music only while something plays).
-    static func pages(_ feed: WidgetFeed?, order: [String] = PageEntity.all) -> [String] {
+    static func pages(_ feed: WidgetFeed?, order: [String] = WidgetPages.all) -> [String] {
         let showing = Set(feed?.pages ?? [])
         let pages = order.filter { drawn.contains($0) && showing.contains($0) }
-        return pages.isEmpty ? [order.first ?? "clock"] : pages
+        return pages.isEmpty ? ["clock"] : pages
     }
 
     /// The settings' own market symbols, fetched, for a markets page among `pages`.

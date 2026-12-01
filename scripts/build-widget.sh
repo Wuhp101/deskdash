@@ -1,7 +1,10 @@
 #!/bin/sh
 # Builds deskdash's desktop widgets (Widget/) for a Mac without the dock screen, such as a laptop, and installs them:
 #
-#   ~/Applications/deskdash Widgets.app        the widget extension, and deskdash itself beside it
+#   ~/Applications/deskdash Widgets.app        the widget extension, the page settings window, and deskdash itself as
+#                                               a helper app inside it (Contents/Helpers/deskdash Feeder.app): kept
+#                                               apart so macOS does not take the running feeder for the app, which
+#                                               would then not open its window
 #   LaunchAgent local.deskdash.widgets          runs `deskdash widgets` at login: it gathers what the dashboard would
 #                                               show and writes it for the widgets, and does nothing else (no window,
 #                                               menu bar icon or sounds, and it leaves the displays alone)
@@ -54,7 +57,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$appex/Contents/MacOS"
 
 xcrun swiftc -O -parse-as-library -target "$target" -sdk "$sdk" \
-  Widget/Host/*.swift -o "$app/Contents/MacOS/deskdash-widgets"
+  Widget/Host/*.swift Sources/deskdash/WidgetFeed.swift -o "$app/Contents/MacOS/deskdash-widgets"
 # The extension starts at NSExtensionMain, as Xcode links one; started at the WidgetBundle's own main it traps.
 # Its App Intent (TurnPage: clicking turns the rotating widget's pages) needs the metadata Xcode would make: the
 # compiler's constant values, then appintentsmetadataprocessor, which writes Metadata.appintents into Resources.
@@ -77,7 +80,14 @@ xcrun appintentsmetadataprocessor --output "$appex/Contents/Resources" \
   --source-file-list "$intents/sources.txt" --swift-const-vals-list "$intents/consts.txt" \
   --binary-file "$appex/Contents/MacOS/DeskDashWidgets" --quiet-warnings 2>&1 | grep -v "^20.*appintentsmetadataprocessor" || true
 [ -d "$appex/Contents/Resources/Metadata.appintents" ] || { echo "no App Intents metadata: clicks will not turn pages" >&2; }
-cp .build/release/deskdash "$app/Contents/MacOS/deskdash"
+feeder="$app/Contents/Helpers/deskdash Feeder.app"
+mkdir -p "$feeder/Contents/MacOS"
+cp .build/release/deskdash "$feeder/Contents/MacOS/deskdash"
+# deskdash's own Info.plist (its Photos and Local Network reasons) under the helper's name, never in the Dock.
+cp Support/Info.plist "$feeder/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string local.deskdash.widgets.feeder "$feeder/Contents/Info.plist"
+plutil -replace CFBundleName -string "deskdash Feeder" "$feeder/Contents/Info.plist"
+plutil -replace LSBackgroundOnly -bool true "$feeder/Contents/Info.plist"
 
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"
 cp Widget/Extension-Info.plist "$appex/Contents/Info.plist"
@@ -96,7 +106,7 @@ if [ -z "$identity" ]; then
   identity=-
 fi
 codesign --force --sign "$identity" --entitlements Widget/Extension.entitlements "$appex"
-codesign --force --sign "$identity" --identifier local.deskdash.widgets.feeder "$app/Contents/MacOS/deskdash"
+codesign --force --sign "$identity" "$feeder"
 codesign --force --sign "$identity" "$app"
 
 unload
@@ -118,7 +128,7 @@ cat > "$plist" <<EOF
 <dict>
   <key>Label</key><string>$label</string>
   <key>ProgramArguments</key><array>
-    <string>$(xml "$dest/Contents/MacOS/deskdash")</string><string>widgets</string>
+    <string>$(xml "$dest/Contents/Helpers/deskdash Feeder.app/Contents/MacOS/deskdash")</string><string>widgets</string>
     <string>--config</string><string>$(xml "$confdir/config.json")</string>
   </array>
   <key>WorkingDirectory</key><string>$(xml "$confdir")</string>

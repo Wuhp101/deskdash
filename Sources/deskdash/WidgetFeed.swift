@@ -206,3 +206,49 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         return feed
     }
 }
+
+/// Which pages the rotating widgets turn through, and in which order: set in deskdash Widgets.app's window (ticks, drag
+/// to reorder, all or none) and read by every rotating widget. Kept beside the feed, the one folder the widgets read.
+struct WidgetPages: Codable, Equatable, Sendable {
+    static let all = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
+    static let fileName = "pages.json"
+
+    /// Every page, once each, in the order set.
+    var order: [String] = WidgetPages.all
+    /// The pages left out.
+    var off: [String] = []
+
+    /// The pages to show, in order.
+    var shown: [String] { order.filter { !off.contains($0) } }
+
+    static func name(_ page: String, chinese: Bool) -> String {
+        let names: [String: (String, String)] = [
+            "clock": ("Clock and weather", "時鐘天氣"), "music": ("Now playing", "正在播放"), "photos": ("Photos", "照片"),
+            "agents": ("Agents", "代理工作"), "limits": ("Plan limits", "額度"), "tokens": ("Tokens", "Token 用量"),
+            "system": ("System", "系統"), "markets": ("Markets", "市場"),
+        ]
+        let n = names[page] ?? (page, page)
+        return chinese ? n.1 : n.0
+    }
+
+    /// The file's, made whole: a page it does not know of yet goes at the end, one it lists twice or no longer has
+    /// is dropped.
+    static func read() -> WidgetPages {
+        let url = WidgetFeed.directory.appendingPathComponent(fileName)
+        guard let data = try? Data(contentsOf: url), var pages = try? JSONDecoder().decode(WidgetPages.self, from: data)
+        else { return WidgetPages() }
+        var seen = Set<String>()
+        pages.order = pages.order.filter { all.contains($0) && seen.insert($0).inserted }
+        pages.order += all.filter { !seen.contains($0) }
+        pages.off = pages.off.filter(all.contains)
+        return pages
+    }
+
+    func write() throws {
+        let dir = WidgetFeed.directory
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(self).write(to: dir.appendingPathComponent(Self.fileName), options: .atomic)
+    }
+}
