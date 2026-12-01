@@ -90,6 +90,8 @@ plutil -replace CFBundleName -string "deskdash Feeder" "$feeder/Contents/Info.pl
 plutil -replace LSBackgroundOnly -bool true "$feeder/Contents/Info.plist"
 
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"
+mkdir -p "$app/Contents/Resources"
+cp Widget/Icon/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"  # made from Widget/Icon/artwork-1024.png
 cp Widget/Extension-Info.plist "$appex/Contents/Info.plist"
 cp -R Widget/zh-Hant.lproj "$appex/Contents/Resources/"  # the widget settings' words in Chinese
 # A new build number every build: macOS caches the widget list per version, and keeps offering the old widgets otherwise.

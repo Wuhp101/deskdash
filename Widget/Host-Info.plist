@@ -8,6 +8,8 @@
 	<string>deskdash Widgets</string>
 	<key>CFBundleExecutable</key>
 	<string>deskdash-widgets</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.deskdash.widgets</string>
 	<key>CFBundleInfoDictionaryVersion</key>
