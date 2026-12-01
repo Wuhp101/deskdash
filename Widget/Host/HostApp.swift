@@ -300,6 +300,21 @@ struct PagesTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t("Turn pages by themselves", "自動輪播")).font(.headline)
+                    Text(t("Off, every rotating widget holds the page it shows; a click still turns it.",
+                           "關掉時，所有輪播小工具停在目前那一頁，點左右半邊仍可換頁。"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle(t("Turn pages by themselves", "自動輪播"), isOn: Binding(
+                    get: { model.pages.paused != true },
+                    set: { model.pages.paused = $0 ? nil : true; model.savePages() }))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+            }
+            Divider()
             Note(t("Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once.",
                    "勾選輪播小工具要播的頁面，拖曳或用右邊的箭頭調整順序。改了立刻生效。"))
             HStack {

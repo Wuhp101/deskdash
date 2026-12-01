@@ -222,6 +222,8 @@ struct WidgetPages: Codable, Equatable, Sendable {
     var symbols: String? = nil
     /// Whether the agents' pages list idle sessions where there is room.
     var showIdle: Bool? = nil
+    /// Every rotating widget held on its page (the app's switch); each widget's own Edit can also hold just that one.
+    var paused: Bool? = nil
 
     /// The pages to show, in order.
     var shown: [String] { order.filter { !off.contains($0) } }

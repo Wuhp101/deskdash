@@ -86,6 +86,9 @@ struct RotationSettings: WidgetConfigurationIntent {
 
     /// The pages set in deskdash Widgets.app, in order.
     var order: [String] { WidgetPages.read().shown }
+
+    /// Turning by itself: on here, and not paused for every widget in deskdash Widgets.app.
+    var turns: Bool { auto && WidgetPages.read().paused != true }
 }
 
 enum RotationInterval: String, AppEnum {
@@ -137,7 +140,7 @@ struct RotationProvider: AppIntentTimelineProvider {
         e.pages = pages
         e.markets = await Self.markets(configuration, pages)
         e.page = pages[Turn.current("\(context.family)", count: pages.count, every: configuration.interval.seconds,
-                                    auto: configuration.auto, at: e.date)]
+                                    auto: configuration.turns, at: e.date)]
         return e
     }
 
@@ -148,14 +151,14 @@ struct RotationProvider: AppIntentTimelineProvider {
         let pages = Self.pages(base.feed, order: configuration.order)
         let markets = await Self.markets(configuration, pages)
         let key = "\(context.family)"
-        _ = Turn.current(key, count: pages.count, every: every, auto: configuration.auto, at: now)
+        _ = Turn.current(key, count: pages.count, every: every, auto: configuration.turns, at: now)
         // Paused, one entry: the page holds, and only the numbers on it change as the feed does.
-        let dates = [now] + (configuration.auto ? Turn.boundaries(key, after: now, count: 9, every: every) : [])
+        let dates = [now] + (configuration.turns ? Turn.boundaries(key, after: now, count: 9, every: every) : [])
         let entries = dates.map { date -> FeedEntry in
             var e = FeedEntry(date: date, feed: base.feed, cover: base.cover, photo: base.photo)
             e.markets = markets
             e.pages = pages
-            e.page = pages[Turn.index(key, at: date, count: pages.count, every: configuration.auto ? every : .infinity)]
+            e.page = pages[Turn.index(key, at: date, count: pages.count, every: configuration.turns ? every : .infinity)]
             return e
         }
         // Read the feed again at least every 5 minutes, however long the pages stay.
