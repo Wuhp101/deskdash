@@ -1,0 +1,185 @@
+import Foundation
+
+// What the desktop widgets (Widget/) show: the running dashboard's numbers, written as one JSON file by
+// `WidgetExporter` for the widget extension to read. This file is compiled into both, so it uses Foundation only.
+// Nothing here is personal beyond what the dashboard itself shows, and it stays on this Mac.
+
+struct WidgetFeed: Codable, Equatable, Sendable {
+    static let version = 1
+    /// Where it is written, under the real home folder (the widget's sandbox may read this folder and nothing else).
+    static let folder = "/.local/state/deskdash/widgets"
+    static let fileName = "feed.json"
+
+    var version = WidgetFeed.version
+    var written = Date()
+    var chinese = false
+    var use24h = true
+    var timeZone: String?
+    /// The dashboard's pages that have something to show, in its order: what the rotating widget cycles through.
+    var pages: [String] = []
+    var weather: Weather?
+    var indoor: Indoor?
+    var system: System?
+    var track: Track?
+    var sessions: [Session] = []
+    var limits: [Limits] = []
+    var tokens: Tokens?
+    var markets: [Market] = []
+    var photo: Photo?
+    /// A laptop's battery; nil on a Mac without one.
+    var battery: Battery?
+
+    struct Battery: Codable, Equatable, Sendable {
+        var level: Double  // 0...1
+        var charging: Bool
+        var onPower: Bool  // plugged in, charging or not
+        var minutesLeft: Int?  // on battery, macOS's estimate
+        var lowPower: Bool  // Low Power Mode is on
+    }
+
+    struct Weather: Codable, Equatable, Sendable {
+        var place: String
+        var temperature: Double
+        var humidity: Double
+        var code: Int
+        var isDay: Bool
+        var symbol: String
+        var high: Double?
+        var low: Double?
+        var rainChance: Double?
+    }
+
+    struct Indoor: Codable, Equatable, Sendable {
+        var temperature: Double?
+        var humidity: Double?
+        var pm25: Double?
+        var co2: Double?
+    }
+
+    struct System: Codable, Equatable, Sendable {
+        var cpu: Double?  // 0...1
+        var cores: Int
+        var load: Double
+        var temperature: Double?  // °C
+        var thermal: Int  // ProcessInfo.ThermalState: 0 nominal ... 3 critical
+        var memoryUsed: Double  // bytes
+        var memoryTotal: Double
+        var pressure: Int  // 1 normal, 2 warning, 4 critical
+        var swapUsed: Double
+        var download: Double?  // bytes a second
+        var upload: Double?
+        var diskRead: Double?
+        var diskWrite: Double?
+        var volumes: [Volume]
+        /// The last 10 minutes, one point every 10 s, oldest first.
+        var cpuHistory: [Double?]
+        var memoryHistory: [Double?]
+        var temperatureHistory: [Double?]
+        var top: [Process]
+
+        var memory: Double { memoryTotal > 0 ? memoryUsed / memoryTotal : 0 }
+
+        struct Volume: Codable, Equatable, Sendable {
+            var name: String
+            var isInternal: Bool
+            var total: Double
+            var free: Double
+            var used: Double { total > 0 ? min(1, max(0, 1 - free / total)) : 0 }
+        }
+
+        struct Process: Codable, Equatable, Sendable {
+            var name: String
+            var cpu: Double
+        }
+    }
+
+    struct Track: Codable, Equatable, Sendable {
+        var player: String  // "Music" or "Spotify"
+        var title: String
+        var artist: String
+        var album: String
+        var duration: Double?
+        var playing: Bool
+        var position: Double  // seconds in, at `at`
+        var at: Date
+        var cover: String?  // a file beside feed.json
+
+        /// When the track started, if it plays on from `position`: what a live progress bar counts from.
+        var started: Date { at - position }
+    }
+
+    struct Session: Codable, Equatable, Sendable {
+        var kind: String  // claude, codex, other
+        var name: String
+        var project: String
+        var state: String  // waiting, working, done, idle
+        var since: Date
+        var detail: String?
+    }
+
+    struct Limits: Codable, Equatable, Sendable {
+        var kind: String
+        var plan: String?
+        var session: Window?
+        var week: Window?
+        var updated: Date
+
+        struct Window: Codable, Equatable, Sendable {
+            var used: Double  // percent
+            var resetsAt: Date?
+            var length: Double  // seconds
+        }
+    }
+
+    struct Tokens: Codable, Equatable, Sendable {
+        var today: Int
+        /// Today's tokens by agent: claude, codex, gemini, muse.
+        var byAgent: [String: Int]
+        var week: Int  // the last 7 days, today included
+        var month: Int  // the last 30
+        var allTime: Int
+        var streak: Int
+        /// Each day's total, oldest first, ending today: 20 weeks, for the heatmap.
+        var days: [Int]
+        /// Today's weekday, 0 Sunday ... 6 Saturday, to lay the heatmap's columns out by week.
+        var todayWeekday: Int
+        /// The heatmap's top row (0 Sunday, 1 Monday).
+        var weekStart: Int
+    }
+
+    struct Market: Codable, Equatable, Sendable {
+        var symbol: String
+        var price: Double
+        var change: Double  // since 24 h ago, as a fraction
+        var funding: Double?
+        var spark: [Double]
+    }
+
+    struct Photo: Codable, Equatable, Sendable {
+        var file: String  // beside feed.json
+        var taken: Date?
+    }
+
+    /// The real home folder: inside the widget's sandbox NSHomeDirectory() is its container.
+    static var home: String {
+        if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir { return String(cString: dir) }
+        return NSHomeDirectory()
+    }
+
+    static var directory: URL { URL(fileURLWithPath: home + folder, isDirectory: true) }
+
+    static func coder() -> (JSONEncoder, JSONDecoder) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        return (encoder, decoder)
+    }
+
+    static func read() -> WidgetFeed? {
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent(fileName)),
+              let feed = try? coder().1.decode(WidgetFeed.self, from: data), feed.version == version
+        else { return nil }
+        return feed
+    }
+}

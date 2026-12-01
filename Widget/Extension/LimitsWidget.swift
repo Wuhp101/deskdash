@@ -38,13 +38,14 @@ struct UsageWindow: Equatable {
 }
 
 struct PlanLimits: Equatable {
+    var kind = "claude"
     let plan: String?
     let session: UsageWindow?
     let week: UsageWindow?
     let updated: Date
 
     func at(_ now: Date) -> PlanLimits {
-        PlanLimits(plan: plan, session: session?.at(now), week: week?.at(now), updated: updated)
+        PlanLimits(kind: kind, plan: plan, session: session?.at(now), week: week?.at(now), updated: updated)
     }
 
     static func demo(_ now: Date) -> PlanLimits {
@@ -98,48 +99,24 @@ enum LimitsFile {
     }
 }
 
-// MARK: timeline
+// MARK: from the feed
 
-struct LimitsEntry: TimelineEntry {
-    let date: Date
-    let limits: PlanLimits?
-}
-
-struct LimitsProvider: TimelineProvider {
-    func placeholder(in context: Context) -> LimitsEntry {
-        LimitsEntry(date: Date(), limits: .demo(Date()))
+extension PlanLimits {
+    init(_ l: WidgetFeed.Limits) {
+        func window(_ w: WidgetFeed.Limits.Window?) -> UsageWindow? {
+            w.map { UsageWindow(used: $0.used, resetsAt: $0.resetsAt, length: $0.length) }
+        }
+        self.init(kind: l.kind, plan: l.plan, session: window(l.session), week: window(l.week), updated: l.updated)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (LimitsEntry) -> Void) {
-        let now = Date()
-        // The gallery shows sample numbers until there are real ones.
-        completion(LimitsEntry(date: now, limits: LimitsFile.read() ?? (context.isPreview ? .demo(now) : nil)))
-    }
-
-    /// One read, then an entry every 5 minutes so "resets in" and the pace tick move; the file is read again after
-    /// 15 minutes, or at once when `deskdash-widgets reload` (hooks/claude-usage.sh calls it) asks.
-    func getTimeline(in context: Context, completion: @escaping (Timeline<LimitsEntry>) -> Void) {
-        let now = Date()
-        let limits = LimitsFile.read()
-        let entries = (0..<12).map { LimitsEntry(date: now + Double($0) * 300, limits: limits) }
-        completion(Timeline(entries: entries, policy: .after(now + 15 * 60)))
+    /// deskdash's feed has every agent's limits; without deskdash running, Claude's file alone still does.
+    static func all(_ entry: FeedEntry) -> [PlanLimits] {
+        if let feed = entry.feed, !feed.limits.isEmpty { return feed.limits.map(PlanLimits.init) }
+        return LimitsFile.read().map { [$0] } ?? []
     }
 }
 
-// MARK: words
-
-enum Words {
-    static let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") ?? false
-
-    static func t(_ en: String, _ zh: String) -> String { chinese ? zh : en }
-
-    static func duration(_ seconds: TimeInterval) -> String {
-        let s = max(0, Int(seconds))
-        let (h, m) = (s / 3600, s % 3600 / 60)
-        if chinese { return h == 0 ? "\(max(m, 1)) 分" : m == 0 ? "\(h) 小時" : "\(h) 小時 \(m) 分" }
-        return h == 0 ? "\(max(m, 1))m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
-    }
-
+extension Words {
     /// "Resets in 1h 42m" within a day, otherwise the weekday and time: "Runs out Fri 14:00".
     static func note(_ w: UsageWindow, _ now: Date) -> String? {
         let runsOut = w.runsOut(now)
@@ -153,27 +130,16 @@ enum Words {
         if wait < 86400 { return (runsOut != nil ? "Runs out in " : "Resets in ") + duration(wait) }
         return (runsOut != nil ? "Runs out " : "Resets ") + at
     }
-
-    static func ago(_ seconds: TimeInterval) -> String {
-        chinese ? "\(duration(seconds))前" : "\(duration(seconds)) ago"
-    }
 }
 
 // MARK: views
 
-enum Palette {
-    static let text = Color(white: 0.96)
-    static let secondary = Color(white: 0.62)
-    static let track = Color(white: 0.22)
-    static let up = Color(red: 0.19, green: 0.84, blue: 0.35)
-    static let waiting = Color(red: 1.0, green: 0.7, blue: 0.0)
-    static let down = Color(red: 1.0, green: 0.3, blue: 0.26)
-
+enum LimitColor {
     /// Green with room to spare, amber when it runs out before the reset or is under 20% left, red under 10%.
     static func color(_ w: UsageWindow, _ now: Date) -> Color {
-        if w.left < 10 { return down }
-        if w.left < 20 || w.runsOut(now) != nil { return waiting }
-        return up
+        if w.left < 10 { return Palette.down }
+        if w.left < 20 || w.runsOut(now) != nil { return Palette.waiting }
+        return Palette.up
     }
 }
 
@@ -187,8 +153,8 @@ struct LimitBar: View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .leading) {
-                Capsule().fill(Palette.track)
-                Capsule().fill(Palette.color(window, now))
+                Capsule().fill(Palette.faint)
+                Capsule().fill(LimitColor.color(window, now))
                     .frame(width: max(height, width * window.left / 100))
                     .widgetAccentable()
                 if let elapsed = window.elapsed(now) {
@@ -212,7 +178,7 @@ struct WindowBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let window {
-                let color = Palette.color(window, now)
+                let color = LimitColor.color(window, now)
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("\(Int(window.left.rounded()))%")
                         .font(.system(size: size, weight: .bold, design: .rounded))
@@ -237,7 +203,7 @@ struct WindowBlock: View {
                     .foregroundStyle(Palette.secondary)
                 Text(Words.t("Not reported", "沒有回報"))
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(Palette.track)
+                    .foregroundStyle(Palette.faint)
             }
         }
         .lineLimit(1)
@@ -250,7 +216,7 @@ struct Header: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("CLAUDE" + (limits.plan.map { " " + $0.uppercased() } ?? ""))
+            Text(limits.kind.uppercased() + (limits.plan.map { " " + $0.uppercased() } ?? ""))
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .kerning(1)
                 .foregroundStyle(Palette.secondary)
@@ -266,26 +232,33 @@ struct Header: View {
     }
 }
 
-struct LimitsWidgetView: View {
-    let entry: LimitsEntry
-    @Environment(\.widgetFamily) private var family
-
-    var body: some View { LimitsContent(entry: entry, family: family) }
-}
-
-/// The widget's face for one size; apart from LimitsWidgetView so `snapshot` can draw each size.
-struct LimitsContent: View {
-    let entry: LimitsEntry
+/// The limits page for one size: Claude's in the small and medium sizes (the agent closest to running out, if it
+/// is not Claude), every agent's in rows in the large ones.
+struct LimitsPage: View {
+    let entry: FeedEntry
     let family: WidgetFamily
 
     private var sessionTitle: String { Words.t("LEFT 5H", "5 小時剩餘") }
     private var weekTitle: String { Words.t("LEFT WEEK", "本週剩餘") }
 
     var body: some View {
-        if let limits = entry.limits?.at(entry.date) {
+        let all = PlanLimits.all(entry).map { $0.at(entry.date) }
+        if let first = all.first {
             switch family {
-            case .systemSmall: small(limits)
-            default: medium(limits)
+            case .systemSmall: small(first)
+            case .systemMedium: medium(first)
+            default:
+                if all.count == 1 {
+                    medium(first, size: 72)
+                } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Array(all.prefix(2).enumerated()), id: \.offset) { i, limits in
+                        if i > 0 { Rectangle().fill(Palette.faint).frame(height: 1) }
+                        medium(limits)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
             }
         } else {
             VStack(alignment: .leading, spacing: 6) {
@@ -334,47 +307,24 @@ struct LimitsContent: View {
 
     /// Both windows side by side, as on the dock screen's limits page.
     /// With only one window reported (the desktop app sometimes leaves out the 5-hour one), that one across the width.
-    private func medium(_ limits: PlanLimits) -> some View {
+    private func medium(_ limits: PlanLimits, size: CGFloat = 40) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Header(limits: limits, now: entry.date)
             Spacer(minLength: 6)
             if limits.session == nil || limits.week == nil {
                 WindowBlock(title: limits.session == nil ? weekTitle : sessionTitle,
-                            window: limits.session ?? limits.week, now: entry.date, size: 48)
+                            window: limits.session ?? limits.week, now: entry.date, size: size * 1.2)
+                if size > 40 { Spacer(minLength: 0) }
             } else {
                 HStack(alignment: .top, spacing: 18) {
-                    WindowBlock(title: sessionTitle, window: limits.session, now: entry.date, size: 40)
+                    WindowBlock(title: sessionTitle, window: limits.session, now: entry.date, size: size)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    WindowBlock(title: weekTitle, window: limits.week, now: entry.date, size: 40)
+                    WindowBlock(title: weekTitle, window: limits.week, now: entry.date, size: size)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Spacer(minLength: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-}
-
-// MARK: widget
-
-struct LimitsWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "deskdash.limits", provider: LimitsProvider()) { entry in
-            LimitsWidgetView(entry: entry)
-                .containerBackground(for: .widget) { Color.black }
-        }
-        .configurationDisplayName(Words.t("Claude limits", "Claude 額度"))
-        .description(Words.t("What is left of Claude's plan limits, as on deskdash's limits page.",
-                             "Claude 方案還剩多少額度，和 deskdash 的額度頁一樣。"))
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
-#if !SNAPSHOT
-@main
-#endif
-struct DeskDashWidgets: WidgetBundle {
-    var body: some Widget {
-        LimitsWidget()
     }
 }

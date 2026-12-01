@@ -1,12 +1,47 @@
 #!/bin/sh
-# Builds deskdash's desktop widgets (Widget/) and installs them as ~/Applications/deskdash Widgets.app: a small app
-# that carries the WidgetKit extension. Then right-click the desktop → Edit Widgets and search for "deskdash".
+# Builds deskdash's desktop widgets (Widget/) for a Mac without the dock screen, such as a laptop, and installs them:
 #
-# Needs Xcode's macOS SDK (WidgetKit), but no Xcode project: swiftc builds both parts. macOS only loads a widget signed
+#   ~/Applications/deskdash Widgets.app        the widget extension, and deskdash itself beside it
+#   LaunchAgent local.deskdash.widgets          runs `deskdash widgets` at login: it gathers what the dashboard would
+#                                               show and writes it for the widgets, and does nothing else (no window,
+#                                               menu bar icon or sounds, and it leaves the displays alone)
+#   ~/.config/deskdash/config.json              its settings (weather place, tickers, photos), made once from
+#                                               config.example.json's defaults; edit it by hand
+#
+# Everything runs from the home folder, so the widgets keep working with this checkout's drive unplugged.
+# Then right-click the desktop → Edit Widgets and search for "deskdash".
+#
+#   scripts/build-widget.sh            build, install, and (re)start the feeder
+#   scripts/build-widget.sh --remove   stop the feeder and take the app out (the widget data stays)
+#
+# Needs Xcode's macOS SDK (WidgetKit), but no Xcode project: swiftc builds the widget. macOS only loads a widget signed
 # by a developer team, so it signs with $DESKDASH_WIDGET_SIGN_IDENTITY, or else the first "Apple Development" identity
 # in the keychain. Ad hoc signing builds, but the widget will not show up in the gallery.
 set -eu
 cd "$(dirname "$0")/.."
+
+label=local.deskdash.widgets
+plist=$HOME/Library/LaunchAgents/$label.plist
+domain=gui/$(id -u)
+dest="$HOME/Applications/deskdash Widgets.app"
+confdir=$HOME/.config/deskdash
+logfile=$HOME/Library/Logs/deskdash-widgets.log
+
+unload() {
+  launchctl bootout "$domain/$label" 2>/dev/null || return 0
+  for _ in 1 2 3 4 5 6 7 8 9 10; do  # bootout returns before the job is gone
+    launchctl print "$domain/$label" >/dev/null 2>&1 || return 0
+    sleep 0.5
+  done
+}
+
+if [ "${1:-}" = --remove ]; then
+  unload
+  rm -f "$plist"
+  rm -rf "$dest"
+  echo "Removed $label and $dest."
+  exit 0
+fi
 
 out=.build/widget
 app="$out/deskdash Widgets.app"
@@ -14,6 +49,7 @@ appex="$app/Contents/PlugIns/DeskDashWidgets.appex"
 target="$(uname -m)-apple-macos14.0"
 sdk=$(xcrun --sdk macosx --show-sdk-path)
 
+swift build -c release
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$appex/Contents/MacOS"
 
@@ -22,7 +58,8 @@ xcrun swiftc -O -parse-as-library -target "$target" -sdk "$sdk" \
 # The extension starts at NSExtensionMain, as Xcode links one; started at the WidgetBundle's own main it traps.
 xcrun swiftc -O -parse-as-library -application-extension -target "$target" -sdk "$sdk" \
   -Xlinker -e -Xlinker _NSExtensionMain \
-  Widget/Extension/*.swift -o "$appex/Contents/MacOS/DeskDashWidgets"
+  Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift -o "$appex/Contents/MacOS/DeskDashWidgets"
+cp .build/release/deskdash "$app/Contents/MacOS/deskdash"
 
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"
 cp Widget/Extension-Info.plist "$appex/Contents/Info.plist"
@@ -36,12 +73,42 @@ if [ -z "$identity" ]; then
   identity=-
 fi
 codesign --force --sign "$identity" --entitlements Widget/Extension.entitlements "$appex"
+codesign --force --sign "$identity" --identifier local.deskdash.widgets.feeder "$app/Contents/MacOS/deskdash"
 codesign --force --sign "$identity" "$app"
 
-dest="$HOME/Applications/deskdash Widgets.app"
+unload
 mkdir -p "$HOME/Applications"
 rm -rf "$dest"
 ditto "$app" "$dest"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest"
 pluginkit -a "$dest/Contents/PlugIns/DeskDashWidgets.appex" 2>/dev/null || true
-echo "installed $dest"
+
+# The feeder's own settings, apart from the dock screen's config.json: this Mac is another place.
+mkdir -p "$confdir" "$(dirname "$plist")" "$(dirname "$logfile")"
+[ -f "$confdir/config.json" ] || printf '// deskdash widgets on this Mac. Every key is optional: see config.example.json.\n{}\n' > "$confdir/config.json"
+
+xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+cat > "$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array>
+    <string>$(xml "$dest/Contents/MacOS/deskdash")</string><string>widgets</string>
+    <string>--config</string><string>$(xml "$confdir/config.json")</string>
+  </array>
+  <key>WorkingDirectory</key><string>$(xml "$confdir")</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>StandardOutPath</key><string>$(xml "$logfile")</string>
+  <key>StandardErrorPath</key><string>$(xml "$logfile")</string>
+</dict>
+</plist>
+EOF
+plutil -lint -s "$plist"
+launchctl bootstrap "$domain" "$plist"
+echo "installed $dest; $label feeds the widgets (settings: $confdir/config.json, log: $logfile)"

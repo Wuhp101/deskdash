@@ -93,6 +93,15 @@ enum DeskDash {
             // thread, where the MainActor-bound network callbacks trap.
             RunLoop.main.add(Timer(timeInterval: 86_400, repeats: true) { _ in }, forMode: .default)
             RunLoop.main.run()
+        case .widgets:
+            let feeder = MainActor.assumeIsolated {
+                let app = NSApplication.shared
+                app.setActivationPolicy(.prohibited)  // no Dock icon, no menu bar, never in front
+                let feeder = WidgetFeeder(options: options)
+                feeder.start()
+                return feeder
+            }
+            withExtendedLifetime(feeder) { MainActor.assumeIsolated { NSApplication.shared.run() } }
         case .run, .snapshot:
             MainActor.assumeIsolated {
                 let app = NSApplication.shared
@@ -107,7 +116,7 @@ enum DeskDash {
 }
 
 struct Options: Sendable {
-    enum Command: Equatable, Sendable { case run, snapshot, ctl([String]), windows, displays, music, tokens, limits, dyson([String]), config, help }
+    enum Command: Equatable, Sendable { case run, snapshot, widgets, ctl([String]), windows, displays, music, tokens, limits, dyson([String]), config, help }
 
     var command = Command.run
     var configPath: String?
@@ -138,6 +147,10 @@ struct Options: Sendable {
           Control the running dashboard. quit also stops the LaunchAgent that runs it, until the next login. chime
           plays that alert's sound once, even with sounds off, to hear it. albums logs the Photos app's album names. sleep and quiet switch those now, as the menu does, until the
           schedule next changes.
+      deskdash widgets [--config FILE]
+          Feed the desktop widgets (scripts/build-widget.sh) on a Mac without the dock screen, such as a laptop: no
+          window, menu bar icon or sounds, and nothing that touches a display. scripts/install-service.sh --widgets
+          runs it at login.
       deskdash config [--config FILE] [--save]
           Print the settings that differ from the defaults. --save rewrites the file the way Settings does.
       deskdash windows
@@ -174,6 +187,9 @@ struct Options: Sendable {
         case "windows":
             o.command = .windows
             return o
+        case "widgets":
+            o.command = .widgets
+            rest = rest.dropFirst()
         case "displays":
             o.command = .displays
             o.tryVirtual = args.dropFirst().contains("--try-virtual")

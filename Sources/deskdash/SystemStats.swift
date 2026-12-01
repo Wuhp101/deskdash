@@ -220,8 +220,8 @@ final class SystemStatsService {
         if stats != dash.stats { dash.stats = stats }
         samples += 1
         // The busiest processes, every other sample while the system page shows: listing every process is the one
-        // costly read here, so it waits for someone to be looking.
-        if dash.page == .system, samples % 2 == 0, !processesBusy {
+        // costly read here, so it waits for someone to be looking; for the desktop widgets, every 30 s.
+        if dash.page == .system && samples % 2 == 0 || dash.feedingWidgets && samples % 15 == 0, !processesBusy {
             processesBusy = true
             let sampler = processes
             Task {

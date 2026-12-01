@@ -1,0 +1,758 @@
+import AppKit
+import SwiftUI
+import WidgetKit
+
+// The dashboard's pages, redrawn for the widget sizes: each page is one view that lays itself out for the family.
+// Sizes on macOS are about 170 (small), 364x170 (medium), 364x382 (large) and 760x382 (extra large) points, read at
+// arm's length rather than across the room, so the figures are smaller than the dock screen's and say more.
+
+extension WidgetFamily {
+    var isSmall: Bool { self == .systemSmall }
+    var isWide: Bool { self == .systemMedium || self == .systemExtraLarge }
+    var isTall: Bool { self == .systemLarge || self == .systemExtraLarge }
+}
+
+extension WidgetFeed {
+    var zone: TimeZone { timeZone.flatMap(TimeZone.init(identifier:)) ?? .current }
+    var locale: Locale { Locale(identifier: chinese ? "zh-Hant-TW" : "en-GB") }
+}
+
+// MARK: clock
+
+/// The time, live; the date; the weather; under them the Mac's load in a line.
+struct ClockPage: View {
+    let entry: FeedEntry
+    let feed: WidgetFeed
+    let family: WidgetFamily
+
+    var body: some View {
+        let size: CGFloat = family.isSmall ? 46 : family == .systemMedium ? 64 : family == .systemLarge ? 92 : 120
+        VStack(alignment: .leading, spacing: family.isSmall ? 2 : 6) {
+            Text(entry.date, style: .time)
+                .font(.dash(size))
+                .monospacedDigit()
+                .foregroundStyle(Palette.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .environment(\.locale, Locale(identifier: feed.use24h ? "en-GB" : "en-US"))
+                .padding(.top, family.isSmall ? 0 : -size * 0.12)
+            if family.isSmall {
+                dateText(13)
+                Spacer(minLength: 0)
+                WeatherLine(weather: feed.weather, size: 15)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    dateText(family == .systemMedium ? 17 : 24)
+                    Spacer(minLength: 8)
+                    WeatherLine(weather: feed.weather, size: family == .systemMedium ? 17 : 24)
+                }
+                if family.isTall, let track = feed.track {
+                    TrackLine(track: track, cover: entry.cover)
+                        .padding(.top, 8)
+                }
+                Spacer(minLength: 0)
+                if let system = feed.system {
+                    StatsStrip(system: system, battery: feed.battery, big: family == .systemExtraLarge)
+                }
+            }
+        }
+        .environment(\.timeZone, feed.zone)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func dateText(_ size: CGFloat) -> some View {
+        Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            .font(.dash(size, .semibold))
+            .foregroundStyle(Palette.text)
+            .environment(\.locale, feed.locale)
+            .lineLimit(1)
+    }
+}
+
+struct WeatherLine: View {
+    let weather: WidgetFeed.Weather?
+    let size: CGFloat
+
+    var body: some View {
+        if let w = weather {
+            HStack(alignment: .firstTextBaseline, spacing: size * 0.25) {
+                Image(systemName: w.symbol)
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: size * 0.95))
+                Text("\(Int(w.temperature.rounded()))°")
+                    .font(.dash(size))
+                    .foregroundStyle(Palette.text)
+                Image(systemName: "drop.fill")
+                    .font(.system(size: size * 0.7))
+                    .foregroundStyle(Palette.humidity)
+                Text("\(Int(w.humidity.rounded()))%")
+                    .font(.dash(size, .semibold))
+                    .foregroundStyle(Palette.text)
+            }
+            .lineLimit(1)
+            .monospacedDigit()
+        }
+    }
+}
+
+/// CPU, temperature, memory, the fullest disk and the network, in one row.
+struct StatsStrip: View {
+    let system: WidgetFeed.System
+    var battery: WidgetFeed.Battery? = nil
+    var big = false
+
+    var body: some View {
+        let fig: CGFloat = big ? 22 : 15
+        HStack(alignment: .top, spacing: big ? 18 : 10) {
+            stat(Words.t("CPU", "CPU"), Words.percent(system.cpu), Palette.quality(system.cpu, fair: 0.6, poor: 0.85),
+                 system.cpu ?? 0, fig)
+            if let t = system.temperature {
+                stat(Words.t("TEMP", "溫度"), "\(Int(t.rounded()))°", Palette.quality(t, fair: 70, poor: 90), t / 110, fig)
+            }
+            stat(Words.t("RAM", "記憶體"), Words.percent(system.memory),
+                 system.pressure >= 4 ? Palette.down : system.pressure >= 2 ? Palette.waiting : Palette.up, system.memory, fig)
+            if let b = battery {  // on a laptop the battery says more than the disk
+                stat(Words.t("BATTERY", "電池"), (b.charging ? "⚡" : "") + Words.percent(b.level), BatteryStyle.color(b),
+                     b.level, fig)
+            }
+            if battery == nil || big, let v = system.volumes.first(where: { $0.isInternal }) ?? system.volumes.first {
+                stat(Words.t("DISK", "儲存"), Words.percent(v.used), Palette.quality(v.used, fair: 0.8, poor: 0.92), v.used, fig)
+            }
+            if big {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("↓ " + Words.rate(system.download))
+                    Text("↑ " + Words.rate(system.upload))
+                }
+                .font(.dash(13, .semibold))
+                .foregroundStyle(Palette.text)
+                .lineLimit(1)
+            }
+        }
+    }
+
+    private func stat(_ name: String, _ value: String, _ color: Color, _ level: Double, _ size: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Caption(name, size: big ? 10 : 9)
+            Text(value).font(.dash(size)).monospacedDigit().foregroundStyle(color).lineLimit(1)
+            Meter(value: level, color: color, height: 4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The playing track in a line: cover, title, artist, and its progress under them.
+struct TrackLine: View {
+    let track: WidgetFeed.Track
+    let cover: NSImage?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Cover(image: cover, size: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(track.title).font(.dash(15)).foregroundStyle(Palette.text)
+                    Text(track.artist).font(.dash(15, .medium)).foregroundStyle(Palette.secondary)
+                }
+                .lineLimit(1)
+                TrackProgress(track: track)
+            }
+        }
+    }
+}
+
+enum BatteryStyle {
+    /// Green, amber at 20% or under, red at 10% or under, unless it is charging.
+    static func color(_ b: WidgetFeed.Battery) -> Color {
+        if b.charging || b.onPower { return Palette.up }
+        return b.level <= 0.1 ? Palette.down : b.level <= 0.2 ? Palette.waiting : Palette.up
+    }
+
+    /// "Charging", "On power", or "3 h 20 min left".
+    static func note(_ b: WidgetFeed.Battery) -> String {
+        if b.charging { return Words.t("charging", "充電中") }
+        if b.onPower { return Words.t("on power", "接上電源") }
+        if let m = b.minutesLeft { return Words.t("\(Words.duration(Double(m) * 60)) left", "剩 \(Words.duration(Double(m) * 60))") }
+        return Words.t("on battery", "使用電池")
+    }
+}
+
+// MARK: music
+
+struct Cover: View {
+    let image: NSImage?
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                ZStack {
+                    Palette.panel
+                    Image(systemName: "music.note").font(.system(size: size * 0.4)).foregroundStyle(Palette.secondary)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.12, style: .continuous))
+    }
+}
+
+/// How far into the track, drawn live by macOS while it plays.
+struct TrackProgress: View {
+    let track: WidgetFeed.Track
+    var times = false
+
+    var body: some View {
+        if let duration = track.duration, duration > 0 {
+            let start = track.started
+            VStack(spacing: 4) {
+                if Self.live, track.playing, start + duration > Date() {
+                    ProgressView(timerInterval: start...(start + duration), countsDown: false) { EmptyView() }
+                        currentValueLabel: { EmptyView() }
+                        .progressViewStyle(.linear)
+                        .tint(Palette.text)
+                } else {
+                    Meter(value: track.position / duration, color: Palette.text, height: 4)
+                }
+                if times {
+                    HStack {
+                        if Self.live, track.playing, start + duration > Date() {
+                            Text(timerInterval: start...(start + duration), countsDown: false)
+                        } else {
+                            Text(Self.clock(track.position))
+                        }
+                        Spacer()
+                        Text(Self.clock(duration))
+                    }
+                    .font(.dash(12, .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.secondary)
+                }
+            }
+        }
+    }
+
+    /// Offscreen renders (Widget/snapshot.swift) cannot draw the live progress; they get the bar as it is now.
+    #if SNAPSHOT
+    static let live = false
+    #else
+    static let live = true
+    #endif
+
+    static func clock(_ s: Double) -> String { String(format: "%d:%02d", Int(s) / 60, Int(s) % 60) }
+}
+
+struct MusicPage: View {
+    let entry: FeedEntry
+    let feed: WidgetFeed
+    let family: WidgetFamily
+
+    var body: some View {
+        if let track = feed.track {
+            switch family {
+            case .systemSmall:
+                VStack(alignment: .leading, spacing: 4) {
+                    Cover(image: entry.cover, size: 74)
+                    Spacer(minLength: 0)
+                    Text(track.title).font(.dash(14)).foregroundStyle(Palette.text).lineLimit(1)
+                    Text(track.artist).font(.dash(12, .medium)).foregroundStyle(Palette.secondary).lineLimit(1)
+                    TrackProgress(track: track)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            default:
+                let cover: CGFloat = family == .systemMedium ? 138 : family == .systemLarge ? 150 : 320
+                let layout = family == .systemLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                layout {
+                    Cover(image: entry.cover, size: cover)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Caption((track.playing ? "" : Words.t("PAUSED · ", "暫停 · ")) + track.player.uppercased())
+                        Text(track.title)
+                            .font(.dash(family == .systemExtraLarge ? 34 : 20))
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(2)
+                        Text(track.artist)
+                            .font(.dash(family == .systemExtraLarge ? 24 : 15, .semibold))
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                        Text(track.album)
+                            .font(.dash(family == .systemExtraLarge ? 18 : 13, .medium))
+                            .foregroundStyle(Palette.secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 6)
+                        TrackProgress(track: track, times: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        } else {
+            Quiet(title: Words.t("NOW PLAYING", "正在播放"), message: Words.t("Nothing playing", "沒有在播放"),
+                  symbol: "music.note")
+        }
+    }
+}
+
+/// A page with nothing to show right now.
+struct Quiet: View {
+    let title: String
+    let message: String
+    let symbol: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Caption(title)
+            Spacer(minLength: 0)
+            Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(Palette.faint)
+            Text(message).font(.dash(15)).foregroundStyle(Palette.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+// MARK: agents
+
+/// The sessions that want attention first: needs you, working, done; idle ones only counted.
+struct AgentsPage: View {
+    let entry: FeedEntry
+    let feed: WidgetFeed
+    let family: WidgetFamily
+
+    private static let order = ["waiting": 0, "working": 1, "done": 2, "idle": 3]
+
+    var body: some View {
+        let active = feed.sessions.filter { $0.state != "idle" }
+            .sorted { (Self.order[$0.state] ?? 9, $1.since) < (Self.order[$1.state] ?? 9, $0.since) }
+        let idle = feed.sessions.count - active.count
+        if active.isEmpty {
+            Quiet(title: Words.t("AGENTS", "代理"),
+                  message: idle > 0 ? Words.t("\(idle) idle", "\(idle) 個閒置") : Words.t("No sessions", "沒有工作階段"),
+                  symbol: "moon.zzz")
+        } else if family.isSmall {
+            small(active, idle: idle)
+        } else {
+            let rows = family == .systemMedium ? 3 : family == .systemLarge ? 7 : 7
+            VStack(alignment: .leading, spacing: family == .systemMedium ? 8 : 11) {
+                ForEach(Array(active.prefix(rows).enumerated()), id: \.offset) { _, s in
+                    SessionRow(session: s, now: entry.date, big: family == .systemExtraLarge)
+                }
+                Spacer(minLength: 0)
+                if active.count > rows || idle > 0 {
+                    Text([active.count > rows ? Words.t("\(active.count - rows) more", "還有 \(active.count - rows) 個") : nil,
+                          idle > 0 ? Words.t("\(idle) idle", "\(idle) 個閒置") : nil].compactMap { $0 }.joined(separator: " · "))
+                        .font(.dash(11, .medium))
+                        .foregroundStyle(Palette.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func small(_ active: [WidgetFeed.Session], idle: Int) -> some View {
+        let top = active[0]
+        let same = active.filter { $0.state == top.state }.count
+        return VStack(alignment: .leading, spacing: 3) {
+            Caption(Words.t("AGENTS", "代理"))
+            Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(same)").font(.dash(44)).foregroundStyle(Palette.state(top.state))
+                Text(Words.state(top.state)).font(.dash(13, .heavy)).foregroundStyle(Palette.state(top.state))
+            }
+            Text(top.name).font(.dash(13)).foregroundStyle(Palette.text).lineLimit(2)
+            let others = active.count - same
+            if others > 0 {
+                Text(Words.t("+\(others) more", "另有 \(others) 個"))
+                    .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+struct SessionRow: View {
+    let session: WidgetFeed.Session
+    let now: Date
+    var big = false
+
+    var body: some View {
+        let color = Palette.state(session.state)
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 4).widgetAccentable()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(session.name)
+                    .font(.dash(big ? 18 : 14))
+                    .foregroundStyle(Palette.text)
+                HStack(spacing: 5) {
+                    Text(Words.state(session.state)).font(.dash(big ? 13 : 11, .heavy)).foregroundStyle(color)
+                    Text(([Words.duration(now.timeIntervalSince(session.since))] + [session.detail, session.project]
+                        .compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
+                        .font(.dash(big ? 13 : 11, .medium))
+                        .foregroundStyle(Palette.secondary)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 4)
+            Caption(session.kind.uppercased(), color: Palette.faint, size: 9)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: tokens
+
+struct TokensPage: View {
+    let entry: FeedEntry
+    let feed: WidgetFeed
+    let family: WidgetFamily
+
+    var body: some View {
+        if let t = feed.tokens {
+            VStack(alignment: .leading, spacing: 10) {
+                switch family {
+                case .systemSmall:
+                    VStack(alignment: .leading, spacing: 2) {
+                        Caption(Words.t("TODAY", "今天"))
+                        Figure(value: Words.tokens(t.today), size: 42)
+                        Spacer(minLength: 0)
+                        summary(Words.t("7 DAYS", "7 天"), Words.tokens(t.week), 13)
+                        summary(Words.t("STREAK", "連續"), Words.t("\(t.streak) days", "\(t.streak) 天"), 13)
+                    }
+                default:
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Caption(Words.t("TODAY", "今天"))
+                            Figure(value: Words.tokens(t.today), size: family == .systemExtraLarge ? 76 : 54)
+                            HStack(spacing: 10) {
+                                ForEach(t.byAgent.sorted { $0.value > $1.value }.prefix(3), id: \.key) { agent, n in
+                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                        Caption(agent.uppercased(), size: 9)
+                                        Text(Words.tokens(n)).font(.dash(13)).foregroundStyle(Palette.text)
+                                    }
+                                    .fixedSize()
+                                }
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        VStack(alignment: .trailing, spacing: 3) {
+                            summary(Words.t("7 DAYS", "7 天"), Words.tokens(t.week), 15)
+                            summary(Words.t("30 DAYS", "30 天"), Words.tokens(t.month), 15)
+                            summary(Words.t("ALL TIME", "全部"), Words.tokens(t.allTime), 15)
+                            summary(Words.t("STREAK", "連續"), Words.t("\(t.streak) days", "\(t.streak) 天"), 15)
+                        }
+                        .fixedSize()
+                    }
+                    if family.isTall {
+                        Heatmap(tokens: t, weeks: family == .systemExtraLarge ? 20 : 15)
+                    }
+                    if family == .systemMedium {
+                        Spacer(minLength: 0)
+                        WeekBars(days: Array(t.days.suffix(14)))
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            Quiet(title: Words.t("TOKENS", "Token"), message: Words.t("Tokens page is off", "沒有開啟 token 頁"),
+                  symbol: "chart.bar")
+        }
+    }
+
+    private func summary(_ name: String, _ value: String, _ size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Caption(name, size: size * 0.65)
+            Text(value).font(.dash(size)).foregroundStyle(Palette.text).monospacedDigit()
+        }
+        .lineLimit(1)
+    }
+}
+
+/// The last two weeks as bars, today the last and brightest.
+struct WeekBars: View {
+    let days: [Int]
+
+    var body: some View {
+        let top = Double(max(days.max() ?? 1, 1))
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(Array(days.enumerated()), id: \.offset) { i, d in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(i == days.count - 1 ? Palette.up : Palette.up.opacity(0.45))
+                    .frame(height: max(2, 30 * Double(d) / top))
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 30, alignment: .bottom)
+    }
+}
+
+/// Weeks as columns, days as rows, darker to brighter green by the day's tokens, today outlined.
+struct Heatmap: View {
+    let tokens: WidgetFeed.Tokens
+    let weeks: Int
+
+    var body: some View {
+        let days = tokens.days
+        let last = days.count - 1
+        let todayRow = ((tokens.todayWeekday - tokens.weekStart) % 7 + 7) % 7
+        let sorted = days.filter { $0 > 0 }.sorted()
+        let high = Double(sorted.isEmpty ? 1 : sorted[min(sorted.count - 1, sorted.count * 9 / 10)])
+        GeometryReader { geo in
+            let gap: CGFloat = 3
+            let cell = min((geo.size.width - gap * CGFloat(weeks - 1)) / CGFloat(weeks), (geo.size.height - gap * 6) / 7)
+            HStack(spacing: gap) {
+                ForEach(0..<weeks, id: \.self) { c in
+                    VStack(spacing: gap) {
+                        ForEach(0..<7, id: \.self) { r in
+                            let index = last - ((weeks - 1 - c) * 7 + (todayRow - r))
+                            let value = index >= 0 && index <= last ? days[index] : nil
+                            RoundedRectangle(cornerRadius: cell * 0.2)
+                                .fill(color(value, high))
+                                .overlay {
+                                    if index == last {
+                                        RoundedRectangle(cornerRadius: cell * 0.2).stroke(Palette.text, lineWidth: 1)
+                                    }
+                                }
+                                .frame(width: cell, height: cell)
+                                .opacity(value == nil ? 0 : 1)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+    }
+
+    private func color(_ value: Int?, _ high: Double) -> Color {
+        guard let value, value > 0 else { return Palette.panel }
+        let level = min(1, Double(value) / max(high, 1))
+        return Palette.up.opacity(0.25 + 0.75 * level)
+    }
+}
+
+// MARK: system
+
+struct SystemPage: View {
+    let entry: FeedEntry
+    let feed: WidgetFeed
+    let family: WidgetFamily
+
+    var body: some View {
+        if let s = feed.system {
+            switch family {
+            case .systemSmall:
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top) { cpu(s, 26); temp(s, 26) }
+                    HStack(alignment: .top) { memory(s, 26); diskOrBattery(s, 26) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            case .systemMedium:
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top, spacing: 14) { cpu(s, 28); temp(s, 28); memory(s, 28); diskOrBattery(s, 28) }
+                    AreaChart(values: s.cpuHistory, maximum: 1, color: Palette.quality(s.cpu, fair: 0.6, poor: 0.85))
+                    footer(s)
+                }
+            default:
+                let cpuPanel = panel { cpu(s, 26) } chart: {
+                    AreaChart(values: s.cpuHistory, maximum: 1, color: Palette.quality(s.cpu, fair: 0.6, poor: 0.85))
+                }
+                let tempPanel = panel { temp(s, 26) } chart: {
+                    AreaChart(values: s.temperatureHistory, maximum: 110, color: Palette.quality(s.temperature, fair: 70, poor: 90))
+                }
+                let memoryPanel = panel { memory(s, 26) } chart: {
+                    AreaChart(values: s.memoryHistory, maximum: 1, color: memoryColor(s))
+                }
+                let diskPanel = panel { disk(s, 26) } chart: { volumes(s) }
+                VStack(spacing: 8) {
+                    if family == .systemExtraLarge {
+                        HStack(spacing: 8) { cpuPanel; tempPanel; memoryPanel; diskPanel }
+                    } else {
+                        HStack(spacing: 8) { cpuPanel; tempPanel }
+                        HStack(spacing: 8) { memoryPanel; diskPanel }
+                    }
+                    footer(s)
+                }
+            }
+        } else {
+            Quiet(title: Words.t("SYSTEM", "系統"), message: Words.t("No readings", "沒有資料"), symbol: "cpu")
+        }
+    }
+
+    private func memoryColor(_ s: WidgetFeed.System) -> Color {
+        s.pressure >= 4 ? Palette.down : s.pressure >= 2 ? Palette.waiting : Palette.up
+    }
+
+    private func block(_ name: String, _ value: String, _ unit: String, _ color: Color, _ level: Double?, _ size: CGFloat)
+        -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Caption(name, size: 10)
+            Figure(value: value, unit: unit, size: size, color: color)
+            if let level { Meter(value: level, color: color, height: 4) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func cpu(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
+        let c = Palette.quality(s.cpu, fair: 0.6, poor: 0.85)
+        return block("CPU", s.cpu.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%", c, s.cpu, size)
+    }
+
+    private func temp(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
+        let c = Palette.quality(s.temperature, fair: 70, poor: 90)
+        return block(Words.t("TEMP", "溫度"), s.temperature.map { "\(Int($0.rounded()))" } ?? "–", "°", c,
+                     s.temperature.map { $0 / 110 }, size)
+    }
+
+    private func memory(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
+        block(Words.t("MEMORY", "記憶體"), "\(Int((s.memory * 100).rounded()))", "%", memoryColor(s), s.memory, size)
+    }
+
+    private func disk(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
+        let v = s.volumes.first { $0.isInternal } ?? s.volumes.first
+        let used = v?.used
+        return block(Words.t("STORAGE", "儲存"), used.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%",
+                     Palette.quality(used, fair: 0.8, poor: 0.92), used, size)
+    }
+
+    /// A laptop's battery in the disk's place, where there is room for only one of them.
+    @ViewBuilder
+    private func diskOrBattery(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
+        if let b = feed.battery {
+            block(Words.t("BATTERY", "電池"), "\(Int((b.level * 100).rounded()))", b.charging ? "%⚡" : "%",
+                  BatteryStyle.color(b), b.level, size)
+        } else {
+            disk(s, size)
+        }
+    }
+
+    private func panel<Head: View, Chart: View>(@ViewBuilder _ head: () -> Head, @ViewBuilder chart: () -> Chart) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            head()
+            chart().frame(maxHeight: .infinity)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func volumes(_ s: WidgetFeed.System) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(s.volumes.prefix(3).enumerated()), id: \.offset) { _, v in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(v.name).font(.dash(11)).foregroundStyle(Palette.text)
+                        Spacer(minLength: 4)
+                        Text(Words.t("\(Words.bytes(v.free)) free", "剩 \(Words.bytes(v.free))"))
+                            .font(.dash(10, .medium)).foregroundStyle(Palette.secondary)
+                    }
+                    .lineLimit(1)
+                    Meter(value: v.used, color: Palette.quality(v.used, fair: 0.8, poor: 0.92), height: 4)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func footer(_ s: WidgetFeed.System) -> some View {
+        let top = s.top.prefix(3).map { "\($0.name) \(Int(($0.cpu * 100).rounded()))%" }
+        let power = feed.battery.map { [Words.t("battery", "電池") + " \(Words.percent($0.level)) " + BatteryStyle.note($0)] } ?? []
+        let parts = power + [Words.t("load", "負載") + String(format: " %.1f", s.load), "↓ " + Words.rate(s.download),
+                     "↑ " + Words.rate(s.upload)] + (family.isTall ? top : [])
+        return Text(parts.joined(separator: " · "))
+            .font(.dash(11, .medium))
+            .foregroundStyle(Palette.secondary)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: markets
+
+struct MarketsPage: View {
+    let entry: FeedEntry
+    let feed: WidgetFeed
+    let family: WidgetFamily
+
+    var body: some View {
+        if feed.markets.isEmpty {
+            Quiet(title: Words.t("MARKETS", "市場"), message: Words.t("No prices yet", "還沒有報價"), symbol: "chart.line.uptrend.xyaxis")
+        } else if family.isSmall {
+            let m = feed.markets[0]
+            let color = m.change >= 0 ? Palette.up : Palette.down
+            VStack(alignment: .leading, spacing: 2) {
+                Text(m.symbol).font(.dash(16, .heavy)).foregroundStyle(Palette.text)
+                Sparkline(values: m.spark, color: color).frame(maxHeight: .infinity).padding(.vertical, 6)
+                Figure(value: Words.price(m.price), size: 26)
+                Text(String(format: "%+.2f%%", m.change * 100)).font(.dash(14)).foregroundStyle(color)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            let rows = family == .systemMedium ? 3 : 6
+            VStack(spacing: 0) {
+                ForEach(Array(feed.markets.prefix(rows).enumerated()), id: \.offset) { i, m in
+                    if i > 0 { Rectangle().fill(Palette.faint).frame(height: 1) }
+                    row(m).frame(maxHeight: .infinity)
+                }
+            }
+        }
+    }
+
+    private func row(_ m: WidgetFeed.Market) -> some View {
+        let color = m.change >= 0 ? Palette.up : Palette.down
+        let big: CGFloat = family == .systemExtraLarge ? 30 : 20
+        return HStack(spacing: 10) {
+            Text(m.symbol).font(.dash(big * 0.8, .heavy)).foregroundStyle(Palette.text).frame(width: big * 2.6, alignment: .leading)
+            Sparkline(values: m.spark, color: color).frame(maxHeight: big * 1.2)
+            Text(Words.price(m.price)).font(.dash(big)).monospacedDigit().foregroundStyle(Palette.text)
+            Text(String(format: "%+.2f%%", m.change * 100))
+                .font(.dash(big * 0.65))
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .frame(width: big * 3.4, alignment: .trailing)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+}
+
+// MARK: photos
+
+/// The photo fills the widget behind this (see `PageBackground`); this draws only when it was taken.
+struct PhotoPage: View {
+    let entry: FeedEntry
+    let feed: WidgetFeed
+    let family: WidgetFamily
+
+    var body: some View {
+        if entry.photo == nil {
+            Quiet(title: Words.t("PHOTOS", "照片"), message: Words.t("No photos", "沒有照片"), symbol: "photo")
+        } else {
+            VStack {
+                Spacer()
+                if let taken = feed.photo?.taken {
+                    Text(taken, format: .dateTime.year().month(.abbreviated).day())
+                        .environment(\.locale, feed.locale)
+                        .font(.dash(family.isSmall ? 11 : 13, .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.8), radius: 3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+}
+
+/// Black, or the photo for the photos page.
+struct PageBackground: View {
+    let entry: FeedEntry
+    let page: String
+
+    var body: some View {
+        if page == "photos", let photo = entry.photo {
+            ZStack {
+                Image(nsImage: photo).resizable().scaledToFill()
+                LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom)
+            }
+        } else {
+            Color.black
+        }
+    }
+}

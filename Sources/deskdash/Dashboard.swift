@@ -88,6 +88,8 @@ final class Dashboard {
     var weekStart: Int?
     var demo = false
     var paused = false
+    /// The desktop widgets are installed and fed (WidgetExporter), so the busiest processes are sampled for them too.
+    @ObservationIgnored var feedingWidgets = false
     private(set) var page = Page.clock
     private(set) var doneFlashUntil: Date?
     /// A Telegram post on screen right now, over whatever page is showing.

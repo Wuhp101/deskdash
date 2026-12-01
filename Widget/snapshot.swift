@@ -1,43 +1,57 @@
-// Draws the widget's sizes to PNGs without installing it, as deskdash's own `snapshot` does for its pages:
-//     swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Widget/snapshot.swift -o /tmp/widget-snapshot
-//     /tmp/widget-snapshot OUTDIR        (sample numbers; add --real to read this Mac's limits file)
+// Draws every widget page in every size to PNGs without installing anything, as deskdash's own `snapshot` does for
+// its pages:
+//     swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift \
+//         Widget/snapshot.swift -o /tmp/widget-snapshot
+//     /tmp/widget-snapshot OUTDIR [--real] [PAGE...]
+// Sample numbers by default; --real reads this Mac's feed (~/.local/state/deskdash/widgets). Each page comes out as
+// OUTDIR/widget-PAGE.png, its sizes side by side on grey as the desktop would show them.
 import AppKit
 import SwiftUI
 import WidgetKit
 
 @main
 enum Snapshot {
+    static let sizes: [(WidgetFamily, CGSize)] = [
+        (.systemSmall, CGSize(width: 170, height: 170)), (.systemMedium, CGSize(width: 364, height: 170)),
+        (.systemLarge, CGSize(width: 364, height: 382)), (.systemExtraLarge, CGSize(width: 760, height: 382)),
+    ]
+    static let pages = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
+
     @MainActor static func main() {
         let args = CommandLine.arguments.dropFirst()
-        let out = URL(fileURLWithPath: args.first { !$0.hasPrefix("--") } ?? ".")
+        let names = args.filter { !$0.hasPrefix("--") }
+        let out = URL(fileURLWithPath: names.first ?? ".")
+        let only = Set(names.dropFirst())
         let now = Date()
-        let real = args.contains("--real")
-        let cases: [(String, PlanLimits?)] = [
-            ("demo", .demo(now)),
-            ("low", PlanLimits(plan: "pro", session: UsageWindow(used: 93, resetsAt: now + 2000, length: 5 * 3600),
-                               week: UsageWindow(used: 81, resetsAt: now + 2 * 86400, length: 7 * 86400), updated: now - 3 * 3600)),
-            ("week-only", PlanLimits(plan: "max", session: nil,
-                                     week: UsageWindow(used: 37, resetsAt: now + 9.5 * 3600, length: 7 * 86400), updated: now - 60)),
-            ("empty", nil),
-        ] + (real ? [("real", LimitsFile.read())] : [])
-        for (name, limits) in cases {
-            for (family, size) in [(WidgetFamily.systemSmall, CGSize(width: 170, height: 170)),
-                                   (.systemMedium, CGSize(width: 364, height: 170))] {
-                let view = LimitsContent(entry: LimitsEntry(date: now, limits: limits), family: family)
-                    .padding(16)
-                    .frame(width: size.width, height: size.height)
-                    .background(Color.black)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .padding(10)
-                    .background(Color(white: 0.45))
-                let renderer = ImageRenderer(content: view)
-                renderer.scale = 2
-                guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
-                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { continue }
-                let file = out.appendingPathComponent("widget-\(name)-\(family == .systemSmall ? "small" : "medium").png")
-                try? png.write(to: file)
-                print(file.path)
+        let entry = args.contains("--real") ? FeedSource.entry(at: now)
+            : FeedEntry(date: now, feed: .demo(now), cover: nil, photo: nil)
+        for page in pages where only.isEmpty || only.contains(page) {
+            let sheet = HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 16) {
+                    tile(page, entry, sizes[0])
+                    tile(page, entry, sizes[1])
+                }
+                tile(page, entry, sizes[2])
+                tile(page, entry, sizes[3])
             }
+            .padding(16)
+            .background(Color(white: 0.45))
+            let renderer = ImageRenderer(content: sheet)
+            renderer.scale = 2
+            guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+                  let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { continue }
+            let file = out.appendingPathComponent("widget-\(page).png")
+            try? png.write(to: file)
+            print(file.path)
         }
+    }
+
+    @MainActor static func tile(_ page: String, _ entry: FeedEntry, _ size: (WidgetFamily, CGSize)) -> some View {
+        PageView(page: page, entry: entry, family: size.0)
+            .padding(page == "photos" ? 14 : 16)
+            .frame(width: size.1.width, height: size.1.height)
+            .background(PageBackground(entry: entry, page: page))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .environment(\.colorScheme, .dark)
     }
 }

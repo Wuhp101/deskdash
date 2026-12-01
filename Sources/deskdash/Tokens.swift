@@ -309,7 +309,9 @@ actor TokenScanner {
         let thorough = walkedAt.map { clock - $0 >= 300 } ?? true
         let (transcripts, present) = find(now: clock, thorough: thorough)
         var bytes = 0
-        for transcript in transcripts { bytes += read(transcript) }
+        // Each file's reads in a pool of its own: FileHandle's chunks are autoreleased, and a first pass over every
+        // log otherwise held them all until it ended (12.7 GB at its peak for 12.7 GB of logs).
+        for transcript in transcripts { bytes += autoreleasepool { read(transcript) } }
         if thorough {
             walkedAt = clock
             places = places.filter { present.contains($0.key) }  // deleted
@@ -498,12 +500,16 @@ actor TokenScanner {
         do { try handle.seek(toOffset: UInt64(place.offset)) } catch { return 0 }
         let chunk = 4 << 20
         var pending = Data()
-        while let data = try? handle.read(upToCount: chunk), !data.isEmpty {
-            pending.append(data)
-            let used = lines(in: pending, transcript.agent, &place)
-            place.offset += used
-            pending = Data(pending.dropFirst(used))  // a line longer than a chunk waits for the rest of itself
-            if data.count < chunk { break }
+        while true {
+            let more: Bool = autoreleasepool {
+                guard let data = try? handle.read(upToCount: chunk), !data.isEmpty else { return false }
+                pending.append(data)
+                let used = lines(in: pending, transcript.agent, &place)
+                place.offset += used
+                pending = Data(pending.dropFirst(used))  // a line longer than a chunk waits for the rest of itself
+                return data.count == chunk
+            }
+            if !more { break }
         }
         places[transcript.key] = place
         return place.offset - start

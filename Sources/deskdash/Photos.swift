@@ -57,6 +57,11 @@ final class PhotosService {
         if wanted == nil { dash.photo = nil }
     }
 
+    /// The picture on hand has had its turn without the page showing it (`deskdash widgets`): decode the next.
+    func shown() {
+        stale = true
+    }
+
     func tick() {
         guard let cfg, !busy else { return }
         let onPage = dash.page == .photos

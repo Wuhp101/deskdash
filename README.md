@@ -150,13 +150,19 @@ A window past its reset time shows as started over until the agent reports again
 
 ### On the Mac's desktop
 
-The same numbers can sit on the desktop of any Mac, dock screen or not, as a macOS widget: small (the window closest to running out, the other under it) or medium (both side by side). It reads the same `claude.json` from inside the widget sandbox, which may read that one folder and nothing else, so it works wherever the status line or `claude-usage.sh` keeps that file current. It needs Xcode's SDK and an Apple Development certificate (macOS lists only widgets signed by a developer team):
+The dashboard's pages also come as macOS desktop widgets, for a Mac without the dock screen, such as a laptop: Claude limits, Agents, Tokens, System, Clock, Now Playing, Markets and Photos, each in the sizes that suit it (small to extra large), and "deskdash", which turns through the pages a minute each as the dock screen does. They are drawn for arm's length rather than across the room: smaller figures, more of them, and live where macOS allows (the time, a track's progress). On a laptop the battery takes the disk's place.
 
 ```bash
 scripts/build-widget.sh
 ```
 
-That installs `~/Applications/deskdash Widgets.app`. Open it once, then right-click the desktop → Edit Widgets and search for "deskdash". The widget reads the file every 15 minutes, and at once whenever `claude-usage.sh` writes it. To see its faces without installing, `swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Widget/snapshot.swift -o /tmp/widget-snapshot && /tmp/widget-snapshot DIR` draws each size to PNGs with sample numbers.
+That needs Xcode's SDK and an Apple Development certificate (macOS lists only widgets signed by a developer team), and installs three things in the home folder, so the widgets keep working with this checkout's drive unplugged:
+
+- `~/Applications/deskdash Widgets.app`: the widgets, with deskdash beside them.
+- The LaunchAgent `local.deskdash.widgets`, which runs `deskdash widgets` at login. It gathers what the dashboard would show, writes it to `~/.local/state/deskdash/widgets/feed.json` for the widgets, and does nothing else: no window, menu bar icon, sounds or notifications, and nothing that touches a display (it never keeps the screen awake, dims, or changes the main display; the Mac's own settings decide). It works as little as it can: nothing at all while the displays sleep or the screen is locked, catching up when you are back; on battery, the load sampled every 10 s instead of 2 and the widgets redrawn every 5 minutes (a minute when a session needs you); in Low Power Mode, no live market prices either. It used about 0.5% of a core on power, and about 100 MB.
+- `~/.config/deskdash/config.json`: its own settings, apart from the dock screen's (`config.example.json` lists every key: weather place, tickers, photos album). Sleep hours, alerts and display settings have no effect here.
+
+Then right-click the desktop → Edit Widgets and search for "deskdash". `scripts/build-widget.sh --remove` takes it all out again. To see the widgets' faces without installing, `swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift Widget/snapshot.swift -o /tmp/widget-snapshot && /tmp/widget-snapshot DIR` draws every page in every size with sample numbers (`--real` uses this Mac's).
 
 ## How token counting works
 
