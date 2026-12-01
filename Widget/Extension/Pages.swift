@@ -563,9 +563,12 @@ struct TokensPage: View {
                             Caption(Words.t("TODAY", "今天"))
                             Figure(value: Words.tokens(t.today), size: family == .systemExtraLarge ? 76 : 54)
                             HStack(spacing: 10) {
-                                ForEach(t.byAgent.sorted { $0.value > $1.value }.prefix(3), id: \.key) { agent, n in
+                                // Claude and ChatGPT (Codex) always, so a day without one shows it at 0 rather than not at all.
+                                let agents = (["claude", "codex"] + t.byAgent.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
+                                    .map { ($0, t.byAgent[$0] ?? 0) }
+                                ForEach(agents.prefix(3), id: \.0) { agent, n in
                                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                        Caption(agent.uppercased(), size: 9)
+                                        Caption(agent == "codex" ? "CHATGPT" : agent.uppercased(), size: 9)
                                         Text(Words.tokens(n)).font(.dash(13)).foregroundStyle(Palette.text)
                                     }
                                     .fixedSize()

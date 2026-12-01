@@ -100,23 +100,26 @@ actor LimitsReader {
 
     private func codex() -> AgentLimits? {
         guard !cfg.codex.isEmpty else { return nil }
-        let sessions = URL(fileURLWithPath: (cfg.codex as NSString).expandingTildeInPath).appendingPathComponent("sessions")
+        let homes = CodexHomes.of((cfg.codex as NSString).expandingTildeInPath)
         // Codex files its logs by day: sessions/YYYY/MM/DD/rollout-*.jsonl, and later compresses them to .jsonl.zst.
         // Sessions on a local model (Ollama) carry no plan limits, so the last one that does may be weeks back: a
         // month is searched, newest first, and the page says how old the report is.
         let calendar = Calendar(identifier: .gregorian)
         let now = Date()
         var logs: [(url: URL, modified: Date, size: Int)] = []
-        for back in 0...30 {
-            guard let day = calendar.date(byAdding: .day, value: -back, to: now) else { continue }
-            let c = calendar.dateComponents([.year, .month, .day], from: day)
-            let dir = sessions.appendingPathComponent(String(format: "%04d/%02d/%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))
-            guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { continue }
-            for name in names where name.hasSuffix(".jsonl") || name.hasSuffix(".jsonl.zst") && Self.zstd != nil {
-                let url = dir.appendingPathComponent(name)
-                guard let a = try? FileManager.default.attributesOfItem(atPath: url.path),
-                      let modified = a[.modificationDate] as? Date else { continue }
-                logs.append((url, modified, (a[.size] as? Int) ?? 0))
+        for home in homes {
+            let sessions = URL(fileURLWithPath: home).appendingPathComponent("sessions")
+            for back in 0...30 {
+                guard let day = calendar.date(byAdding: .day, value: -back, to: now) else { continue }
+                let c = calendar.dateComponents([.year, .month, .day], from: day)
+                let dir = sessions.appendingPathComponent(String(format: "%04d/%02d/%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))
+                guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { continue }
+                for name in names where name.hasSuffix(".jsonl") || name.hasSuffix(".jsonl.zst") && Zstd.path != nil {
+                    let url = dir.appendingPathComponent(name)
+                    guard let a = try? FileManager.default.attributesOfItem(atPath: url.path),
+                          let modified = a[.modificationDate] as? Date else { continue }
+                    logs.append((url, modified, (a[.size] as? Int) ?? 0))
+                }
             }
         }
         // The newest log with a snapshot in it: a session that just started has none yet.
@@ -136,32 +139,13 @@ actor LimitsReader {
         return newest
     }
 
-    /// zstd, to read the logs Codex has compressed: from Homebrew, where there is one. Without it they are skipped.
-    static let zstd: String? = ["/opt/homebrew/bin/zstd", "/usr/local/bin/zstd", "/usr/bin/zstd"]
-        .first { FileManager.default.isExecutableFile(atPath: $0) }
-
-    /// A compressed log, whole (they are small: tens of kilobytes).
-    private static func decompressed(_ file: URL) -> Data? {
-        guard let zstd else { return nil }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: zstd)
-        process.arguments = ["-dcq", file.path]
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return process.terminationStatus == 0 ? data : nil
-    }
-
     private static let marker = Data(#""rate_limits""#.utf8)
 
     /// The last token_count event in the log's final 512 KB that carries the plan's limits.
     private static func lastSnapshot(in file: URL, modified: Date) -> AgentLimits? {
         let tail: Data
         if file.pathExtension == "zst" {
-            guard let whole = decompressed(file) else { return nil }
+            guard let whole = Zstd.decompress(file) else { return nil }
             tail = whole.count > 512 * 1024 ? whole.suffix(512 * 1024) : whole
         } else {
             guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
@@ -307,5 +291,56 @@ final class LimitsService {
             }
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+/// zstd, to read the logs Codex compresses (rollout-*.jsonl.zst): from Homebrew, where there is one. Without it those
+/// logs are skipped. They are small, tens of kilobytes, so each is read whole.
+enum Zstd {
+    static let path: String? = ["/opt/homebrew/bin/zstd", "/usr/local/bin/zstd", "/usr/bin/zstd"]
+        .first { FileManager.default.isExecutableFile(atPath: $0) }
+
+    /// zstd decompressing `file` to its standard output, for reading a piece at a time; nil without zstd.
+    static func stream(_ file: URL) -> (process: Process, output: FileHandle)? {
+        guard let path else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = ["-dcq", file.path]
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        return (process, out.fileHandleForReading)
+    }
+
+    static func decompress(_ file: URL) -> Data? {
+        guard let path else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = ["-dcq", file.path]
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? data : nil
+    }
+}
+
+/// Codex's homes: the one configured (~/.codex) and the others beside it named after it (~/.codex-paperclip, where a
+/// tool runs Codex with a CODEX_HOME of its own), each with a sessions/ folder. They are one plan, used from several
+/// places: its limits are the newest report among them, and its tokens are all of theirs.
+enum CodexHomes {
+    static func of(_ home: String) -> [String] {
+        let url = URL(fileURLWithPath: home)
+        let prefix = url.lastPathComponent + "-"
+        let parent = url.deletingLastPathComponent()
+        let others = ((try? FileManager.default.contentsOfDirectory(atPath: parent.path)) ?? [])
+            .filter { $0.hasPrefix(prefix) }
+            .map { parent.appendingPathComponent($0).path }
+            .filter { FileManager.default.fileExists(atPath: $0 + "/sessions") }
+            .sorted()
+        return [home] + others
     }
 }

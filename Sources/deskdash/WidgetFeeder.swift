@@ -82,6 +82,8 @@ final class WidgetFeeder {
             n += 1
             if n % 30 == 0 { readPower() }
             if n % 2 == 0, store.changed { reload() }
+            // The first token scan reads every log; once it is surely done, hand back what it freed.
+            if n == 180 || n == 600 { malloc_zone_pressure_relief(nil, 0) }
             guard !away else { continue }
             dash.now = Date()
             markets.flush()

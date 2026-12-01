@@ -216,12 +216,16 @@ struct PageDots: View {
 struct RotatingWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "deskdash.rotate", intent: RotationSettings.self, provider: RotationProvider()) { entry in
-            // The page fills the whole content area first, so the dots sit at the same place on every page.
-            FamilyPage(page: entry.page ?? "clock", entry: entry)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .overlay { TurnButtons(entry: entry) }
-                .overlay(alignment: .bottom) { PageDots(entry: entry) }
-                .overlay(alignment: .topTrailing) { SettingsLink() }
+            // The content area's own size, measured, and every page held to it: a page taller than the area would
+            // otherwise push the frame, and the dots and the gear with it, to a different place on each page.
+            GeometryReader { geo in
+                FamilyPage(page: entry.page ?? "clock", entry: entry)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    .clipped()
+                    .overlay { TurnButtons(entry: entry) }
+                    .overlay(alignment: .bottom) { PageDots(entry: entry) }
+                    .overlay(alignment: .topTrailing) { SettingsLink() }
+            }
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }
                 .transition(.push(from: .trailing))
         }

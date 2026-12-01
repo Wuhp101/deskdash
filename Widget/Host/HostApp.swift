@@ -478,7 +478,7 @@ struct AgentsTab: View {
             }
             Section(t("Plan limits", "額度")) {
                 Toggle("Claude", isOn: model.pathBinding("limits", "claude"))
-                Toggle(t("GPT (Codex)", "GPT（Codex）"), isOn: model.pathBinding("limits", "codex"))
+                Toggle("ChatGPT（Codex）", isOn: model.pathBinding("limits", "codex"))
             }
             Section(t("Tokens counted", "Token 計入哪些代理")) {
                 Toggle("Claude Code", isOn: model.pathBinding("tokens", "claude"))

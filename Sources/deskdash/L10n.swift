@@ -60,7 +60,7 @@ enum L10n {
         "A preview of deskdash's alert": "deskdash 提醒預覽", "CLICK TO DISMISS": "點一下關閉", "Close": "關閉",
         "permission prompt": "等你允許權限", "input needed": "等你回覆",
         // pages
-        "NEEDS YOU": "需要你", "WORKING": "工作中", "DONE": "完成", "IDLE": "閒置",
+        "NEEDS YOU": "需要你", "WORKING": "工作中", "DONE": "完成", "IDLE": "閒置", "in the background": "背景執行中",
         "LEFT  5H": "5 小時內剩餘", "LEFT  WEEK": "本週剩餘",
         "NO 5-HOUR LIMIT": "沒有 5 小時限制", "NO WEEKLY LIMIT": "沒有每週限制",
         "TODAY": "今天", "7 DAYS": "7 天", "30 DAYS": "30 天", "ALL TIME": "累計", "STREAK": "連續",

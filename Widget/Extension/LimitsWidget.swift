@@ -58,8 +58,8 @@ struct PlanLimits: Equatable {
                    models: models.map { ModelWindow(name: $0.name, window: $0.window.at(now)) })
     }
 
-    /// The agent as the header names it: Codex runs on GPT models.
-    var title: String { kind == "codex" ? "GPT · CODEX" : kind.uppercased() }
+    /// The agent as the header names it: Codex runs on the owner's ChatGPT plan.
+    var title: String { kind == "codex" ? "CHATGPT · CODEX" : kind.uppercased() }
 
     /// The window closest to running out, titled.
     var tightest: (title: String, window: UsageWindow)? { rows.min { $0.window.left < $1.window.left } }
@@ -271,7 +271,7 @@ struct Header: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(compact ? (limits.kind == "codex" ? "GPT" : limits.kind.uppercased()) : limits.title + (limits.plan.map { " " + $0.uppercased() } ?? ""))
+            Text(compact ? (limits.kind == "codex" ? "CHATGPT" : limits.kind.uppercased()) : limits.title + (limits.plan.map { " " + $0.uppercased() } ?? ""))
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .kerning(1)
                 .foregroundStyle(Palette.secondary)
@@ -308,7 +308,7 @@ struct LimitsPage: View {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(Array(all.prefix(2).enumerated()), id: \.offset) { i, limits in
                             if i > 0 { Rectangle().fill(Palette.faint).frame(height: 1) }
-                            medium(limits)
+                            medium(limits, uniform: true)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -331,13 +331,13 @@ struct LimitsPage: View {
 
     private func small(_ limits: PlanLimits) -> some View {
         let rows = limits.rows.sorted { $0.window.left < $1.window.left }
-        // Under the first agent's tightest window: its next, then the other agents' tightest (GPT's, as "GPT").
+        // Under the first agent's tightest window: its next, then the other agents' tightest (Codex's, as "ChatGPT").
         let others = PlanLimits.all(entry).dropFirst().compactMap { other -> (title: String, window: UsageWindow)? in
-            other.at(entry.date).tightest.map { (other.kind == "codex" ? "GPT" : other.kind.capitalized, $0.window) }
+            other.at(entry.date).tightest.map { (other.kind == "codex" ? "ChatGPT" : other.kind.capitalized, $0.window) }
         }
         let minis = Array(rows.dropFirst().prefix(others.isEmpty ? 2 : 1)) + others.prefix(1)
         return VStack(alignment: .leading, spacing: 0) {
-            Header(limits: limits, now: entry.date)
+            Header(limits: limits, now: entry.date, compact: true)
             Spacer(minLength: 4)
             WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: 40, stacked: true)
             ForEach(Array(minis.enumerated()), id: \.offset) { _, row in
@@ -348,18 +348,21 @@ struct LimitsPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func medium(_ limits: PlanLimits) -> some View {
+    /// `uniform`: one figure size whether the agent has one window or two, as when two agents are stacked.
+    private func medium(_ limits: PlanLimits, uniform: Bool = false) -> some View {
         let rows = limits.rows
         return VStack(alignment: .leading, spacing: 0) {
             Header(limits: limits, now: entry.date)
             Spacer(minLength: 6)
             if rows.count == 1 {
-                WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: 48)
+                WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: uniform ? 40 : 48,
+                            stacked: uniform)
                 Spacer(minLength: 0)
             } else {
                 HStack(alignment: .top, spacing: 18) {
                     ForEach(Array(rows.prefix(2).enumerated()), id: \.offset) { _, row in
-                        WindowBlock(title: row.title, window: row.window, now: entry.date, size: 40)
+                        // Titles above the figures: beside them, a longer one ("Fable 本週剩餘") shrank its figure.
+                        WindowBlock(title: row.title, window: row.window, now: entry.date, size: 40, stacked: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }

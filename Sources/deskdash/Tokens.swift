@@ -263,7 +263,7 @@ actor TokenScanner {
     }
 
     private let claude: String?
-    private let codex: String?
+    private let codexHomes: [String]  // ~/.codex and its siblings (CodexHomes)
     private let gemini: String?
     private let muse: String?
     private var file: URL?  // the history file; nil once it turns out to be one not to write over
@@ -284,7 +284,7 @@ actor TokenScanner {
     init(_ cfg: Config.Tokens) {
         func folder(_ path: String) -> String? { path.isEmpty ? nil : Paths.resolve(path).path }
         claude = folder(cfg.claude)
-        codex = folder(cfg.codex)
+        codexHomes = folder(cfg.codex).map(CodexHomes.of) ?? []
         gemini = folder(cfg.gemini)
         muse = folder(cfg.muse)
         file = cfg.history.isEmpty ? nil : Paths.resolve(cfg.history)
@@ -325,6 +325,8 @@ actor TokenScanner {
             let ms = Int(Date().timeIntervalSince(started) * 1000)
             log("tokens: read \(transcripts.count == 1 ? "1 log" : "\(transcripts.count) logs"), \(bytes / 1_000_000) MB, "
                 + "in \(ms) ms; \(merged.count == 1 ? "1 day" : "\(merged.count) days") on record")
+            // The first pass reads every log; what it held is freed, but stays the process's until handed back.
+            malloc_zone_pressure_relief(nil, 0)
         }
         if save, let file, merged != saved,
            savedAt.map({ now.timeIntervalSince($0) >= 600 || LocalDay.of($0) != LocalDay.of(now) }) ?? true {
@@ -398,8 +400,11 @@ actor TokenScanner {
                 }
             }
         }
-        if let codex {
-            let rollout = { (name: String) in name.hasPrefix("rollout-") && name.hasSuffix(".jsonl") }
+        for codex in codexHomes {
+            // Codex compresses finished rollouts to .jsonl.zst; those are read through zstd, where there is one.
+            let rollout = { (name: String) in
+                name.hasPrefix("rollout-") && (name.hasSuffix(".jsonl") || name.hasSuffix(".jsonl.zst") && Zstd.path != nil)
+            }
             if thorough {
                 walk(codex + "/sessions", .codex, depth: 3, where: rollout)
                 walk(codex + "/archived_sessions", .codex, depth: 0, where: rollout)
@@ -485,6 +490,7 @@ actor TokenScanner {
     /// Reads a log from where the last scan stopped, a few MB at a time; returns the bytes read.
     private func read(_ transcript: Transcript) -> Int {
         if transcript.agent == .gemini { return readSession(transcript) }
+        if transcript.path.hasSuffix(".zst") { return readCompressed(transcript) }
         var place = places[transcript.key] ?? Place(path: transcript.path, agent: transcript.agent, modified: 0)
         if transcript.size < place.offset {  // rewritten: read it again; what was counted stays counted
             place = Place(path: transcript.path, agent: transcript.agent, modified: 0)
@@ -513,6 +519,35 @@ actor TokenScanner {
         }
         places[transcript.key] = place
         return place.offset - start
+    }
+
+    /// A compressed rollout, whole, once: Codex compresses a log only when it is done with it. Replies counted from the
+    /// same log before it was compressed are not counted again (each reply once, by id).
+    private func readCompressed(_ transcript: Transcript) -> Int {
+        var place = places[transcript.key] ?? Place(path: transcript.path, agent: transcript.agent, modified: 0)
+        guard place.path != transcript.path || place.offset != transcript.size,
+              let (process, output) = Zstd.stream(URL(fileURLWithPath: transcript.path)) else { return 0 }
+        place = Place(path: transcript.path, agent: transcript.agent, modified: transcript.modified)
+        // A few MB at a time, as `read` does: decompressed, some rollouts run to hundreds of MB.
+        let chunk = 4 << 20
+        var pending = Data()
+        var total = 0
+        while true {
+            let more: Bool = autoreleasepool {
+                guard let data = try? output.read(upToCount: chunk), !data.isEmpty else { return false }
+                total += data.count
+                pending.append(data)
+                let used = lines(in: pending, transcript.agent, &place)
+                pending = Data(pending.dropFirst(used))
+                return true
+            }
+            if !more { break }
+        }
+        if !pending.isEmpty { _ = lines(in: pending + Data([0x0A]), transcript.agent, &place) }  // a last line unended
+        process.waitUntilExit()
+        place.offset = transcript.size  // read: the compressed size marks it
+        places[transcript.key] = place
+        return total
     }
 
     private static let assistant = Array(#""type":"assistant""#.utf8)

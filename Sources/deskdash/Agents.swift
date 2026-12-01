@@ -137,11 +137,15 @@ final class AgentsService {
             guard Proc.isAlive(r.pid, startedBy: started) else { continue }
             let since = Date(ms: r.statusUpdatedAt ?? r.updatedAt ?? r.startedAt ?? now.ms)
             let project = projectName(r.cwd)
-            guard let state = state(r.status, since: since, started: started, now: now, cfg: cfg) else { continue }
+            // A session's turn can end while what it started goes on: a background command or watch, which runs as a
+            // shell under it. The registry then says idle; it is still working.
+            let background = r.status != "busy" && r.status != "waiting" && Proc.hasChildShell(r.pid)
+            guard let state = background ? .working : state(r.status, since: since, started: started, now: now, cfg: cfg)
+            else { continue }
             out.append(AgentSession(
                 id: "claude-\(r.sessionId ?? String(r.pid))", kind: .claude,
                 name: nonEmpty(r.name) ?? project, project: project, state: state, since: since,
-                detail: state == .waiting ? nonEmpty(r.waitingFor) : nil))
+                detail: state == .waiting ? nonEmpty(r.waitingFor) : background ? L10n.t("in the background") : nil))
         }
         return out
     }
@@ -238,6 +242,20 @@ enum Proc {
         let tv = info.kp_proc.p_un.__p_starttime
         let processStart = Date(timeIntervalSince1970: TimeInterval(tv.tv_sec) + TimeInterval(tv.tv_usec) / 1_000_000)
         return processStart <= startedBy.addingTimeInterval(5)
+    }
+
+    /// Whether `pid` has a shell (zsh, bash, sh) running under it: an agent's command still going after its turn.
+    /// Only shells count, so the helpers an agent keeps running all session (MCP servers) do not.
+    static func hasChildShell(_ pid: Int32) -> Bool {
+        var children = [pid_t](repeating: 0, count: 64)
+        let count = Int(proc_listchildpids(pid, &children, Int32(MemoryLayout<pid_t>.stride * children.count)))
+        guard count > 0 else { return false }
+        for child in children.prefix(count) where child > 0 {
+            var name = [CChar](repeating: 0, count: 64)
+            guard proc_name(child, &name, UInt32(name.count)) > 0 else { continue }
+            if ["zsh", "bash", "sh"].contains(String(cString: name)) { return true }
+        }
+        return false
     }
 }
 
