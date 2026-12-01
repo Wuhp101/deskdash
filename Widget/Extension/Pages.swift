@@ -220,36 +220,39 @@ struct WeatherRange: View {
 }
 
 /// CPU, temperature, memory, the fullest disk and the network, in one row.
+/// CPU, GPU, temperature, memory and the Mac's disk in one row, and in the widest size the network beside them.
 struct StatsStrip: View {
     let system: WidgetFeed.System
-    var battery: WidgetFeed.Battery? = nil
+    var battery: WidgetFeed.Battery? = nil  // kept for callers; the strip leaves the battery to the system page
     var big = false
 
     var body: some View {
         let fig: CGFloat = big ? 22 : 15
-        HStack(alignment: .top, spacing: big ? 18 : 10) {
-            stat(Words.t("CPU", "CPU"), Words.percent(system.cpu), Palette.quality(system.cpu, fair: 0.6, poor: 0.85),
-                 system.cpu ?? 0, fig)
+        HStack(alignment: .top, spacing: big ? 18 : 8) {
+            stat("CPU", Words.percent(system.cpu), Palette.quality(system.cpu, fair: 0.6, poor: 0.85), system.cpu ?? 0, fig)
+            if let gpu = system.gpu {
+                stat("GPU", Words.percent(gpu), Palette.quality(gpu, fair: 0.6, poor: 0.85), gpu, fig)
+            }
             if let t = system.temperature {
                 stat(Words.t("TEMP", "溫度"), "\(Int(t.rounded()))°", Palette.quality(t, fair: 70, poor: 90), t / 110, fig)
             }
             stat(Words.t("RAM", "記憶體"), Words.percent(system.memory),
                  system.pressure >= 4 ? Palette.down : system.pressure >= 2 ? Palette.waiting : Palette.up, system.memory, fig)
-            if let b = battery {  // on a laptop the battery says more than the disk
-                stat(Words.t("BATTERY", "電池"), (b.charging ? "⚡" : "") + Words.percent(b.level), BatteryStyle.color(b),
-                     b.level, fig)
-            }
-            if battery == nil || big, let v = system.volumes.first(where: { $0.isInternal }) ?? system.volumes.first {
+            if let v = system.volumes.first(where: { $0.isInternal }) ?? system.volumes.first {
                 stat(Words.t("DISK", "儲存"), Words.percent(v.used), Palette.quality(v.used, fair: 0.8, poor: 0.92), v.used, fig)
             }
             if big {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("↓ " + Words.rate(system.download))
-                    Text("↑ " + Words.rate(system.upload))
+                VStack(alignment: .leading, spacing: 3) {
+                    Caption(Words.t("NETWORK", "網路"), size: 10)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("↓ " + Words.rate(system.download))
+                        Text("↑ " + Words.rate(system.upload))
+                    }
+                    .font(.dash(13, .semibold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                    .fixedSize()
                 }
-                .font(.dash(13, .semibold))
-                .foregroundStyle(Palette.text)
-                .lineLimit(1)
             }
         }
     }

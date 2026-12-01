@@ -25,6 +25,7 @@ struct SystemStats: Equatable, Sendable {
     var diskWrite: Double? = nil
     var swapUsed: Double = 0  // bytes of swap in use
     var load: Double = 0  // the 1-minute load average: how many threads want a core
+    var gpu: Double? = nil  // the GPU's busy share, 0...1, as its driver reports it; nil where it reports none
 
     var memory: Double { memoryTotal > 0 ? memoryUsed / memoryTotal : 0 }
 
@@ -295,7 +296,7 @@ final class SystemStatsService {
                            memoryTotal: Double(ProcessInfo.processInfo.physicalMemory),
                            pressure: SystemStats.Pressure(rawValue: level) ?? .normal, volumes: volumes,
                            download: download, upload: upload, diskRead: diskRead,
-                           diskWrite: diskWrite, swapUsed: Double(swap.xsu_used), load: loads[0])
+                           diskWrite: diskWrite, swapUsed: Double(swap.xsu_used), load: loads[0], gpu: GPUUsage.read())
     }
 
     // MARK: kernel counters
@@ -493,5 +494,25 @@ struct CPUTemperature: Sendable {
     /// "Tp05" → 0x54703035, a key's characters as the SMC packs them.
     private static func code(_ name: String) -> UInt32 {
         name.utf8.reduce(0) { $0 << 8 | UInt32($1) }
+    }
+}
+
+/// The GPU's utilization, from its IOAccelerator's PerformanceStatistics ("Device Utilization %"), which the driver
+/// keeps current: a registry read, no sampling of our own and no privileges. The busiest GPU, where there are several.
+enum GPUUsage {
+    static func read() -> Double? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS
+        else { return nil }
+        defer { IOObjectRelease(iterator) }
+        var busiest: Double?
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
+            guard let stats = IORegistryEntryCreateCFProperty(service, "PerformanceStatistics" as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue() as? [String: Any],
+                  let percent = (stats["Device Utilization %"] as? NSNumber)?.doubleValue else { continue }
+            busiest = max(busiest ?? 0, min(1, percent / 100))
+        }
+        return busiest
     }
 }

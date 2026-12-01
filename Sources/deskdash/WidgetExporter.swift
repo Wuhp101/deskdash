@@ -108,7 +108,7 @@ final class WidgetExporter {
                 cpuHistory: thin(dash.history.cpu), memoryHistory: thin(dash.history.memory),
                 temperatureHistory: thin(dash.history.temperature),
                 top: dash.topProcesses.map { .init(name: $0.name, cpu: $0.cpu) },
-                diskReadHistory: thin(dash.history.diskRead), diskWriteHistory: thin(dash.history.diskWrite))
+                gpu: s.gpu, diskReadHistory: thin(dash.history.diskRead), diskWriteHistory: thin(dash.history.diskWrite))
         }
         if let t = dash.track {
             feed.track = .init(player: t.player.name, title: t.title, artist: t.artist, album: t.album, duration: t.duration,

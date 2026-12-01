@@ -77,6 +77,7 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         var temperatureHistory: [Double?]
         var top: [Process]
         /// The disks' reads and writes over the same 10 minutes, bytes a second (optional: added later).
+        var gpu: Double? = nil  // 0...1
         var diskReadHistory: [Double?]? = nil
         var diskWriteHistory: [Double?]? = nil
 
