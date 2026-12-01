@@ -85,6 +85,7 @@ struct RotationSettings: WidgetConfigurationIntent {
     @Parameter(title: "Tokens", default: true) var tokens: Bool
     @Parameter(title: "System", default: true) var system: Bool
     @Parameter(title: "Markets", default: true) var markets: Bool
+    @Parameter(title: "Turn pages by themselves", default: true) var auto: Bool
     @Parameter(title: "Each page for", default: .minute) var interval: RotationInterval
 
     init() {}
@@ -141,7 +142,8 @@ struct RotationProvider: AppIntentTimelineProvider {
         var e = FeedSource.entry(preview: context.isPreview)
         let pages = Self.pages(e.feed, chosen: configuration.chosen)
         e.pages = pages
-        e.page = pages[Turn.index(at: e.date, count: pages.count, every: configuration.interval.seconds)]
+        e.page = pages[Turn.current("\(context.family)", count: pages.count, every: configuration.interval.seconds,
+                                    auto: configuration.auto, at: e.date)]
         return e
     }
 
@@ -150,11 +152,14 @@ struct RotationProvider: AppIntentTimelineProvider {
         let every = configuration.interval.seconds
         let base = FeedSource.entry(at: now)
         let pages = Self.pages(base.feed, chosen: configuration.chosen)
-        let dates = [now] + Turn.boundaries(after: now, count: 9, every: every)
+        let key = "\(context.family)"
+        _ = Turn.current(key, count: pages.count, every: every, auto: configuration.auto, at: now)
+        // Paused, one entry: the page holds, and only the numbers on it change as the feed does.
+        let dates = [now] + (configuration.auto ? Turn.boundaries(key, after: now, count: 9, every: every) : [])
         let entries = dates.map { date -> FeedEntry in
             var e = FeedEntry(date: date, feed: base.feed, cover: base.cover, photo: base.photo)
             e.pages = pages
-            e.page = pages[Turn.index(at: date, count: pages.count, every: every)]
+            e.page = pages[Turn.index(key, at: date, count: pages.count, every: configuration.auto ? every : .infinity)]
             return e
         }
         // Read the feed again at least every 5 minutes, however long the pages stay.
@@ -165,14 +170,15 @@ struct RotationProvider: AppIntentTimelineProvider {
 /// The widget's left half goes back a page, its right half on: the dock screen's click and arrow keys.
 struct TurnButtons: View {
     let entry: FeedEntry
+    @Environment(\.widgetFamily) private var family
 
     var body: some View {
         let pages = entry.pages ?? []
         let count = max(1, pages.count)
         let here = entry.page.flatMap { pages.firstIndex(of: $0) } ?? 0
         HStack(spacing: 0) {
-            Button(intent: TurnPage(target: (here - 1 + count) % count)) { Color.clear.contentShape(Rectangle()) }
-            Button(intent: TurnPage(target: (here + 1) % count)) { Color.clear.contentShape(Rectangle()) }
+            Button(intent: TurnPage(target: (here - 1 + count) % count, widget: "\(family)")) { Color.clear.contentShape(Rectangle()) }
+            Button(intent: TurnPage(target: (here + 1) % count, widget: "\(family)")) { Color.clear.contentShape(Rectangle()) }
         }
         .buttonStyle(.plain)
     }
@@ -209,8 +215,9 @@ struct RotatingWidget: Widget {
                 .transition(.push(from: .trailing))
         }
         .configurationDisplayName(Words.t("deskdash", "deskdash 輪播"))
-        .description(Words.t("The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them.",
-                             "和擴充螢幕一樣輪流顯示各頁。按右鍵 →「編輯」可選要播哪些頁、每頁多久。"))
+        .description(Words.t("The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them, "
+                             + "how long each stays, or to pause.",
+                             "和擴充螢幕一樣輪流顯示各頁。按右鍵 →「編輯」可選要播哪些頁、每頁多久，或暫停輪播。"))
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }

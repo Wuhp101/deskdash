@@ -9,6 +9,7 @@
 "Tokens" = "Token 用量";
 "System" = "系統";
 "Markets" = "市場";
+"Turn pages by themselves" = "自動輪播";
 "Each page for" = "每頁停留";
 "Interval" = "間隔";
 "30 seconds" = "30 秒";

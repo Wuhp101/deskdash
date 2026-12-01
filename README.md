@@ -150,7 +150,7 @@ A window past its reset time shows as started over until the agent reports again
 
 ### On the Mac's desktop
 
-The dashboard's pages also come as macOS desktop widgets, for a Mac without the dock screen, such as a laptop: Claude limits, Agents, Tokens, System, Clock, Now Playing, Markets and Photos, each in the sizes that suit it (small to extra large), and "deskdash", which turns through the pages as the dock screen does: click its left half for the previous page, its right half for the next (widgets get no keyboard, so no arrow keys), and right-click → Edit to choose its pages and how long each stays (30 seconds to 5 minutes), for each of these widgets on its own. They are drawn for arm's length rather than across the room: smaller figures, more of them, and live where macOS allows (the time, a track's progress). On a laptop the battery takes the disk's place.
+The dashboard's pages also come as macOS desktop widgets, for a Mac without the dock screen, such as a laptop: Claude limits, Agents, Tokens, System, Clock, Now Playing, Markets and Photos, each in the sizes that suit it (small to extra large), and "deskdash", which turns through the pages as the dock screen does: click its left half for the previous page, its right half for the next (widgets get no keyboard, so no arrow keys), and right-click → Edit to choose its pages, how long each stays (30 seconds to 5 minutes), or to pause it on the page it shows (clicks still turn it). Each rotating widget keeps its own page, by its size. They are drawn for arm's length rather than across the room: smaller figures, more of them, and live where macOS allows (the time, a track's progress). On a laptop the battery takes the disk's place.
 
 ```bash
 scripts/build-widget.sh
