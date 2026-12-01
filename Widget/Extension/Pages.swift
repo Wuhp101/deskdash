@@ -181,7 +181,7 @@ struct WeatherLine: View {
                     .foregroundStyle(Palette.text)
                 Image(systemName: "drop.fill")
                     .font(.system(size: size * 0.7))
-                    .foregroundStyle(Palette.humidity)
+                    .foregroundStyle(Palette.humidity(w.humidity))
                 Text("\(Int(w.humidity.rounded()))%")
                     .font(.dash(size, .semibold))
                     .foregroundStyle(Palette.text)

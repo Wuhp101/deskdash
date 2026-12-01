@@ -499,8 +499,19 @@ struct CPUTemperature: Sendable {
 
 /// The GPU's utilization, from its IOAccelerator's PerformanceStatistics ("Device Utilization %"), which the driver
 /// keeps current: a registry read, no sampling of our own and no privileges. The busiest GPU, where there are several.
+/// The driver's figure is of a moment and jumps between 0 and 100 under a bursty load, so it is smoothed: each
+/// reading counts for a third, about the last several seconds at one reading every 2 s.
 enum GPUUsage {
+    nonisolated(unsafe) private static var smoothed: Double?
+
     static func read() -> Double? {
+        guard let now = instant() else { return nil }
+        let next = smoothed.map { $0 + (now - $0) / 3 } ?? now
+        smoothed = next
+        return next
+    }
+
+    private static func instant() -> Double? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS
         else { return nil }

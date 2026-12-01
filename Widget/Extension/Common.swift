@@ -140,6 +140,12 @@ enum Palette {
     static let idle = Color(white: 0.4)
     static let humidity = Color(red: 0.45, green: 0.76, blue: 1.0)
 
+    /// The drop's color by how the air feels: orange under 30% (dry), light blue to 70% (comfortable), a deep blue
+    /// above (humid).
+    static func humidity(_ percent: Double) -> Color {
+        percent < 30 ? waiting : percent <= 70 ? humidity : Color(red: 0.2, green: 0.42, blue: 0.95)
+    }
+
     static func state(_ state: String) -> Color {
         switch state {
         case "waiting": waiting
