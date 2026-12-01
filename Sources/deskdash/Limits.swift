@@ -62,10 +62,12 @@ struct AgentLimits: Identifiable, Equatable, Sendable {
 ///    For Claude Code in the desktop app, which runs no status line, hooks/claude-usage.sh writes the same file from
 ///    the app's own usage card, with the plan's name.
 ///  - Codex logs a token_count event after every reply, with rate_limits: { primary, secondary: { used_percent,
-///    window_minutes, resets_at } } and the plan_type. Only the newest log's tail is read, and only those events.
+///    window_minutes, resets_at } } and the plan_type. Only each log's tail is read, and only those events; logs Codex
+///    compressed (.jsonl.zst) through zstd, where Homebrew has it.
 actor LimitsReader {
     private let cfg: Config.Limits
-    private var codexCache: (file: URL, modified: Date, size: Int, limits: AgentLimits?)?
+    /// What each log held when last read, by path: a log is read again only once it changes.
+    private var codexCache: [String: (modified: Date, size: Int, limits: AgentLimits?)] = [:]
 
     init(_ cfg: Config.Limits) {
         self.cfg = cfg
@@ -99,16 +101,18 @@ actor LimitsReader {
     private func codex() -> AgentLimits? {
         guard !cfg.codex.isEmpty else { return nil }
         let sessions = URL(fileURLWithPath: (cfg.codex as NSString).expandingTildeInPath).appendingPathComponent("sessions")
-        // Codex files its logs by day: sessions/YYYY/MM/DD/rollout-*.jsonl. A week back covers the weekly window.
+        // Codex files its logs by day: sessions/YYYY/MM/DD/rollout-*.jsonl, and later compresses them to .jsonl.zst.
+        // Sessions on a local model (Ollama) carry no plan limits, so the last one that does may be weeks back: a
+        // month is searched, newest first, and the page says how old the report is.
         let calendar = Calendar(identifier: .gregorian)
         let now = Date()
         var logs: [(url: URL, modified: Date, size: Int)] = []
-        for back in 0...7 {
+        for back in 0...30 {
             guard let day = calendar.date(byAdding: .day, value: -back, to: now) else { continue }
             let c = calendar.dateComponents([.year, .month, .day], from: day)
             let dir = sessions.appendingPathComponent(String(format: "%04d/%02d/%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))
             guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { continue }
-            for name in names where name.hasSuffix(".jsonl") {
+            for name in names where name.hasSuffix(".jsonl") || name.hasSuffix(".jsonl.zst") && Self.zstd != nil {
                 let url = dir.appendingPathComponent(name)
                 guard let a = try? FileManager.default.attributesOfItem(atPath: url.path),
                       let modified = a[.modificationDate] as? Date else { continue }
@@ -116,28 +120,58 @@ actor LimitsReader {
             }
         }
         // The newest log with a snapshot in it: a session that just started has none yet.
-        for log in logs.sorted(by: { $0.modified > $1.modified }).prefix(6) {
-            if let cache = codexCache, cache.file == log.url, cache.modified == log.modified, cache.size == log.size {
-                if let limits = cache.limits { return limits }
-                continue
+        // The newest report among the newest logs, by when it was made: a log's modification time is not its age
+        // (an old log compressed or touched later looks new).
+        var newest: AgentLimits?
+        for log in logs.sorted(by: { $0.modified > $1.modified }).prefix(60) {
+            let limits: AgentLimits?
+            if let cached = codexCache[log.url.path], cached.modified == log.modified, cached.size == log.size {
+                limits = cached.limits
+            } else {
+                limits = Self.lastSnapshot(in: log.url, modified: log.modified)
+                codexCache[log.url.path] = (log.modified, log.size, limits)
             }
-            let limits = Self.lastSnapshot(in: log.url, modified: log.modified)
-            codexCache = (log.url, log.modified, log.size, limits)
-            if let limits { return limits }
+            if let limits, limits.updated > newest?.updated ?? .distantPast { newest = limits }
         }
-        return nil
+        return newest
+    }
+
+    /// zstd, to read the logs Codex has compressed: from Homebrew, where there is one. Without it they are skipped.
+    static let zstd: String? = ["/opt/homebrew/bin/zstd", "/usr/local/bin/zstd", "/usr/bin/zstd"]
+        .first { FileManager.default.isExecutableFile(atPath: $0) }
+
+    /// A compressed log, whole (they are small: tens of kilobytes).
+    private static func decompressed(_ file: URL) -> Data? {
+        guard let zstd else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: zstd)
+        process.arguments = ["-dcq", file.path]
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? data : nil
     }
 
     private static let marker = Data(#""rate_limits""#.utf8)
 
     /// The last token_count event in the log's final 512 KB that carries the plan's limits.
     private static func lastSnapshot(in file: URL, modified: Date) -> AgentLimits? {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
-        defer { try? handle.close() }
-        let end = (try? handle.seekToEnd()) ?? 0
-        let start = end > 512 * 1024 ? end - 512 * 1024 : 0
-        try? handle.seek(toOffset: start)
-        guard let tail = try? handle.readToEnd() else { return nil }
+        let tail: Data
+        if file.pathExtension == "zst" {
+            guard let whole = decompressed(file) else { return nil }
+            tail = whole.count > 512 * 1024 ? whole.suffix(512 * 1024) : whole
+        } else {
+            guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+            defer { try? handle.close() }
+            let end = (try? handle.seekToEnd()) ?? 0
+            let start = end > 512 * 1024 ? end - 512 * 1024 : 0
+            try? handle.seek(toOffset: start)
+            guard let read = try? handle.readToEnd() else { return nil }
+            tail = read
+        }
         var fallback: AgentLimits?
         for line in tail.split(separator: UInt8(ascii: "\n")).reversed() where line.range(of: marker) != nil {
             guard let event = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],

@@ -13,6 +13,8 @@ struct UsageWindow: Equatable {
     let used: Double  // percent, 0 to 100
     let resetsAt: Date?
     let length: TimeInterval
+    /// It has reset since the agent last reported: "nothing used" is assumed, not reported.
+    var rolled = false
 
     var left: Double { max(0, min(100, 100 - used)) }
 
@@ -20,7 +22,7 @@ struct UsageWindow: Equatable {
     func at(_ now: Date) -> UsageWindow {
         guard let resetsAt, now >= resetsAt, length > 0 else { return self }
         let periods = (now.timeIntervalSince(resetsAt) / length).rounded(.down) + 1
-        return UsageWindow(used: 0, resetsAt: resetsAt + periods * length, length: length)
+        return UsageWindow(used: 0, resetsAt: resetsAt + periods * length, length: length, rolled: true)
     }
 
     /// The share of the window gone by, 0 to 1: what an even pace would have used by now.
@@ -55,6 +57,12 @@ struct PlanLimits: Equatable {
         PlanLimits(kind: kind, plan: plan, session: session?.at(now), week: week?.at(now), updated: updated,
                    models: models.map { ModelWindow(name: $0.name, window: $0.window.at(now)) })
     }
+
+    /// The agent as the header names it: Codex runs on GPT models.
+    var title: String { kind == "codex" ? "GPT · CODEX" : kind.uppercased() }
+
+    /// The window closest to running out, titled.
+    var tightest: (title: String, window: UsageWindow)? { rows.min { $0.window.left < $1.window.left } }
 
     /// Every window, titled: the 5 hours, the week, then each model's week.
     var rows: [(title: String, window: UsageWindow)] {
@@ -154,6 +162,7 @@ extension PlanLimits {
 extension Words {
     /// "Resets in 1h 42m" within a day, otherwise the weekday and time: "Runs out Fri 14:00".
     static func note(_ w: UsageWindow, _ now: Date) -> String? {
+        if w.rolled { return t("Reset since; not used since", "已重置，之後還沒用過") }
         let runsOut = w.runsOut(now)
         guard let date = runsOut ?? w.resetsAt else { return nil }
         let wait = date.timeIntervalSince(now)
@@ -257,10 +266,12 @@ struct WindowBlock: View {
 struct Header: View {
     let limits: PlanLimits
     let now: Date
+    /// Only the agent's short name, where two headers share a row.
+    var compact = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(limits.kind.uppercased() + (limits.plan.map { " " + $0.uppercased() } ?? ""))
+            Text(compact ? (limits.kind == "codex" ? "GPT" : limits.kind.uppercased()) : limits.title + (limits.plan.map { " " + $0.uppercased() } ?? ""))
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .kerning(1)
                 .foregroundStyle(Palette.secondary)
@@ -288,7 +299,8 @@ struct LimitsPage: View {
         if let first = all.first {
             switch family {
             case .systemSmall: small(first)
-            case .systemMedium: medium(first)
+            case .systemMedium:
+                if all.count > 1 { mediumAgents(Array(all.prefix(2))) } else { medium(first) }
             default:
                 if all.count == 1 {
                     large(first)
@@ -319,11 +331,16 @@ struct LimitsPage: View {
 
     private func small(_ limits: PlanLimits) -> some View {
         let rows = limits.rows.sorted { $0.window.left < $1.window.left }
+        // Under the first agent's tightest window: its next, then the other agents' tightest (GPT's, as "GPT").
+        let others = PlanLimits.all(entry).dropFirst().compactMap { other -> (title: String, window: UsageWindow)? in
+            other.at(entry.date).tightest.map { (other.kind == "codex" ? "GPT" : other.kind.capitalized, $0.window) }
+        }
+        let minis = Array(rows.dropFirst().prefix(others.isEmpty ? 2 : 1)) + others.prefix(1)
         return VStack(alignment: .leading, spacing: 0) {
             Header(limits: limits, now: entry.date)
             Spacer(minLength: 4)
             WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: 40, stacked: true)
-            ForEach(Array(rows.dropFirst().prefix(2).enumerated()), id: \.offset) { _, row in
+            ForEach(Array(minis.enumerated()), id: \.offset) { _, row in
                 MiniRow(title: row.title, window: row.window, now: entry.date)
                     .padding(.top, 6)
             }
@@ -347,6 +364,24 @@ struct LimitsPage: View {
                     }
                 }
                 Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Two agents side by side, each with its tightest window.
+    private func mediumAgents(_ agents: [PlanLimits]) -> some View {
+        HStack(alignment: .top, spacing: 18) {
+            ForEach(Array(agents.enumerated()), id: \.offset) { _, limits in
+                VStack(alignment: .leading, spacing: 0) {
+                    Header(limits: limits, now: entry.date, compact: true)
+                    Spacer(minLength: 6)
+                    if let row = limits.tightest {
+                        WindowBlock(title: row.title, window: row.window, now: entry.date, size: 40, stacked: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

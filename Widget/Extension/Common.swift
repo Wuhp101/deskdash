@@ -76,8 +76,10 @@ enum Words {
         return h == 0 ? "\(max(m, 1))m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
     }
 
+    /// "3 小時 20 分前" within a day; whole days after that ("12 天前"), where hours no longer matter.
     static func ago(_ seconds: TimeInterval) -> String {
-        chinese ? "\(duration(seconds))前" : "\(duration(seconds)) ago"
+        let span = seconds >= 86400 ? (chinese ? "\(Int(seconds / 86400)) 天" : "\(Int(seconds / 86400))d") : duration(seconds)
+        return chinese ? "\(span)前" : "\(span) ago"
     }
 
     /// 208M, 2.76B: three significant digits.
