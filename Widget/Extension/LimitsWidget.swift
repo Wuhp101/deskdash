@@ -209,21 +209,30 @@ struct WindowBlock: View {
     let window: UsageWindow?
     let now: Date
     let size: CGFloat
+    /// The title above the figure rather than beside it, where the width is short (the small size).
+    var stacked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let window {
                 let color = LimitColor.color(window, now)
+                if stacked {
+                    Text(title)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.secondary)
+                }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("\(Int(window.left.rounded()))%")
                         .font(.system(size: size, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(color == Palette.up ? Palette.text : color)
                         .minimumScaleFactor(0.6)
-                    Text(title)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.secondary)
-                        .fixedSize()
+                    if !stacked {
+                        Text(title)
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Palette.secondary)
+                            .fixedSize()
+                    }
                 }
                 LimitBar(window: window, now: now)
                 if let note = Words.note(window, now) {
@@ -313,7 +322,7 @@ struct LimitsPage: View {
         return VStack(alignment: .leading, spacing: 0) {
             Header(limits: limits, now: entry.date)
             Spacer(minLength: 4)
-            WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: 40)
+            WindowBlock(title: rows[0].title, window: rows[0].window, now: entry.date, size: 40, stacked: true)
             ForEach(Array(rows.dropFirst().prefix(2).enumerated()), id: \.offset) { _, row in
                 MiniRow(title: row.title, window: row.window, now: entry.date)
                     .padding(.top, 6)

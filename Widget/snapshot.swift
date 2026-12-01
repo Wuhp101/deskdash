@@ -12,8 +12,9 @@ import WidgetKit
 @main
 enum Snapshot {
     static let sizes: [(WidgetFamily, CGSize)] = [
-        (.systemSmall, CGSize(width: 170, height: 170)), (.systemMedium, CGSize(width: 364, height: 170)),
-        (.systemLarge, CGSize(width: 364, height: 382)), (.systemExtraLarge, CGSize(width: 760, height: 382)),
+        // The sizes this macOS gives desktop widgets (chronod logs them as it renders: "systemLarge::344.00/344.00").
+        (.systemSmall, CGSize(width: 164, height: 164)), (.systemMedium, CGSize(width: 344, height: 164)),
+        (.systemLarge, CGSize(width: 344, height: 344)), (.systemExtraLarge, CGSize(width: 704, height: 344)),
     ]
     static let pages = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
 

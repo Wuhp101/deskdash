@@ -200,7 +200,9 @@ struct PageDots: View {
 struct RotatingWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "deskdash.rotate", intent: RotationSettings.self, provider: RotationProvider()) { entry in
+            // The page fills the whole content area first, so the dots sit at the same place on every page.
             FamilyPage(page: entry.page ?? "clock", entry: entry)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .overlay { TurnButtons(entry: entry) }
                 .overlay(alignment: .bottom) { PageDots(entry: entry) }
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }

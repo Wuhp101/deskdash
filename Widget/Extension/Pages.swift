@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 // The dashboard's pages, redrawn for the widget sizes: each page is one view that lays itself out for the family.
-// Sizes on macOS are about 170 (small), 364x170 (medium), 364x382 (large) and 760x382 (extra large) points, read at
+// Sizes on macOS are 164 (small), 344x164 (medium), 344x344 (large) and 704x344 (extra large) points, read at
 // arm's length rather than across the room, so the figures are smaller than the dock screen's and say more.
 
 extension WidgetFamily {
@@ -456,14 +456,23 @@ struct AgentsPage: View {
             small(active, idle: idle)
         } else {
             // The ones that want attention first, then, where there is room, the idle ones, newest first and dimmed.
-            let rows = family == .systemMedium ? 3 : 7
+            // Rows that fit the height at this size; the extra large size has two columns of them rather than bigger type.
+            let perColumn = family == .systemMedium ? 3 : 6
+            let columns = family == .systemExtraLarge ? 2 : 1
             let idleOnes = feed.sessions.filter { $0.state == "idle" }.sorted { $0.since > $1.since }
-            let shown = Array((active + idleOnes).prefix(rows))
+            let shown = Array((active + idleOnes).prefix(perColumn * columns))
             let hidden = feed.sessions.count - shown.count
-            VStack(alignment: .leading, spacing: family == .systemMedium ? 8 : 11) {
-                ForEach(Array(shown.enumerated()), id: \.offset) { _, s in
-                    SessionRow(session: s, now: entry.date, big: family == .systemExtraLarge)
-                        .opacity(s.state == "idle" ? 0.55 : 1)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 24) {
+                    ForEach(0..<columns, id: \.self) { c in
+                        VStack(alignment: .leading, spacing: family == .systemMedium ? 8 : 10) {
+                            ForEach(Array(shown.dropFirst(c * perColumn).prefix(perColumn).enumerated()), id: \.offset) { _, s in
+                                SessionRow(session: s, now: entry.date)
+                                    .opacity(s.state == "idle" ? 0.55 : 1)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
                 }
                 Spacer(minLength: 0)
                 if hidden > 0 {
@@ -777,8 +786,8 @@ struct SystemPage: View {
                             .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                     }
                     Meter(value: v.used, color: Palette.quality(v.used, fair: 0.8, poor: 0.92), height: 4)
-                    Text(([v.name] + v.others).joined(separator: "、") + " · "
-                         + Words.bytes(v.total - v.free) + " / " + Words.bytes(v.total))
+                    // The panel is narrow at every size: the space used, not the volumes' names.
+                    Text(Words.t("used ", "已用 ") + Words.bytes(v.total - v.free) + " / " + Words.bytes(v.total))
                         .font(.dash(10, .medium)).foregroundStyle(Palette.secondary)
                         .minimumScaleFactor(0.7)
                 }
