@@ -1,0 +1,19 @@
+/* The rotating widget's settings (right-click → Edit), in Traditional Chinese. */
+"deskdash pages" = "deskdash 輪播頁面";
+"The pages to turn through, and how long each one stays." = "要輪流顯示哪些頁，每頁停多久。";
+"Clock and weather" = "時鐘天氣";
+"Now playing" = "正在播放";
+"Photos" = "照片";
+"Agents" = "代理工作";
+"Plan limits" = "額度";
+"Tokens" = "Token 用量";
+"System" = "系統";
+"Markets" = "市場";
+"Each page for" = "每頁停留";
+"Interval" = "間隔";
+"30 seconds" = "30 秒";
+"1 minute" = "1 分鐘";
+"2 minutes" = "2 分鐘";
+"5 minutes" = "5 分鐘";
+"Turn the deskdash page" = "deskdash 換頁";
+"Page" = "頁";

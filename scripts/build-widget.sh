@@ -81,6 +81,7 @@ cp .build/release/deskdash "$app/Contents/MacOS/deskdash"
 
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"
 cp Widget/Extension-Info.plist "$appex/Contents/Info.plist"
+cp -R Widget/zh-Hant.lproj "$appex/Contents/Resources/"  # the widget settings' words in Chinese
 # A new build number every build: macOS caches the widget list per version, and keeps offering the old widgets otherwise.
 build=$(date +%Y%m%d%H%M%S)
 plutil -replace CFBundleVersion -string "$build" "$app/Contents/Info.plist"

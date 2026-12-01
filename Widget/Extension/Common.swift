@@ -12,8 +12,9 @@ struct FeedEntry: TimelineEntry {
     let feed: WidgetFeed?
     var cover: NSImage?
     var photo: NSImage?
-    /// The rotating widget's page for this entry.
+    /// The rotating widget's page for this entry, and the pages it turns through.
     var page: String?
+    var pages: [String]?
 
     /// The feed is old: deskdash has stopped writing it (quit, or the Mac was asleep).
     var stale: Bool { feed.map { date.timeIntervalSince($0.written) > 15 * 60 } ?? true }

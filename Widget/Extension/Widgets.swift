@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -70,52 +71,108 @@ struct PhotoWidget: Widget {
 
 // MARK: rotation
 
-/// The dashboard's own pages in its order, a minute each, as the dock screen turns them. The page follows the clock
-/// (minutes since 1970), so a fresh timeline after each reload carries on the same turn rather than starting over.
-struct RotationProvider: TimelineProvider {
-    static let seconds: TimeInterval = 60
+/// What each rotating widget shows, set from its Edit menu (right-click → Edit "deskdash"): which pages, and how long
+/// each stays. Every widget on the desktop has its own.
+struct RotationSettings: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "deskdash pages"
+    static let description = IntentDescription("The pages to turn through, and how long each one stays.")
+
+    @Parameter(title: "Clock and weather", default: true) var clock: Bool
+    @Parameter(title: "Now playing", default: true) var music: Bool
+    @Parameter(title: "Photos", default: true) var photos: Bool
+    @Parameter(title: "Agents", default: true) var agents: Bool
+    @Parameter(title: "Plan limits", default: true) var limits: Bool
+    @Parameter(title: "Tokens", default: true) var tokens: Bool
+    @Parameter(title: "System", default: true) var system: Bool
+    @Parameter(title: "Markets", default: true) var markets: Bool
+    @Parameter(title: "Each page for", default: .minute) var interval: RotationInterval
+
+    init() {}
+
+    var chosen: Set<String> {
+        var out: Set<String> = []
+        if clock { out.insert("clock") }
+        if music { out.insert("music") }
+        if photos { out.insert("photos") }
+        if agents { out.insert("agents") }
+        if limits { out.insert("limits") }
+        if tokens { out.insert("tokens") }
+        if system { out.insert("system") }
+        if markets { out.insert("markets") }
+        return out
+    }
+}
+
+enum RotationInterval: String, AppEnum {
+    case halfMinute, minute, twoMinutes, fiveMinutes
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Interval"
+    static let caseDisplayRepresentations: [RotationInterval: DisplayRepresentation] = [
+        .halfMinute: "30 seconds", .minute: "1 minute", .twoMinutes: "2 minutes", .fiveMinutes: "5 minutes",
+    ]
+
+    var seconds: TimeInterval {
+        switch self {
+        case .halfMinute: 30
+        case .minute: 60
+        case .twoMinutes: 120
+        case .fiveMinutes: 300
+        }
+    }
+}
+
+/// The dashboard's own pages in its order, those chosen in the widget's settings, each for the chosen time. The page
+/// follows the clock, counted from the last turn by hand (`Turn`), so a fresh timeline after each reload carries on
+/// the same turn rather than starting over.
+struct RotationProvider: AppIntentTimelineProvider {
     static let drawn: Set<String> = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
 
-    static func pages(_ feed: WidgetFeed?) -> [String] {
-        let pages = (feed?.pages ?? []).filter { drawn.contains($0) }
-        return pages.isEmpty ? ["clock"] : pages
-    }
-
-    /// The page at `date`: a minute each, counted from the last turn by hand (`Turn`).
-    static func page(at date: Date, of pages: [String]) -> String {
-        pages[Turn.index(at: date, count: pages.count)]
+    /// The pages that have something to show, in the dashboard's order; music only while something plays.
+    static func pages(_ feed: WidgetFeed?, chosen: Set<String> = drawn) -> [String] {
+        let pages = (feed?.pages ?? []).filter { drawn.contains($0) && chosen.contains($0) }
+        return pages.isEmpty ? [chosen.contains("clock") || chosen.isEmpty ? "clock" : chosen.sorted()[0]] : pages
     }
 
     func placeholder(in context: Context) -> FeedEntry {
         FeedEntry(date: Date(), feed: .demo(Date()), page: "clock")
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (FeedEntry) -> Void) {
+    func snapshot(for configuration: RotationSettings, in context: Context) async -> FeedEntry {
         var e = FeedSource.entry(preview: context.isPreview)
-        e.page = Self.page(at: e.date, of: Self.pages(e.feed))
-        completion(e)
+        let pages = Self.pages(e.feed, chosen: configuration.chosen)
+        e.pages = pages
+        e.page = pages[Turn.index(at: e.date, count: pages.count, every: configuration.interval.seconds)]
+        return e
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<FeedEntry>) -> Void) {
+    func timeline(for configuration: RotationSettings, in context: Context) async -> Timeline<FeedEntry> {
         let now = Date()
+        let every = configuration.interval.seconds
         let base = FeedSource.entry(at: now)
-        let pages = Self.pages(base.feed)
-        let dates = [now] + Turn.boundaries(after: now, count: 9)
+        let pages = Self.pages(base.feed, chosen: configuration.chosen)
+        let dates = [now] + Turn.boundaries(after: now, count: 9, every: every)
         let entries = dates.map { date -> FeedEntry in
             var e = FeedEntry(date: date, feed: base.feed, cover: base.cover, photo: base.photo)
-            e.page = Self.page(at: date, of: pages)
+            e.pages = pages
+            e.page = pages[Turn.index(at: date, count: pages.count, every: every)]
             return e
         }
-        completion(Timeline(entries: entries, policy: .after(now + 10 * Self.seconds)))
+        // Read the feed again at least every 5 minutes, however long the pages stay.
+        return Timeline(entries: entries, policy: .after(min(dates.last ?? now + 300, now + 300)))
     }
 }
 
 /// The widget's left half goes back a page, its right half on: the dock screen's click and arrow keys.
 struct TurnButtons: View {
+    let entry: FeedEntry
+
     var body: some View {
+        let pages = entry.pages ?? []
+        let count = max(1, pages.count)
+        let here = entry.page.flatMap { pages.firstIndex(of: $0) } ?? 0
         HStack(spacing: 0) {
-            Button(intent: TurnPage(step: -1)) { Color.clear.contentShape(Rectangle()) }
-            Button(intent: TurnPage(step: 1)) { Color.clear.contentShape(Rectangle()) }
+            Button(intent: TurnPage(target: (here - 1 + count) % count)) { Color.clear.contentShape(Rectangle()) }
+            Button(intent: TurnPage(target: (here + 1) % count)) { Color.clear.contentShape(Rectangle()) }
         }
         .buttonStyle(.plain)
     }
@@ -126,7 +183,7 @@ struct PageDots: View {
     let entry: FeedEntry
 
     var body: some View {
-        let pages = RotationProvider.pages(entry.feed)
+        let pages = entry.pages ?? []
         if pages.count > 1 {
             HStack(spacing: 4) {
                 ForEach(Array(pages.enumerated()), id: \.offset) { _, page in
@@ -142,16 +199,16 @@ struct PageDots: View {
 
 struct RotatingWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "deskdash.rotate", provider: RotationProvider()) { entry in
+        AppIntentConfiguration(kind: "deskdash.rotate", intent: RotationSettings.self, provider: RotationProvider()) { entry in
             FamilyPage(page: entry.page ?? "clock", entry: entry)
-                .overlay { TurnButtons() }
+                .overlay { TurnButtons(entry: entry) }
                 .overlay(alignment: .bottom) { PageDots(entry: entry) }
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }
                 .transition(.push(from: .trailing))
         }
         .configurationDisplayName(Words.t("deskdash", "deskdash 輪播"))
-        .description(Words.t("The dashboard's pages, a minute each, as on the dock screen.",
-                             "和擴充螢幕一樣輪流顯示各頁，每頁一分鐘。"))
+        .description(Words.t("The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them.",
+                             "和擴充螢幕一樣輪流顯示各頁。按右鍵 →「編輯」可選要播哪些頁、每頁多久。"))
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
