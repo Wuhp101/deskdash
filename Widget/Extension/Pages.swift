@@ -40,12 +40,20 @@ struct ClockPage: View {
                 dateText(13)
                 Spacer(minLength: 0)
                 WeatherLine(weather: feed.weather, size: 15)
+            } else if family == .systemLarge {
+                // Too narrow for the date and the weather side by side at this size: a row each, and the day's range.
+                dateText(24)
+                WeatherLine(weather: feed.weather, size: 24)
+                    .padding(.top, 2)
+                if let w = feed.weather { WeatherRange(weather: w).padding(.top, 2) }
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     dateText(family == .systemMedium ? 17 : 24)
                     Spacer(minLength: 8)
                     WeatherLine(weather: feed.weather, size: family == .systemMedium ? 17 : 24)
                 }
+            }
+            if !family.isSmall {
                 if family.isTall, let track = feed.track {
                     TrackLine(track: track, cover: entry.cover)
                         .padding(.top, 8)
@@ -91,6 +99,23 @@ struct WeatherLine: View {
             }
             .lineLimit(1)
             .monospacedDigit()
+        }
+    }
+}
+
+/// Today's high and low, and the chance of rain.
+struct WeatherRange: View {
+    let weather: WidgetFeed.Weather
+
+    var body: some View {
+        let parts = [weather.high.map { Words.t("High ", "最高 ") + "\(Int($0.rounded()))°" },
+                     weather.low.map { Words.t("Low ", "最低 ") + "\(Int($0.rounded()))°" },
+                     weather.rainChance.map { Words.t("Rain ", "降雨 ") + "\(Int($0.rounded()))%" }].compactMap { $0 }
+        if !parts.isEmpty {
+            Text(parts.joined(separator: "  ·  "))
+                .font(.dash(15, .semibold))
+                .foregroundStyle(Palette.secondary)
+                .lineLimit(1)
         }
     }
 }
