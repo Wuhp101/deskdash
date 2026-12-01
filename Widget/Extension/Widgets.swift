@@ -71,37 +71,57 @@ struct PhotoWidget: Widget {
 
 // MARK: rotation
 
-/// What each rotating widget shows, set from its Edit menu (right-click → Edit "deskdash"): which pages, and how long
-/// each stays. Every widget on the desktop has its own.
+/// What each rotating widget shows, set from its Edit menu (right-click → Edit "deskdash"): whether it turns by
+/// itself and how fast, which pages in which order (a list to add to, take from, and drag into order), and the market
+/// symbols its markets page shows. Every widget on the desktop has its own.
 struct RotationSettings: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "deskdash pages"
     static let description = IntentDescription("The pages to turn through, and how long each one stays.")
 
-    @Parameter(title: "Clock and weather", default: true) var clock: Bool
-    @Parameter(title: "Now playing", default: true) var music: Bool
-    @Parameter(title: "Photos", default: true) var photos: Bool
-    @Parameter(title: "Agents", default: true) var agents: Bool
-    @Parameter(title: "Plan limits", default: true) var limits: Bool
-    @Parameter(title: "Tokens", default: true) var tokens: Bool
-    @Parameter(title: "System", default: true) var system: Bool
-    @Parameter(title: "Markets", default: true) var markets: Bool
     @Parameter(title: "Turn pages by themselves", default: true) var auto: Bool
     @Parameter(title: "Each page for", default: .minute) var interval: RotationInterval
+    @Parameter(title: "Pages") var pages: [PageEntity]?
+    @Parameter(title: "Market symbols", default: "") var symbols: String
 
     init() {}
 
-    var chosen: Set<String> {
-        var out: Set<String> = []
-        if clock { out.insert("clock") }
-        if music { out.insert("music") }
-        if photos { out.insert("photos") }
-        if agents { out.insert("agents") }
-        if limits { out.insert("limits") }
-        if tokens { out.insert("tokens") }
-        if system { out.insert("system") }
-        if markets { out.insert("markets") }
-        return out
+    /// The pages in the order set, or every page in the dashboard's order before any is set.
+    var order: [String] {
+        let set = (pages ?? []).map(\.id)
+        return set.isEmpty ? PageEntity.all : set
     }
+}
+
+/// One of the dashboard's pages, as the rotating widget's page list offers it.
+struct PageEntity: AppEntity {
+    static let all = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Page"
+    static let defaultQuery = PageQuery()
+
+    let id: String
+
+    var name: String {
+        switch id {
+        case "clock": Words.t("Clock and weather", "時鐘天氣")
+        case "music": Words.t("Now playing", "正在播放")
+        case "photos": Words.t("Photos", "照片")
+        case "agents": Words.t("Agents", "代理工作")
+        case "limits": Words.t("Plan limits", "額度")
+        case "tokens": Words.t("Tokens", "Token 用量")
+        case "system": Words.t("System", "系統")
+        default: Words.t("Markets", "市場")
+        }
+    }
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+struct PageQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [PageEntity] {
+        identifiers.filter(PageEntity.all.contains).map(PageEntity.init)
+    }
+
+    func suggestedEntities() async throws -> [PageEntity] { PageEntity.all.map(PageEntity.init) }
 }
 
 enum RotationInterval: String, AppEnum {
@@ -128,10 +148,18 @@ enum RotationInterval: String, AppEnum {
 struct RotationProvider: AppIntentTimelineProvider {
     static let drawn: Set<String> = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
 
-    /// The pages that have something to show, in the dashboard's order; music only while something plays.
-    static func pages(_ feed: WidgetFeed?, chosen: Set<String> = drawn) -> [String] {
-        let pages = (feed?.pages ?? []).filter { drawn.contains($0) && chosen.contains($0) }
-        return pages.isEmpty ? [chosen.contains("clock") || chosen.isEmpty ? "clock" : chosen.sorted()[0]] : pages
+    /// The pages set, in the order set, that have something to show now (music only while something plays).
+    static func pages(_ feed: WidgetFeed?, order: [String] = PageEntity.all) -> [String] {
+        let showing = Set(feed?.pages ?? [])
+        let pages = order.filter { drawn.contains($0) && showing.contains($0) }
+        return pages.isEmpty ? [order.first ?? "clock"] : pages
+    }
+
+    /// The settings' own market symbols, fetched, for a markets page among `pages`.
+    static func markets(_ configuration: RotationSettings, _ pages: [String]) async -> [WidgetFeed.Market]? {
+        let symbols = Quotes.symbols(configuration.symbols)
+        guard pages.contains("markets"), !symbols.isEmpty else { return nil }
+        return await Quotes.fetch(symbols)
     }
 
     func placeholder(in context: Context) -> FeedEntry {
@@ -140,8 +168,9 @@ struct RotationProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: RotationSettings, in context: Context) async -> FeedEntry {
         var e = FeedSource.entry(preview: context.isPreview)
-        let pages = Self.pages(e.feed, chosen: configuration.chosen)
+        let pages = Self.pages(e.feed, order: configuration.order)
         e.pages = pages
+        e.markets = await Self.markets(configuration, pages)
         e.page = pages[Turn.current("\(context.family)", count: pages.count, every: configuration.interval.seconds,
                                     auto: configuration.auto, at: e.date)]
         return e
@@ -151,13 +180,15 @@ struct RotationProvider: AppIntentTimelineProvider {
         let now = Date()
         let every = configuration.interval.seconds
         let base = FeedSource.entry(at: now)
-        let pages = Self.pages(base.feed, chosen: configuration.chosen)
+        let pages = Self.pages(base.feed, order: configuration.order)
+        let markets = await Self.markets(configuration, pages)
         let key = "\(context.family)"
         _ = Turn.current(key, count: pages.count, every: every, auto: configuration.auto, at: now)
         // Paused, one entry: the page holds, and only the numbers on it change as the feed does.
         let dates = [now] + (configuration.auto ? Turn.boundaries(key, after: now, count: 9, every: every) : [])
         let entries = dates.map { date -> FeedEntry in
             var e = FeedEntry(date: date, feed: base.feed, cover: base.cover, photo: base.photo)
+            e.markets = markets
             e.pages = pages
             e.page = pages[Turn.index(key, at: date, count: pages.count, every: configuration.auto ? every : .infinity)]
             return e
@@ -269,10 +300,45 @@ struct MusicWidget: Widget {
     }
 }
 
+/// The markets widget's settings: the symbols to show, or deskdash's own when left empty.
+struct MarketSettings: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "deskdash markets"
+    static let description = IntentDescription("Symbols as Yahoo Finance writes them, separated by commas.")
+
+    @Parameter(title: "Market symbols", default: "") var symbols: String
+
+    init() {}
+}
+
+struct MarketsProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> FeedEntry {
+        FeedEntry(date: Date(), feed: .demo(Date()))
+    }
+
+    func snapshot(for configuration: MarketSettings, in context: Context) async -> FeedEntry {
+        var e = FeedSource.entry(preview: context.isPreview)
+        let symbols = Quotes.symbols(configuration.symbols)
+        if !symbols.isEmpty { e.markets = await Quotes.fetch(symbols) }
+        return e
+    }
+
+    /// Prices again every few minutes: stocks move slower than the feed, and Yahoo is asked at most once a minute.
+    func timeline(for configuration: MarketSettings, in context: Context) async -> Timeline<FeedEntry> {
+        let e = await snapshot(for: configuration, in: context)
+        return Timeline(entries: [e], policy: .after(Date() + 5 * 60))
+    }
+}
+
 struct MarketsWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.markets", "markets", Words.t("Markets", "市場"),
-                   Words.t("Hyperliquid prices with the last day's moves.", "Hyperliquid 報價和一天的走勢。"))
+        AppIntentConfiguration(kind: "deskdash.markets", intent: MarketSettings.self, provider: MarketsProvider()) { entry in
+            FamilyPage(page: "markets", entry: entry)
+                .containerBackground(for: .widget) { Color.black }
+        }
+        .configurationDisplayName(Words.t("Markets", "市場"))
+        .description(Words.t("Stocks, funds or crypto you choose (right-click → Edit), or deskdash's Hyperliquid prices.",
+                             "自選的股票、基金或加密貨幣（按右鍵 →「編輯」），或 deskdash 的 Hyperliquid 報價。"))
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
 

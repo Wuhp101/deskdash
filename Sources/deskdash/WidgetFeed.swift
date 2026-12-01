@@ -173,6 +173,9 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         var change: Double  // since 24 h ago, as a fraction
         var funding: Double?
         var spark: [Double]
+        /// A stock's name and currency, for symbols a widget fetches itself (Widget/Extension/Quotes.swift).
+        var name: String? = nil
+        var currency: String? = nil
     }
 
     struct Photo: Codable, Equatable, Sendable {

@@ -15,6 +15,8 @@ struct FeedEntry: TimelineEntry {
     /// The rotating widget's page for this entry, and the pages it turns through.
     var page: String?
     var pages: [String]?
+    /// Prices for the symbols in the widget's own settings, in place of deskdash's.
+    var markets: [WidgetFeed.Market]?
 
     /// The feed is old: deskdash has stopped writing it (quit, or the Mac was asleep).
     var stale: Bool { feed.map { date.timeIntervalSince($0.written) > 15 * 60 } ?? true }

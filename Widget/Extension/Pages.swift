@@ -842,15 +842,22 @@ struct MarketsPage: View {
     let feed: WidgetFeed
     let family: WidgetFamily
 
+    private var markets: [WidgetFeed.Market] { entry.markets ?? feed.markets }
+
     var body: some View {
-        if feed.markets.isEmpty {
+        if markets.isEmpty {
             Quiet(title: Words.t("MARKETS", "市場"), message: Words.t("No prices yet", "還沒有報價"), symbol: "chart.line.uptrend.xyaxis")
         } else if family.isSmall {
-            let m = feed.markets[0]
+            let m = markets[0]
             let color = m.change >= 0 ? Palette.up : Palette.down
             VStack(alignment: .leading, spacing: 2) {
-                Text(m.symbol).font(.dash(16, .heavy)).foregroundStyle(Palette.text)
-                Sparkline(values: m.spark, color: color).frame(maxHeight: .infinity).padding(.vertical, 6)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(m.symbol).font(.dash(15, .heavy)).foregroundStyle(Palette.text)
+                    Spacer(minLength: 4)
+                    if let currency = m.currency { Caption(currency, size: 9) }
+                }
+                if let name = m.name { Text(name).font(.dash(11, .medium)).foregroundStyle(Palette.secondary).lineLimit(1) }
+                Sparkline(values: m.spark, color: color).frame(maxHeight: .infinity).padding(.vertical, 4)
                 Figure(value: Words.price(m.price), size: 26)
                 Text(String(format: "%+.2f%%", m.change * 100)).font(.dash(14)).foregroundStyle(color)
             }
@@ -858,7 +865,7 @@ struct MarketsPage: View {
         } else {
             let rows = family == .systemMedium ? 3 : 6
             VStack(spacing: 0) {
-                ForEach(Array(feed.markets.prefix(rows).enumerated()), id: \.offset) { i, m in
+                ForEach(Array(markets.prefix(rows).enumerated()), id: \.offset) { i, m in
                     if i > 0 { Rectangle().fill(Palette.faint).frame(height: 1) }
                     row(m).frame(maxHeight: .infinity)
                 }
@@ -868,9 +875,15 @@ struct MarketsPage: View {
 
     private func row(_ m: WidgetFeed.Market) -> some View {
         let color = m.change >= 0 ? Palette.up : Palette.down
-        let big: CGFloat = family == .systemExtraLarge ? 30 : 20
+        let big: CGFloat = family == .systemExtraLarge ? 28 : 19
         return HStack(spacing: 10) {
-            Text(m.symbol).font(.dash(big * 0.8, .heavy)).foregroundStyle(Palette.text).frame(width: big * 2.6, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(m.symbol).font(.dash(big * 0.75, .heavy)).foregroundStyle(Palette.text)
+                if let name = m.name {
+                    Text(name).font(.dash(big * 0.5, .medium)).foregroundStyle(Palette.secondary)
+                }
+            }
+            .frame(width: big * 4.2, alignment: .leading)
             Sparkline(values: m.spark, color: color).frame(maxHeight: big * 1.2)
             Text(Words.price(m.price)).font(.dash(big)).monospacedDigit().foregroundStyle(Palette.text)
             Text(String(format: "%+.2f%%", m.change * 100))

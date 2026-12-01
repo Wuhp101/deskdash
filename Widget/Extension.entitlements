@@ -5,6 +5,9 @@
 	<!-- Widget extensions must be sandboxed. -->
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
+	<!-- The market prices a widget's settings ask for (Widget/Extension/Quotes.swift). -->
+	<key>com.apple.security.network.client</key>
+	<true/>
 	<!-- The one folder it reads: where hooks/claude-statusline.sh and hooks/claude-usage.sh leave the limits. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
 	<array>
