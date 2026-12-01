@@ -117,6 +117,9 @@ rm -rf "$dest"
 ditto "$app" "$dest"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest"
 pluginkit -a "$dest/Contents/PlugIns/DeskDashWidgets.appex" 2>/dev/null || true
+# A widget process still running the previous build has the old build number, and macOS then refuses what it draws
+# ("Bundle version did not match") and shows placeholders for an hour: end it, so the next draw starts the new one.
+pkill -x DeskDashWidgets 2>/dev/null || true
 
 # The feeder's own settings, apart from the dock screen's config.json: this Mac is another place.
 mkdir -p "$confdir" "$(dirname "$plist")" "$(dirname "$logfile")"
@@ -146,4 +149,5 @@ cat > "$plist" <<EOF
 EOF
 plutil -lint -s "$plist"
 launchctl bootstrap "$domain" "$plist"
+"$dest/Contents/MacOS/deskdash-widgets" reload 2>/dev/null || true  # redraw every widget now, with the new build
 echo "installed $dest; $label feeds the widgets (settings: $confdir/config.json, log: $logfile)"

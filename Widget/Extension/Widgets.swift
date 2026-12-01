@@ -180,7 +180,7 @@ struct TurnButtons: View {
     }
 }
 
-/// A small gear in the bottom margin's corner that opens deskdash Widgets' settings (pages, places, photos).
+/// A small gear in the top margin's corner that opens deskdash Widgets' settings (pages, places, photos).
 struct SettingsLink: View {
     var body: some View {
         Link(destination: URL(string: "deskdash-widgets://settings")!) {
@@ -190,7 +190,7 @@ struct SettingsLink: View {
                 .padding(4)
                 .contentShape(Rectangle())
         }
-        .offset(x: 8, y: 14)
+        .offset(x: 10, y: -14)
     }
 }
 
@@ -221,7 +221,7 @@ struct RotatingWidget: Widget {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .overlay { TurnButtons(entry: entry) }
                 .overlay(alignment: .bottom) { PageDots(entry: entry) }
-                .overlay(alignment: .bottomTrailing) { SettingsLink() }
+                .overlay(alignment: .topTrailing) { SettingsLink() }
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }
                 .transition(.push(from: .trailing))
         }
