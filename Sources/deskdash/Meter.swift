@@ -41,6 +41,9 @@ struct Meter: Codable, Equatable, Sendable, Identifiable {
     /// left for a window, the amount left for a balance, the budget less what is spent for a budget.
     var warnBelow: Double?
     var critBelow: Double?
+    /// Where it came from, set by the feeder: the file's name in meters/ ("openrouter.json"); nil for the built-in
+    /// ones. Never read from a meter file itself.
+    var source: String? = nil
 
     /// What a group goes by: its `group`, else the meter's own id.
     var groupKey: String { group ?? id }
@@ -101,6 +104,10 @@ extension Meter {
 
     /// A report older than this, with nothing else to say, is noted with its age.
     static let staleAfter: TimeInterval = 6 * 3600
+    /// A "runs out" estimate only from a report younger than this. Claude and Codex report only as they are used, so
+    /// a quiet hour most likely means nothing was used since, and the pace before it no longer holds; a script on a
+    /// timer that stopped writing says nothing about the pace either. Older reports note when the period resets.
+    static let estimateFor: TimeInterval = 3600
 
     func reading(at now: Date) -> Reading {
         var m = self
@@ -137,10 +144,18 @@ extension Meter {
         if let resets = m.resetsAt, let period, used != nil {
             elapsed = min(1, max(0, 1 - resets.timeIntervalSince(now) / period))
         }
+        // When it runs out at the pace so far, dated from the report (the share used is as of then, not as of now),
+        // and only from a recent one. An estimate that has already passed is dropped too: the report cannot say
+        // whether it did run out.
         var runsOut: Date?
-        if let used, let elapsed, let period, let resets = m.resetsAt, !rolled, elapsed > 0.02, used > 0, used < 1 {
-            let out = now + (1 - used) / (used / (elapsed * period))
-            if out < resets { runsOut = out }
+        let reported = min(now, updatedAt ?? now)
+        if let used, let period, let resets = m.resetsAt, !rolled, used > 0, used < 1,
+           now.timeIntervalSince(reported) <= Self.estimateFor {
+            let elapsedThen = min(1, max(0, 1 - resets.timeIntervalSince(reported) / period))
+            if elapsedThen > 0.02 {
+                let out = reported + (1 - used) / (used / (elapsedThen * period))
+                if out > now, out < resets { runsOut = out }
+            }
         }
 
         var r = Reading(meter: m, left: left, pace: elapsed.map { 1 - $0 }, runsOut: runsOut, rolled: rolled,
@@ -482,4 +497,116 @@ struct MeterList: Codable, Equatable, Sendable {
     private struct Skip: Decodable {
         init(from decoder: Decoder) throws {}
     }
+}
+
+// MARK: the owner's choices
+
+/// What deskdash Widgets.app's Meters tab sets, kept beside `pages.json` as `meters.json` and honored by every widget
+/// that draws meters (the limits page and the clock page's glance): meters and groups hidden, groups and meters put in
+/// order, names given, and which meter of a group the small sizes show. The feed always carries every meter; these
+/// choices are applied as the widgets draw, so the app can list what is hidden.
+struct MeterPrefs: Codable, Equatable, Sendable {
+    static let fileName = "meters.json"
+    /// Where it is read and written: beside the feed. The snapshot tool and tests point it elsewhere.
+    nonisolated(unsafe) static var directory: URL = WidgetFeed.directory
+
+    /// Meters left out, by id.
+    var hidden: [String] = []
+    /// Groups left out, by group key (`claude`, `chatgpt`, a file meter's group or id).
+    var hiddenGroups: [String] = []
+    /// Groups in this order; a group not named here follows them, as the default rule places it. Empty: the default
+    /// rule (the first group leads, the others follow tightest first).
+    var groupOrder: [String] = []
+    /// Each group's meters in this order, by group key; a meter not named follows in the feed's order.
+    var order: [String: [String]] = [:]
+    /// Headers in place of a group's name, by group key.
+    var groupNames: [String: String] = [:]
+    /// Titles in place of a meter's label, by meter id.
+    var labels: [String: String] = [:]
+    /// The meter the small sizes show for a group (the small widget's big figure, a card, the clock's glance), by
+    /// group key. A group not named here, or whose meter is gone, shows its tightest.
+    var prefer: [String: String] = [:]
+
+    var isEmpty: Bool { self == MeterPrefs() }
+
+    init(hidden: [String] = [], hiddenGroups: [String] = [], groupOrder: [String] = [], order: [String: [String]] = [:],
+         groupNames: [String: String] = [:], labels: [String: String] = [:], prefer: [String: String] = [:]) {
+        (self.hidden, self.hiddenGroups, self.groupOrder, self.order) = (hidden, hiddenGroups, groupOrder, order)
+        (self.groupNames, self.labels, self.prefer) = (groupNames, labels, prefer)
+    }
+
+    // A field missing (written by hand, or by a build from before it) reads as nothing set, not as an unreadable file.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? []
+        hiddenGroups = try c.decodeIfPresent([String].self, forKey: .hiddenGroups) ?? []
+        groupOrder = try c.decodeIfPresent([String].self, forKey: .groupOrder) ?? []
+        order = try c.decodeIfPresent([String: [String]].self, forKey: .order) ?? [:]
+        groupNames = try c.decodeIfPresent([String: String].self, forKey: .groupNames) ?? [:]
+        labels = try c.decodeIfPresent([String: String].self, forKey: .labels) ?? [:]
+        prefer = try c.decodeIfPresent([String: String].self, forKey: .prefer) ?? [:]
+    }
+
+    static var url: URL { directory.appendingPathComponent(fileName) }
+
+    /// The file's, or none set when there is no file or it cannot be read.
+    static func read() -> MeterPrefs {
+        guard let data = try? Data(contentsOf: url), let prefs = try? JSONDecoder().decode(MeterPrefs.self, from: data)
+        else { return MeterPrefs() }
+        return prefs
+    }
+
+    func write() throws {
+        try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(self).write(to: Self.url, options: .atomic)
+    }
+
+    /// Every group in the order the widgets show them, hidden ones included, each with its meters in order (hidden
+    /// ones included) and renamed. What the Meters tab lists.
+    func arranged(_ meters: [Meter], at now: Date) -> [[Meter]] {
+        let groups = Meter.groups(meters).map { group -> [Meter] in
+            let key = group[0].groupKey
+            var out = group
+            if let wanted = order[key] {
+                // Named ones first in the order named, the rest after in the feed's order.
+                let rank = Dictionary(wanted.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+                out = group.enumerated().sorted { a, b in
+                    (rank[a.element.id] ?? wanted.count + a.offset, a.offset) < (rank[b.element.id] ?? wanted.count + b.offset, b.offset)
+                }.map(\.element)
+            }
+            for i in out.indices {
+                if let name = groupNames[key], !name.isEmpty { out[i].name = name }
+                if let label = labels[out[i].id], !label.isEmpty { out[i].label = label }
+            }
+            return out
+        }
+        guard let first = groups.first else { return [] }
+        // The default rule: the first leads, the others tightest first.
+        func tightest(_ group: [Meter]) -> Double { group.map { $0.reading(at: now).tightness }.min() ?? 1 }
+        let byRule = [first] + groups.dropFirst().map { ($0, tightest($0)) }.enumerated()
+            .sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }.map(\.element.0)
+        guard !groupOrder.isEmpty else { return byRule }
+        let rank = Dictionary(groupOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return byRule.enumerated().sorted { a, b in
+            (rank[a.element[0].groupKey] ?? groupOrder.count + a.offset, a.offset)
+                < (rank[b.element[0].groupKey] ?? groupOrder.count + b.offset, b.offset)
+        }.map(\.element)
+    }
+
+    /// What the widgets draw: `arranged` without the hidden meters and groups; a group with none left is left out.
+    func shown(_ meters: [Meter], at now: Date) -> [[Meter]] {
+        arranged(meters.filter { !hidden.contains($0.id) && !hiddenGroups.contains($0.groupKey) }, at: now)
+            .filter { !$0.isEmpty }
+    }
+
+    /// The meter the small sizes show for this group: the one chosen, if it is still there, else the tightest.
+    func lead(_ readings: [Meter.Reading]) -> Meter.Reading? {
+        guard let first = readings.first else { return nil }
+        if let id = prefer[first.meter.groupKey], let chosen = readings.first(where: { $0.meter.id == id }) { return chosen }
+        return readings.min { $0.tightness < $1.tightness }
+    }
+
+    func isShown(_ meter: Meter) -> Bool { !hidden.contains(meter.id) && !hiddenGroups.contains(meter.groupKey) }
 }

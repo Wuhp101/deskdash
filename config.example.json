@@ -58,6 +58,9 @@
     "gemini": "~/.gemini",          // Gemini CLI's home (tmp/<project>/chats/); "" leaves Gemini out
     "muse": "~/.local/share/muse",  // Muse Code's data folder (sessions/); "" leaves Muse out
     "history": "~/.local/state/deskdash/tokens.json",  // each day's totals, kept past Claude Code's 30 days; "" keeps none
+    "prices": {},                   // estimated cost under the counts on the tokens widget: US dollars per million tokens
+                                    // by agent, e.g. {"claude": {"input": 3, "cached": 0.3, "output": 15}}. None built
+                                    // in; {} shows no money. Where to find current prices: docs/token-prices.md
   },
   "dyson": {
     "enabled": true,

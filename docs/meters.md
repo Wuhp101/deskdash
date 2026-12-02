@@ -16,7 +16,14 @@ Check what deskdash makes of your files:
     deskdash meters
 
 It prints every meter as the widget would show it, and what is wrong with any file. The feeder logs the same problems
-once per version of a file, in `~/Library/Logs/deskdash-widgets.log`.
+once per version of a file, in `~/Library/Logs/deskdash-widgets.log`. `deskdash meters --dir DIR` reads another
+folder instead, to try a script out before it writes into the real one.
+
+deskdash Widgets.app's **Meters** tab lists every meter found, where it came from (built in, or which file) and when it
+last reported, and keeps your choices for the widgets: hide a meter or a whole group, put groups and meters in order,
+rename a header or a meter, and choose which meter of a group the small sizes show (the tightest, or one you pick).
+The choices are kept in `~/.local/state/deskdash/widgets/meters.json`, beside `pages.json`; the feed still carries
+every meter, so a hidden one is only hidden, and `deskdash meters` marks it.
 
 ## The fields
 
@@ -64,10 +71,15 @@ the meter's own terms: percent left for a window, the amount for a balance, the 
 taken as unused, a refilling balance as full), and "Reported 12d ago" when there is nothing else to say and `updatedAt`
 is more than 6 hours old.
 
+"Runs out" is estimated from the pace up to the report, dated from `updatedAt` (the share used is as of then), and
+only from a report less than an hour old: Claude and Codex report only as they are used, so an hour without a report
+most likely means an hour unused, and a script that stopped writing says nothing about the pace. An older report, or
+one whose estimate has already passed, notes when the period resets instead; the header shows the report's age.
+
 ### Which meters each size shows
 
 Groups are ordered: the first (Claude's, when you have it; else your first file's) leads, and the others follow,
-tightest first. The small widget shows the first group's tightest meter large and two more in a line each; the medium,
+tightest first, unless you set an order in the app's Meters tab. The small widget shows the first group's tightest meter large and two more in a line each; the medium,
 one group's first two meters, or two or three groups' tightest side by side; the large and extra large show one or two
 groups whole, more as cards or a list. What does not fit is left out, never squeezed.
 
@@ -148,10 +160,30 @@ mv "$dir/.api.tmp" "$dir/api.json"
 Shows "$31.20 / $100", a bar of what is left, the even-pace tick for the day of the month, and "Runs out …" in amber if
 the month's spending so far would use it all before the month ends.
 
+## Ready-made scripts
+
+`examples/meters/` holds scripts for three providers. Each reads its key from your login Keychain (or an environment
+variable), calls only the provider's documented endpoint, and writes one meter file atomically; the key never goes on
+a command line or into the file. `local.deskdash.meter.example.plist` runs one every 15 minutes.
+
+| Script | Meter | Endpoint (from the provider's docs, read 2026-12-02) | Key | Status |
+|---|---|---|---|---|
+| `openrouter-credits.sh` | balance: credits left of credits bought | `GET https://openrouter.ai/api/v1/credits` | a management key | **unverified** |
+| `anthropic-api-cost.sh` | budget: this month's cost (UTC), against `ANTHROPIC_BUDGET_USD` | `GET https://api.anthropic.com/v1/organizations/cost_report` (marked legacy) | an Admin key | **unverified** |
+| `openai-api-cost.sh` | budget: this month's cost (UTC), against `OPENAI_BUDGET_USD` | `GET https://api.openai.com/v1/organization/costs` | an Admin key | **unverified** |
+
+**Unverified** means: none has been run against a real account. Each was checked only without a key: its shell
+syntax, its `jq` filter against a made-up response saved beside it (`*.fixture.json`), the request it would send
+(through a stand-in `curl`), and the file it writes read by `deskdash meters` without a problem.
+`examples/meters/check.sh` repeats those checks. Each script's header names what its provider's docs leave open
+(OpenRouter's unit; Anthropic's amounts in cents and the newer analytics endpoint; OpenAI's unit). If you run one
+against your account, compare its figure with the provider's own dashboard, and please report what you find.
+
 ## For contributors
 
 The model is `Meter` in `Sources/deskdash/Meter.swift` (Foundation only; compiled into the widget too), the parser
-`MeterFile.parse`, the folder reader `MeterFiles` in `Sources/deskdash/Meters.swift`. `swift test` runs the table of
+`MeterFile.parse`, the folder reader `MeterFiles` in `Sources/deskdash/Meters.swift`, and the Meters tab's choices
+`MeterPrefs` (also in `Meter.swift`; tests in `Tests/deskdashTests/MeterPrefsTests.swift`). `swift test` runs the table of
 cases in `Tests/deskdashTests/MeterTests.swift`: add a row there for any change to parsing or to how a meter reads.
 Built-in adapters (`Meter.adapt`) are only for sources deskdash can read from disk without credentials; anything that
 needs a login, a token or a private endpoint belongs in the user's own script and this file protocol.

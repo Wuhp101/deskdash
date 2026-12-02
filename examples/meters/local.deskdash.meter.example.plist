@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Runs one meter script every 15 minutes, and once at login. To use it:
+    1. Copy the script somewhere that stays put (for example ~/.local/bin/openrouter-credits.sh) and make it executable.
+    2. Copy this file to ~/Library/LaunchAgents/local.deskdash.meter.openrouter.plist, and in it replace the Label's last
+       word, YOU (your short user name: `id -un`) and the script's and log's names.
+    3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.deskdash.meter.openrouter.plist
+  It reads the key from your login Keychain (the script's header says which item); the first run may ask to allow
+  `security` to read it: choose Always Allow. To stop it:
+    launchctl bootout gui/$(id -u)/local.deskdash.meter.openrouter
+  and delete the plist and the meter file (~/.local/state/deskdash/meters/openrouter.json).
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.deskdash.meter.openrouter</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/sh</string>
+    <string>/Users/YOU/.local/bin/openrouter-credits.sh</string>
+  </array>
+  <!-- Budgets for the cost scripts go here, for example ANTHROPIC_BUDGET_USD. Never put a key here: use the Keychain. -->
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartInterval</key><integer>900</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>StandardOutPath</key><string>/Users/YOU/Library/Logs/deskdash-meter-openrouter.log</string>
+  <key>StandardErrorPath</key><string>/Users/YOU/Library/Logs/deskdash-meter-openrouter.log</string>
+</dict>
+</plist>

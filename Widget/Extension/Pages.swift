@@ -137,10 +137,10 @@ struct Glance: View {
             if !groups.isEmpty {
                 HStack(spacing: 24) {
                     ForEach(Array(groups.prefix(wide ? 2 : 1).enumerated()), id: \.offset) { _, group in
-                        let tightest = group.tightest
+                        let lead = group.lead  // its tightest, or the meter chosen in the app
                         HStack(spacing: 8) {
                             Caption(group.shortName.uppercased(), size: 10)
-                            MiniRow(title: tightest.meter.label ?? tightest.meter.name, reading: tightest)
+                            MiniRow(title: lead.meter.label ?? lead.meter.name, reading: lead)
                         }
                     }
                 }
@@ -562,6 +562,7 @@ struct TokensPage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Caption(Words.t("TODAY", "今天"))
                         Figure(value: Words.tokens(t.today), size: 42)
+                        if let cost = t.cost { CostLine(tokens: t, cost: cost, size: 12, compact: true) }
                         Spacer(minLength: 0)
                         summary(Words.t("7 DAYS", "7 天"), Words.tokens(t.week), 13)
                         summary(Words.t("STREAK", "連續"), Words.t("\(t.streak) days", "\(t.streak) 天"), 13)
@@ -571,18 +572,8 @@ struct TokensPage: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Caption(Words.t("TODAY", "今天"))
                             Figure(value: Words.tokens(t.today), size: family == .systemExtraLarge ? 76 : 54)
-                            HStack(spacing: 10) {
-                                // Claude and ChatGPT (Codex) always, so a day without one shows it at 0 rather than not at all.
-                                let agents = (["claude", "codex"] + t.byAgent.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
-                                    .map { ($0, t.byAgent[$0] ?? 0) }
-                                ForEach(agents.prefix(3), id: \.0) { agent, n in
-                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                        Caption(agent == "codex" ? "CHATGPT" : agent.uppercased(), size: 9)
-                                        Text(Words.tokens(n)).font(.dash(13)).foregroundStyle(Palette.text)
-                                    }
-                                    .fixedSize()
-                                }
-                            }
+                            AgentTokens(tokens: t)
+                            if let cost = t.cost { CostLine(tokens: t, cost: cost).padding(.top, 4) }
                         }
                         Spacer(minLength: 8)
                         VStack(alignment: .trailing, spacing: 3) {

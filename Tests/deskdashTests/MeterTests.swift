@@ -173,6 +173,43 @@ final class MeterReadingTests: XCTestCase {
                  note: .reported(now - 12 * day)),
             Case(name: "window, recent report says nothing", meter: meter(.window, 20, updated: -hour), left: 0.8, level: .ok),
 
+            // "Runs out" from an old report (seen: 1% left, reported 5.5 hours ago, still "runs out in 5 min").
+            Case(name: "window, runs out, dated from a report 30 min old",
+                 meter: meter(.window, 69, resets: 3.3 * day, period: week, updated: -0.5 * hour),
+                 left: 0.31, level: .runningOut, pace: 3.3 / 7) { r in
+                // 69% used by the report, 3.7 days and 30 min into the week: the rest at that pace from the report.
+                let elapsed = (1 - 3.3 / 7) * week - 0.5 * hour
+                XCTAssertEqual(r.runsOut!.timeIntervalSince(now), -0.5 * hour + 0.31 * elapsed / 0.69, accuracy: 1)
+                XCTAssertEqual(r.note, .runsOut(r.runsOut!))
+            },
+            Case(name: "window, 1% left reported 5.5 h ago: no estimate, when it resets",
+                 meter: meter(.window, 99, resets: 2 * day, period: week, updated: -5.5 * hour),
+                 left: 0.01, level: .critical, pace: 2.0 / 7, note: .resets(now + 2 * day)) { r in
+                XCTAssertNil(r.runsOut)
+            },
+            Case(name: "window, report just over an hour old: no estimate",
+                 meter: meter(.window, 69, resets: 3.3 * day, period: week, updated: -hour - 60),
+                 left: 0.31, level: .ok, pace: 3.3 / 7, note: .resets(now + 3.3 * day)),
+            Case(name: "window, report an hour old still estimates",
+                 meter: meter(.window, 69, resets: 3.3 * day, period: week, updated: -hour),
+                 left: 0.31, level: .runningOut, pace: 3.3 / 7) { r in
+                XCTAssertNotNil(r.runsOut)
+            },
+            Case(name: "window, the estimate passed since the report",
+                 meter: meter(.window, 99, resets: 4 * hour, period: 5 * hour, updated: -50 * 60),
+                 left: 0.01, level: .critical, pace: 0.8, note: .resets(now + 4 * hour)) { r in
+                // 99% in the first 10 min of the window: the last 1% went in 6 s, long before now.
+                XCTAssertNil(r.runsOut)
+            },
+            Case(name: "window, a report from the future counts as now",
+                 meter: meter(.window, 69, resets: 3.3 * day, period: week, updated: 600),
+                 left: 0.31, level: .runningOut, pace: 3.3 / 7) { r in
+                XCTAssertEqual(r.runsOut!.timeIntervalSince(now), 0.31 * (1 - 3.3 / 7) * week / 0.69, accuracy: 1)
+            },
+            Case(name: "budget, running out, report 2 h old: no estimate",
+                 meter: meter(.budget, 80, limit: 100, resets: 20 * day, period: 30 * day, updated: -2 * hour),
+                 left: 0.2, level: .ok, pace: 2.0 / 3, note: .resets(now + 20 * day)),
+
             // balance: value is what is left.
             Case(name: "balance of a limit", meter: meter(.balance, 12.4, limit: 50, unit: "USD"), left: 0.248, level: .ok),
             Case(name: "balance, low", meter: meter(.balance, 8, limit: 50), left: 0.16, level: .low),
@@ -338,7 +375,8 @@ final class MeterAdapterTests: XCTestCase {
         // The same reading as the dock screen's page gives the window.
         let week = claude.meters(chinese: false)[1].reading(at: now)
         XCTAssertEqual(week.left! * 100, claude.week!.left, accuracy: 1e-9)
-        XCTAssertEqual(week.runsOut, claude.week!.runsOut(now))
+        // The dock's page estimates from now; a meter from the report, 40 s earlier: within a minute of each other.
+        XCTAssertEqual(week.runsOut!.timeIntervalSince(claude.week!.runsOut(now)!), 0, accuracy: 60)
         XCTAssertEqual(codex.meters(chinese: false)[0].reading(at: now).level, .critical)
     }
 

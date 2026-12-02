@@ -59,8 +59,9 @@ final class MeterFiles {
         var meters: [Meter] = []
         for (file, result) in scan() {
             var problems = result.problems
-            for m in result.meters {
+            for var m in result.meters {
                 if ids.insert(m.id).inserted {
+                    m.source = file
                     meters.append(m)
                 } else {
                     problems.append("id \"\(m.id)\" is already shown: left out")
@@ -96,6 +97,7 @@ enum MetersReport {
         let files = MeterFiles(directory: directory, report: { _ in })
         let scanned = files.scan()
         let shown = builtIn + files.read(after: Set(builtIn.map(\.id)))
+        let prefs = MeterPrefs.read()  // what the app's Meters tab hides: still listed here, marked
         var lines: [String] = []
         for group in Meter.groups(shown) {
             let first = group[0]
@@ -107,6 +109,7 @@ enum MetersReport {
                 if m.kind == .window { line += " left" }
                 line += "  (\(m.kind.rawValue), \(r.level))"
                 if let note = r.note { line += ", " + text(note, now) }
+                if !prefs.isShown(m) { line += "  [hidden in deskdash Widgets]" }
                 lines.append(line)
             }
         }

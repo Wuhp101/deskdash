@@ -1,0 +1,12 @@
+{
+  "data": [
+    {"starting_at": "2026-12-01T00:00:00Z", "ending_at": "2026-12-02T00:00:00Z",
+     "results": [{"currency": "USD", "amount": "1234.50", "workspace_id": null, "description": null, "cost_type": "tokens"},
+                 {"currency": "USD", "amount": "87.25", "workspace_id": null, "description": null, "cost_type": "web_search"}]},
+    {"starting_at": "2026-12-02T00:00:00Z", "ending_at": "2026-12-03T00:00:00Z",
+     "results": [{"currency": "USD", "amount": "1798.25", "workspace_id": null, "description": null, "cost_type": "tokens"}]},
+    {"starting_at": "2026-12-03T00:00:00Z", "ending_at": "2026-12-04T00:00:00Z", "results": []}
+  ],
+  "has_more": false,
+  "next_page": null
+}

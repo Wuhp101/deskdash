@@ -91,7 +91,8 @@ enum DeskDash {
                 if let error = loaded.error { fputs("\(error)\n", stderr) }
                 let cfg = (loaded.config ?? Config()).limits
                 _ = Task {
-                    print(await MetersReport.report(cfg))
+                    let dir = options.metersDir.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+                    print(await MetersReport.report(cfg, directory: dir ?? MeterFiles.standard))
                     exit(0)
                 }
             }
@@ -139,6 +140,8 @@ struct Options: Sendable {
     var watch = false
     var tryVirtual = false
     var outDir = "snapshots"
+    /// `meters --dir`: a meters folder other than ~/.local/state/deskdash/meters/, to try files out.
+    var metersDir: String?
     var only: [String] = []
 
     static let usage = """
@@ -179,9 +182,9 @@ struct Options: Sendable {
       deskdash limits [--config FILE]
           Print the 5-hour and weekly limits of Claude Code's and Codex's plans as the limits page reads them: how
           much is left, when each resets, and when it runs out at the pace so far.
-      deskdash meters [--config FILE]
+      deskdash meters [--config FILE] [--dir DIR]
           Print every meter the limits widget would show (Claude's and Codex's windows, then each file in
-          ~/.local/state/deskdash/meters/), and what is wrong with any file there (docs/meters.md).
+          ~/.local/state/deskdash/meters/, or in DIR), and what is wrong with any file there (docs/meters.md).
       deskdash dyson setup | test [--host HOST]
           Connect the Dyson purifier in Terminal, as Settings → Purifier does (run it yourself: it asks for a
           password), or read its sensors once.
@@ -246,6 +249,9 @@ struct Options: Sendable {
             case "--no-agents" where o.command == .snapshot: o.noAgents = true
             case "--save" where o.command == .config: o.save = true
             case "--watch" where o.command == .tokens: o.watch = true
+            case "--dir" where o.command == .meters:
+                guard let v = rest.popFirst() else { throw OptionError("--dir needs a directory") }
+                o.metersDir = v
             default:
                 guard o.command == .snapshot, !arg.hasPrefix("-") else { throw OptionError("unknown argument '\(arg)'") }
                 o.only.append(arg)

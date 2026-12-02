@@ -18,29 +18,37 @@ struct MeterGroup {
     /// The newest report among its meters.
     let updated: Date?
     let readings: [Meter.Reading]
+    /// What the small sizes show of it: the meter chosen in the app's Meters tab, else the tightest.
+    let lead: Meter.Reading
+    let chosen: Bool
 
-    init(_ meters: [Meter], at now: Date) {
+    init(_ meters: [Meter], at now: Date, prefs: MeterPrefs = MeterPrefs()) {
         key = meters[0].groupKey
         name = meters[0].name
         plan = meters.lazy.compactMap(\.plan).first
         updated = meters.compactMap(\.updatedAt).max()
         readings = meters.map { $0.reading(at: now) }
+        lead = prefs.lead(readings) ?? readings[0]
+        chosen = prefs.prefer[key] == lead.meter.id
     }
 
     /// The meter closest to running out.
     var tightest: Meter.Reading { byTightness[0] }
     var byTightness: [Meter.Reading] { readings.sorted { $0.tightness < $1.tightness } }
+    /// The lead, then the others tightest first.
+    var byLead: [Meter.Reading] { [lead] + byTightness.filter { $0.meter.id != lead.meter.id } }
+    /// In the order set, with a chosen lead first.
+    var ordered: [Meter.Reading] { chosen ? [lead] + readings.filter { $0.meter.id != lead.meter.id } : readings }
 
     /// The header: "CLAUDE ULTRA", "CHATGPT · CODEX PROLITE".
     var title: String { name.uppercased() + (plan.map { " " + $0.uppercased() } ?? "") }
     /// Where two or more headers share a row: "CLAUDE", "CHATGPT".
     var shortName: String { name.components(separatedBy: " · ").first ?? name }
 
-    /// Every meter, in groups: the first group leads (Claude's, when there is one), the others follow, tightest first.
-    static func all(_ entry: FeedEntry) -> [MeterGroup] {
-        let groups = Meter.groups(meters(entry)).map { MeterGroup($0, at: entry.date) }
-        guard let first = groups.first else { return [] }
-        return [first] + groups.dropFirst().sorted { $0.tightest.tightness < $1.tightest.tightness }
+    /// Every meter shown, in groups: the first group leads (Claude's, when there is one), the others follow, tightest
+    /// first; or as the app's Meters tab set them (MeterPrefs: hidden, order, names, the small sizes' meter).
+    static func all(_ entry: FeedEntry, prefs: MeterPrefs = MeterPrefs.read()) -> [MeterGroup] {
+        prefs.shown(meters(entry), at: entry.date).map { MeterGroup($0, at: entry.date, prefs: prefs) }
     }
 
     /// The feed's meters; from an older feeder, its `limits` (with Claude's per-model weeks from Claude's file);
@@ -216,9 +224,10 @@ struct Header: View {
 }
 
 /// The limits page for one size. Groups: the first leads (Claude's), the others follow, tightest first.
-///  - Small: the first group's tightest meter, large; under it its next, and the next group's tightest.
+/// A group's lead is its tightest meter, or the one chosen in the app's Meters tab.
+///  - Small: the first group's lead, large; under it its next, and the next group's lead.
 ///  - Medium: one group, two meters side by side (one across the width); two or three groups side by side, each
-///    with its tightest.
+///    with its lead.
 ///  - Large: one group of up to three meters, the first large and the others beside each other under it, and how
 ///    the pace compares; two groups of up to two, one above the other; three or four groups, two by two; more, a list.
 ///  - Extra large: as large, with up to four meters a group; three to eight groups in a row or two of four.
@@ -255,13 +264,16 @@ struct LimitsPage: View {
                 }
             }
         } else {
+            // Every meter there is, hidden in the app's Meters tab: say so, rather than that there are none.
+            let allHidden = !MeterGroup.meters(entry).isEmpty
             VStack(alignment: .leading, spacing: 6) {
-                Caption("CLAUDE")
+                Caption(allHidden ? Words.t("LIMITS", "額度") : "CLAUDE")
                 Spacer()
-                Text(Words.t("No limits yet", "還沒有額度資料"))
+                Text(allHidden ? Words.t("All meters hidden", "額度項目都已隱藏") : Words.t("No limits yet", "還沒有額度資料"))
                     .font(.dash(15))
                     .foregroundStyle(Palette.text)
-                Text(Words.t("A Claude session in the desktop app writes them.", "在 Claude 桌面版用一次，就會更新。"))
+                Text(allHidden ? Words.t("Show them in deskdash Widgets → Meters.", "到 deskdash Widgets →「額度項目」打開。")
+                     : Words.t("A Claude session in the desktop app writes them.", "在 Claude 桌面版用一次，就會更新。"))
                     .font(.dash(11, .medium))
                     .foregroundStyle(Palette.secondary)
             }
@@ -271,9 +283,10 @@ struct LimitsPage: View {
 
     private func small(_ groups: [MeterGroup]) -> some View {
         let first = groups[0]
-        let rows = first.byTightness
-        // Under the first group's tightest: its next, then the other groups' tightest, by their short names.
-        let others = groups.dropFirst().map { (title: $0.shortName, reading: $0.tightest) }
+        let rows = first.byLead
+        // Under the first group's lead (its tightest, or the one chosen): its next, then the other groups' leads, by
+        // their short names.
+        let others = groups.dropFirst().map { (title: $0.shortName, reading: $0.lead) }
         let minis = rows.dropFirst().prefix(others.isEmpty ? 2 : 1).map { (title: $0.meter.label ?? $0.meter.name, reading: $0) }
             + others.prefix(1)
         return VStack(alignment: .leading, spacing: 0) {
@@ -290,7 +303,8 @@ struct LimitsPage: View {
 
     /// `uniform`: one figure size whether the group has one meter or more, as when two groups are stacked.
     private func medium(_ group: MeterGroup, uniform: Bool = false) -> some View {
-        let rows = group.readings
+        // The medium size is a small one: the chosen meter first. Larger ones keep the order set.
+        let rows = family == .systemMedium ? group.ordered : group.readings
         let across = family == .systemExtraLarge ? 4 : 2
         return VStack(alignment: .leading, spacing: 0) {
             Header(group: group, now: entry.date)
@@ -329,9 +343,9 @@ struct LimitsPage: View {
                             Header(group: group, now: entry.date, compact: true, age: perRow <= 2)
                             // A fixed gap, not a spacer: blocks with and without a bar or note start level.
                             Color.clear.frame(height: 8)
-                            MeterBlock(reading: group.tightest, now: entry.date, size: size, stacked: true,
+                            MeterBlock(reading: group.lead, now: entry.date, size: size, stacked: true,
                                        narrow: perRow >= 3 && family != .systemExtraLarge)
-                            ForEach(Array(group.byTightness.dropFirst().prefix(minis).enumerated()), id: \.offset) { _, r in
+                            ForEach(Array(group.byLead.dropFirst().prefix(minis).enumerated()), id: \.offset) { _, r in
                                 MiniRow(title: r.meter.label ?? r.meter.name, reading: r).padding(.top, 7)
                             }
                             Spacer(minLength: 0)

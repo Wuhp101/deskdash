@@ -136,7 +136,8 @@ final class WidgetExporter {
                 week: history.sum(today - 6...today).total, month: history.sum(today - 29...today).total,
                 allTime: history.allTime, streak: history.streak(through: today),
                 days: (today - 139...today).map { history.on($0).total }, todayWeekday: LocalDay.weekday(today),
-                weekStart: (dash.weekStart ?? Calendar.current.firstWeekday) - 1)
+                weekStart: (dash.weekStart ?? Calendar.current.firstWeekday) - 1,
+                cost: TokenCost.estimate(history, today: today, prices: cfg.tokens.prices))
         }
         feed.markets = cfg.markets.symbols.compactMap { symbol in
             guard let q = dash.quotes[symbol] else { return nil }

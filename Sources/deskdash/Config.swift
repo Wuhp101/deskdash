@@ -118,6 +118,10 @@ struct Config: Codable, Equatable, Sendable {
         /// deskdash's own record of each day's totals: Claude Code deletes its transcripts after 30 days, and the page
         /// counts all time. "" keeps none.
         var history = "~/.local/state/deskdash/tokens.json"
+        /// Prices by agent ("claude", "codex", "gemini", "muse"), in US dollars per million input, cached and output
+        /// tokens: the tokens widget then shows the day's and the month's estimated cost (TokenCost.swift,
+        /// docs/token-prices.md). Empty: no money shown. No prices are built in.
+        var prices: [String: TokenPrice] = [:]
 
         /// `weeks` as the heatmap draws it: 4 to 53.
         var span: Int { min(53, max(4, weeks)) }
@@ -351,6 +355,7 @@ extension Config.Tokens {
         gemini = try c.get(.gemini, d.gemini)
         muse = try c.get(.muse, d.muse)
         history = try c.get(.history, d.history)
+        prices = try c.get(.prices, d.prices)
     }
 }
 

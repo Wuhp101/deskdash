@@ -170,6 +170,15 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         var todayWeekday: Int
         /// The heatmap's top row (0 Sunday, 1 Monday).
         var weekStart: Int
+        /// What they would cost at the prices in config (`tokens.prices`); nil without prices. Optional: added later.
+        var cost: Cost? = nil
+
+        struct Cost: Codable, Equatable, Sendable {
+            var today: Double  // US dollars
+            var month: Double  // this calendar month, today included
+            /// The agents priced: the estimate leaves the others out.
+            var agents: [String]
+        }
     }
 
     struct Market: Codable, Equatable, Sendable {
