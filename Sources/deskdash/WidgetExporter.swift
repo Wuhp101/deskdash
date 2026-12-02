@@ -20,6 +20,8 @@ final class WidgetExporter {
     var urgentEvery: TimeInterval = 10
     /// The laptop's battery, from WidgetFeeder.
     var battery: WidgetFeed.Battery?
+    /// The meter files (docs/meters.md), read with each write.
+    private let meterFiles = MeterFiles()
 
     static let app = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Applications/deskdash Widgets.app/Contents/MacOS/deskdash-widgets")
@@ -61,7 +63,7 @@ final class WidgetExporter {
         compare.written = last?.written ?? feed.written
         guard compare != last else { return }
         let urgent = last.map { $0.sessions != feed.sessions || $0.track?.title != feed.track?.title
-            || $0.track?.playing != feed.track?.playing || $0.limits != feed.limits } ?? true
+            || $0.track?.playing != feed.track?.playing || $0.limits != feed.limits || $0.meters != feed.meters } ?? true
         guard let data = try? WidgetFeed.coder().0.encode(feed),
               (try? data.write(to: dir.appendingPathComponent(WidgetFeed.fileName), options: .atomic)) != nil
         else { return log("widgets: could not write \(dir.path)") }
@@ -124,6 +126,9 @@ final class WidgetExporter {
         feed.limits = dash.limits.map {
             .init(kind: $0.kind.rawValue, plan: $0.plan, session: window($0.session), week: window($0.week), updated: $0.updated)
         }
+        // Claude's and Codex's windows first, then the files' meters; a file cannot take a built-in meter's id.
+        let builtIn = dash.limits.flatMap { $0.meters(chinese: L10n.chinese) }
+        feed.meters = MeterList(builtIn + meterFiles.read(after: Set(builtIn.map(\.id))))
         if let history = dash.tokens {
             let today = LocalDay.of(Date())
             let todays = history.on(today)

@@ -85,6 +85,18 @@ enum DeskDash {
             }
             RunLoop.main.add(Timer(timeInterval: 86_400, repeats: true) { _ in }, forMode: .default)
             RunLoop.main.run()
+        case .meters:
+            MainActor.assumeIsolated {
+                let loaded = ConfigStore(path: options.configPath).load()
+                if let error = loaded.error { fputs("\(error)\n", stderr) }
+                let cfg = (loaded.config ?? Config()).limits
+                _ = Task {
+                    print(await MetersReport.report(cfg))
+                    exit(0)
+                }
+            }
+            RunLoop.main.add(Timer(timeInterval: 86_400, repeats: true) { _ in }, forMode: .default)
+            RunLoop.main.run()
         case .dyson(let words):
             MainActor.assumeIsolated {
                 _ = Task { exit(await DysonSetup.main(words)) }
@@ -116,7 +128,7 @@ enum DeskDash {
 }
 
 struct Options: Sendable {
-    enum Command: Equatable, Sendable { case run, snapshot, widgets, ctl([String]), windows, displays, music, tokens, limits, dyson([String]), config, help }
+    enum Command: Equatable, Sendable { case run, snapshot, widgets, ctl([String]), windows, displays, music, tokens, limits, meters, dyson([String]), config, help }
 
     var command = Command.run
     var configPath: String?
@@ -167,6 +179,9 @@ struct Options: Sendable {
       deskdash limits [--config FILE]
           Print the 5-hour and weekly limits of Claude Code's and Codex's plans as the limits page reads them: how
           much is left, when each resets, and when it runs out at the pace so far.
+      deskdash meters [--config FILE]
+          Print every meter the limits widget would show (Claude's and Codex's windows, then each file in
+          ~/.local/state/deskdash/meters/), and what is wrong with any file there (docs/meters.md).
       deskdash dyson setup | test [--host HOST]
           Connect the Dyson purifier in Terminal, as Settings → Purifier does (run it yourself: it asks for a
           password), or read its sensors once.
@@ -202,6 +217,9 @@ struct Options: Sendable {
             rest = rest.dropFirst()
         case "limits":
             o.command = .limits
+            rest = rest.dropFirst()
+        case "meters":
+            o.command = .meters
             rest = rest.dropFirst()
         case "dyson":
             o.command = .dyson(Array(rest.dropFirst()))

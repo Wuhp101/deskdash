@@ -73,6 +73,30 @@ A **meter** is one number someone watches run down or fill up. Everything the li
 Color rule stays what it is (green; amber under 20% left or running out before the reset; red under 10%), computed
 from "share left" for all three kinds.
 
+Choices made in phase 1 where the above left them open (`Sources/deskdash/Meter.swift`, `docs/meters.md`):
+
+- Every bar shows what is **left**, for all three kinds, so all bars on the page run down; a budget's figure is what is
+  spent with "/ $100" after it. The even-pace tick and "runs out" work alike for any meter with a share and a period.
+- `warnBelow`/`critBelow` are allowed on every kind and compare the amount left in the meter's own terms (percent left,
+  balance, budget less spend). "10% left" is amber, not red: red is strictly under 10%, as the dock's page had it.
+- Past `resetsAt`, a window or budget is taken as unused and a balance with a `limit` as refilled (a grant); without
+  `windowSeconds` the next reset is unknown and not shown. Note order: reset since, runs out, resets, reported (only
+  when nothing else applies and the report is over 6 hours old).
+- A balance without a `limit` has no share: no bar, green unless its thresholds say otherwise, and it counts as least
+  tight. A balance at or below zero is red.
+- File meters: the id defaults to the file's name (`name-2`... in an array), the name to the id, a window's unit to
+  "%", `updatedAt` to the file's modification time. Text is cut at 60 characters; files over 64 KB and meters past 50
+  a file are not read. A file whose meter takes a built-in id (`claude-*`, `chatgpt-*`) loses that meter.
+- Built-in meters keep the limits page's labels, in the feed's language, written by the feeder ("LEFT WEEK"/"本週剩餘").
+  Claude is group `claude` named "Claude"; Codex is group `chatgpt` named "ChatGPT · Codex", so headers read as before.
+- Groups are ordered: the first (Claude's, when present) leads; the others follow, tightest first. Small: the first
+  group's tightest large, its next and the next group's tightest in a line each (the old rule). Medium: one group's
+  first two, or two or three groups' tightest side by side. Large: one group of up to 3 as before, two groups of up to
+  2 stacked as before, 3-4 groups as cards two by two, more as a list that drops what does not fit. Extra large: up to
+  4 meters a group, 3-8 groups as cards in one or two rows. The clock page's glance shows the first group's tightest,
+  and in extra large also the tightest other group's (new: the owner's extra large clock now shows ChatGPT too).
+- The feed's `meters` is a lenient list (`MeterList`): a meter an older widget cannot read is skipped, not the feed.
+
 ### 2. Where meters come from: an open file protocol first, adapters second
 
 **The protocol.** Any file `~/.local/state/deskdash/meters/*.json` holding one meter object, or an array of them, is
@@ -188,5 +212,31 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
 
 ## State
 
+- 2026-12-02, phase 1 (Meters), branch `widget-meters` from `desktop-widget`:
+  - Changed: `Meter` model, file parser and Claude/Codex adapters in `Sources/deskdash/Meter.swift` (Foundation only,
+    now also compiled into the widget and the host app: `scripts/build-widget.sh`, `Widget/snapshot.swift`);
+    `MeterFiles` (reads `~/.local/state/deskdash/meters/*.json`, logs problems once) and `deskdash meters` in
+    `Meters.swift`; `AgentLimits.models` (Claude's per-model weeks, now read by the feeder, not the widget);
+    `WidgetFeed.meters` beside `limits`; the limits page, its four sizes and the clock's glance drawn from meters
+    (`Widget/Extension/LimitsWidget.swift`; the widget's old `Meter` bar view is now `FillBar`); the gallery name
+    "Plan limits"; sample meters of each kind in `Demo.swift`; `snapshot` takes `--meters FILE` and `--no-track`;
+    `docs/meters.md`; a test target `Tests/deskdashTests` (`swift test`).
+  - Verified: `swift build -c release`; `swift test` (10 tests, table-driven: 17 file cases, date forms, 32 readings
+    across the three kinds, 17 amount formats, groups, Claude files, `AgentLimits` adapters, `LimitsReader` on a
+    made-up Claude file and Codex log, the meters folder reader, old/new feed decoding); `deskdash config --config
+    config.example.json` prints `{}`; the three shell examples in `docs/meters.md` run and parse without problems;
+    snapshots of every page in every size, sample and `--real`, plus meter sets of 1, 4 (one group), 4, 5 and 9
+    groups: nothing clipped, no "…"; the owner's limits widgets render as before (Claude Ultra week + Fable week,
+    ChatGPT · Codex Prolite week). Installed with `scripts/build-widget.sh`: the feeder writes `meters` into
+    `feed.json`; a hand-written balance in `meters/` reached `feed.json` within 10 s, and the widgets were
+    asked to redraw 58 s after it was written (the feeder's 60 s cadence: a change within 10 s of the last redraw
+    waits for the next one); chronod logged the reload as succeeded, with no "Reload failed" and no "Bundle version
+    did not match" after the install's own cache clearing; the test file was then removed. `--real` snapshots from
+    the new feed (the `meters` path) match the old ones.
+  - Not tested: the limits widget on the desktop in particular (the reloads logged after the install were the
+    rotating widget's; whether a limits widget is placed was not checked); what the desktop itself shows (computer use cannot see the widgets; the snapshot tool and the logs are
+    the evidence); an older widget build reading the new feed was tested by decoding only (unit test), not by
+    installing the old build; English layouts were not rendered (the owner's feed is Chinese; the demo follows it).
+  - Next: phase 2 (Meters tab in the app, `examples/meters/`, `tokens.prices`).
 - 2026-12-02: plan written. Branch `desktop-widget` at `89edb29` (pause switch in the app) is what the owner's desktop
   runs; `f4a6104` and earlier are pushed to `origin`, `89edb29` and this document are not. Phase 1 not started.

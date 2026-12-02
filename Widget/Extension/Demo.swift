@@ -41,6 +41,15 @@ extension WidgetFeed {
             .init(kind: "codex", plan: "plus", session: .init(used: 12, resetsAt: now + 11100, length: 5 * 3600),
                   week: .init(used: 30, resetsAt: now + 3.9 * 86400, length: 7 * 86400), updated: now - 900),
         ]
+        // The same two plans as meters, and one meter of each kind as files in meters/ would give them.
+        f.meters = MeterList(f.limits.flatMap { Meter.adapt($0, chinese: Words.chinese) } + [
+            Meter(id: "gemini", name: "Gemini", label: Words.t("Requests today", "今日請求"), kind: .window, value: 63,
+                  unit: "%", resetsAt: now + 5.2 * 3600, windowSeconds: 86400, updatedAt: now - 120),
+            Meter(id: "openrouter", name: "OpenRouter", label: Words.t("Credits", "點數"), kind: .balance, value: 12.4,
+                  limit: 50, unit: "USD", updatedAt: now - 300),
+            Meter(id: "api-spend", name: "Anthropic API", label: Words.t("This month", "本月"), kind: .budget, value: 31.2,
+                  limit: 100, unit: "USD", resetsAt: now + 12 * 86400, windowSeconds: 30 * 86400, updatedAt: now - 600),
+        ])
         var seed: UInt64 = 7
         let days: [Int] = (0..<140).map { i in
             seed = seed &* 6364136223846793005 &+ 1442695040888963407

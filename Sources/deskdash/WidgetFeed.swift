@@ -22,7 +22,11 @@ struct WidgetFeed: Codable, Equatable, Sendable {
     var system: System?
     var track: Track?
     var sessions: [Session] = []
+    /// For widget builds from before meters; newer ones draw `meters`.
     var limits: [Limits] = []
+    /// Every meter the limits page shows (Meter.swift): Claude's and Codex's windows, then the files in meters/.
+    /// Optional, so feeds from before it still decode; the widget falls back on `limits` without it.
+    var meters: MeterList? = nil
     var tokens: Tokens?
     var markets: [Market] = []
     var photo: Photo?

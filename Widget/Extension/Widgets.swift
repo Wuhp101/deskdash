@@ -244,8 +244,8 @@ struct RotatingWidget: Widget {
 
 struct LimitsWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.limits", "limits", Words.t("Claude limits", "Claude 額度"),
-                   Words.t("What is left of your plan's limits.", "方案額度還剩多少，什麼時候重置。"),
+        pageWidget("deskdash.limits", "limits", Words.t("Plan limits", "方案額度"),
+                   Words.t("What is left of your plans, credits and budgets.", "方案額度、點數和預算還剩多少，什麼時候重置。"),
                    [.systemSmall, .systemMedium, .systemLarge])
     }
 }

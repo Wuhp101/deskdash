@@ -1,10 +1,13 @@
 // Draws every widget page in every size to PNGs without installing anything, as deskdash's own `snapshot` does for
 // its pages:
 //     swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift \
-//         Widget/snapshot.swift -o /tmp/widget-snapshot
-//     /tmp/widget-snapshot OUTDIR [--real] [PAGE...]
-// Sample numbers by default; --real reads this Mac's feed (~/.local/state/deskdash/widgets). Each page comes out as
-// OUTDIR/widget-PAGE.png, its sizes side by side on grey as the desktop would show them.
+//         Sources/deskdash/Meter.swift Widget/snapshot.swift -o /tmp/widget-snapshot
+//     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--no-track] [PAGE...]
+// Sample numbers by default; --real reads this Mac's feed (~/.local/state/deskdash/widgets). --meters FILE puts the
+// meters in FILE (a meter file as docs/meters.md describes, one object or an array) in place of the feed's, to see
+// how the limits page lays out other sets; --no-track leaves out the track, for the clock page's glance at the agents
+// and meters in its place. Each page comes out as OUTDIR/widget-PAGE.png, its sizes side by side on
+// grey as the desktop would show them.
 import AppKit
 import SwiftUI
 import WidgetKit
@@ -19,13 +22,28 @@ enum Snapshot {
     static let pages = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
 
     @MainActor static func main() {
-        let args = CommandLine.arguments.dropFirst()
+        var args = Array(CommandLine.arguments.dropFirst())
+        var meters: MeterFile.Result?
+        if let i = args.firstIndex(of: "--meters"), i + 1 < args.count {
+            let file = URL(fileURLWithPath: args[i + 1])
+            meters = (try? Data(contentsOf: file)).map { MeterFile.parse($0, name: file.deletingPathExtension().lastPathComponent, modified: Date()) }
+            for problem in meters?.problems ?? ["could not read \(file.path)"] { print("meters: " + problem) }
+            args.removeSubrange(i...(i + 1))
+        }
         let names = args.filter { !$0.hasPrefix("--") }
         let out = URL(fileURLWithPath: names.first ?? ".")
         let only = Set(names.dropFirst())
         let now = Date()
-        let entry = args.contains("--real") ? FeedSource.entry(at: now)
+        var entry = args.contains("--real") ? FeedSource.entry(at: now)
             : FeedEntry(date: now, feed: .demo(now), cover: nil, photo: nil)
+        if args.contains("--no-track"), var feed = entry.feed {  // the clock page's glance at agents and meters
+            feed.track = nil
+            entry = FeedEntry(date: now, feed: feed, cover: nil, photo: entry.photo)
+        }
+        if let meters, var feed = entry.feed {
+            feed.meters = MeterList(meters.meters)
+            entry = FeedEntry(date: now, feed: feed, cover: entry.cover, photo: entry.photo)
+        }
         for page in pages where only.isEmpty || only.contains(page) {
             let sheet = HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 16) {

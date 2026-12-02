@@ -84,7 +84,7 @@ struct ClockPage: View {
                     if let track = feed.track {
                         TrackLine(track: track, cover: entry.cover)
                     } else {
-                        Glance(entry: entry, feed: feed)
+                        Glance(entry: entry, feed: feed, wide: true)
                     }
                     Spacer(minLength: 0)
                     strip(big: true)
@@ -123,20 +123,26 @@ struct ClockPage: View {
     }
 }
 
-/// While nothing plays: what the agents are doing, and the plan limit closest to running out.
+/// While nothing plays: what the agents are doing, and the meter closest to running out: the first group's (Claude's),
+/// and in the extra large size the tightest other group's beside it.
 struct Glance: View {
     let entry: FeedEntry
     let feed: WidgetFeed
+    var wide = false
 
     var body: some View {
-        let limits = PlanLimits.all(entry).first?.at(entry.date)
-        let tightest = limits?.rows.min { $0.window.left < $1.window.left }
+        let groups = MeterGroup.all(entry)
         VStack(alignment: .leading, spacing: 10) {
             AgentsLine(sessions: feed.sessions)
-            if let limits, let tightest {
-                HStack(spacing: 8) {
-                    Caption(limits.kind.uppercased(), size: 10)
-                    MiniRow(title: tightest.title, window: tightest.window, now: entry.date)
+            if !groups.isEmpty {
+                HStack(spacing: 24) {
+                    ForEach(Array(groups.prefix(wide ? 2 : 1).enumerated()), id: \.offset) { _, group in
+                        let tightest = group.tightest
+                        HStack(spacing: 8) {
+                            Caption(group.shortName.uppercased(), size: 10)
+                            MiniRow(title: tightest.meter.label ?? tightest.meter.name, reading: tightest)
+                        }
+                    }
                 }
             }
         }
@@ -261,7 +267,7 @@ struct StatsStrip: View {
         VStack(alignment: .leading, spacing: 3) {
             Caption(name, size: big ? 10 : 9)
             Text(value).font(.dash(size)).monospacedDigit().foregroundStyle(color).lineLimit(1)
-            Meter(value: level, color: color, height: 4)
+            FillBar(value: level, color: color, height: 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -340,7 +346,7 @@ struct TrackProgress: View {
                         .progressViewStyle(.linear)
                         .tint(Palette.text)
                 } else {
-                    Meter(value: track.position / duration, color: Palette.text, height: 4)
+                    FillBar(value: track.position / duration, color: Palette.text, height: 4)
                 }
                 if times {
                     HStack {
@@ -731,7 +737,7 @@ struct SystemPage: View {
         VStack(alignment: .leading, spacing: 3) {
             Caption(name, size: 10)
             Figure(value: value, unit: unit, size: size, color: color)
-            if let level { Meter(value: level, color: color, height: 4) }
+            if let level { FillBar(value: level, color: color, height: 4) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -792,7 +798,7 @@ struct SystemPage: View {
                         Text(Words.t("\(Words.bytes(v.free)) free", "剩 \(Words.bytes(v.free))"))
                             .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                     }
-                    Meter(value: v.used, color: Palette.quality(v.used, fair: 0.8, poor: 0.92), height: 4)
+                    FillBar(value: v.used, color: Palette.quality(v.used, fair: 0.8, poor: 0.92), height: 4)
                     // The panel is narrow at every size: the space used, not the volumes' names.
                     Text(Words.t("used ", "已用 ") + Words.bytes(v.total - v.free) + " / " + Words.bytes(v.total))
                         .font(.dash(10, .medium)).foregroundStyle(Palette.secondary)

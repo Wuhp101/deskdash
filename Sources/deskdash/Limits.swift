@@ -37,11 +37,15 @@ struct AgentLimits: Identifiable, Equatable, Sendable {
     let session: UsageWindow?
     let week: UsageWindow?
     let updated: Date  // when the agent reported them
+    /// Claude's weekly limits for one model (Fable, Opus) beside the one for all models, from the desktop app's usage
+    /// card: for the widgets' meters only; the dock screen's page shows the plan's two windows.
+    var models: [Meter.ModelWindow] = []
 
     var id: String { kind.rawValue }
 
     func at(_ now: Date) -> AgentLimits {
-        AgentLimits(kind: kind, plan: plan, session: session?.at(now), week: week?.at(now), updated: updated)
+        AgentLimits(kind: kind, plan: plan, session: session?.at(now), week: week?.at(now), updated: updated,
+                    models: models)
     }
 
     static func demo(now: Date) -> [AgentLimits] {
@@ -93,7 +97,8 @@ actor LimitsReader {
         let week = window("seven_day", 7 * 86400)
         guard session != nil || week != nil else { return nil }
         let updated = Self.number(root["updatedAt"]).map(Date.init(ms:)) ?? Date()
-        return AgentLimits(kind: .claude, plan: root["plan"] as? String, session: session, week: week, updated: updated)
+        return AgentLimits(kind: .claude, plan: root["plan"] as? String, session: session, week: week, updated: updated,
+                           models: Meter.claudeModels(root))
     }
 
     // MARK: Codex

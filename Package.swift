@@ -9,5 +9,8 @@ let package = Package(
         // CoreGraphics' private virtual display, wrapped in Objective-C for `display.virtualMain`.
         .target(name: "VirtualDisplay", path: "Sources/VirtualDisplay"),
         .executableTarget(name: "deskdash", dependencies: ["VirtualDisplay"], path: "Sources/deskdash"),
+        // `swift test`: table-driven cases for what parses the files others write (meters, limits). Not built by
+        // `swift build` or scripts/build.sh.
+        .testTarget(name: "deskdashTests", dependencies: ["deskdash"], path: "Tests/deskdashTests"),
     ]
 )

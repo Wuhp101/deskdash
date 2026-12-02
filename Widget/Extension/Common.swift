@@ -210,7 +210,7 @@ struct Figure: View {
 }
 
 /// A rounded bar filled to `value` (0...1).
-struct Meter: View {
+struct FillBar: View {
     let value: Double
     var color = Palette.up
     var height: CGFloat = 6
