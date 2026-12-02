@@ -346,5 +346,6 @@ struct DeskDashWidgets: WidgetBundle {
         MusicWidget()
         MarketsWidget()
         PhotoWidget()
+        BoardWidget()
     }
 }

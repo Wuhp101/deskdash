@@ -259,6 +259,7 @@ struct SettingsView: View {
     static let tabs: [(id: String, title: String)] = [
         ("pages", t("Pages", "輪播頁面")), ("general", t("General", "一般")), ("weather", t("Clock & Weather", "時鐘天氣")),
         ("photos", t("Photos", "照片")), ("markets", t("Markets", "市場")), ("agents", t("Agents & Limits", "代理與額度")),
+        ("boards", t("Boards", "看板")),
     ]
 
     var body: some View {
@@ -276,6 +277,7 @@ struct SettingsView: View {
                 case "photos": PhotosTab(model: model)
                 case "markets": MarketsTab(model: model)
                 case "agents": AgentsTab(model: model)
+                case "boards": BoardsTab()
                 default: PagesTab(model: model)
                 }
             }
