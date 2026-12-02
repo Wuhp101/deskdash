@@ -32,6 +32,9 @@ struct WidgetFeed: Codable, Equatable, Sendable {
     var photo: Photo?
     /// A laptop's battery; nil on a Mac without one.
     var battery: Battery?
+    /// The other Macs that share a folder with this one (RemoteStatus.swift), online first. Optional, so an older
+    /// widget build still reads the feed, and a feed from before it still decodes.
+    var remotes: [RemoteStatus]? = nil
 
     struct Battery: Codable, Equatable, Sendable {
         var level: Double  // 0...1
@@ -194,7 +197,14 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         return NSHomeDirectory()
     }
 
-    static var directory: URL { URL(fileURLWithPath: home + folder, isDirectory: true) }
+    /// `DESKDASH_STATE` moves deskdash's state folder, this feed's included, for trying things on scratch folders; the
+    /// widgets themselves always read the real one.
+    static var directory: URL {
+        if let dir = ProcessInfo.processInfo.environment["DESKDASH_STATE"], !dir.isEmpty {
+            return URL(fileURLWithPath: (dir as NSString).expandingTildeInPath + "/widgets", isDirectory: true)
+        }
+        return URL(fileURLWithPath: home + folder, isDirectory: true)
+    }
 
     static func coder() -> (JSONEncoder, JSONDecoder) {
         let encoder = JSONEncoder()
@@ -215,7 +225,7 @@ struct WidgetFeed: Codable, Equatable, Sendable {
 /// Which pages the rotating widgets turn through, and in which order: set in deskdash Widgets.app's window (ticks, drag
 /// to reorder, all or none) and read by every rotating widget. Kept beside the feed, the one folder the widgets read.
 struct WidgetPages: Codable, Equatable, Sendable {
-    static let all = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
+    static let all = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets", "macs"]
     static let fileName = "pages.json"
 
     /// Every page, once each, in the order set.
@@ -236,7 +246,7 @@ struct WidgetPages: Codable, Equatable, Sendable {
         let names: [String: (String, String)] = [
             "clock": ("Clock and weather", "時鐘天氣"), "music": ("Now playing", "正在播放"), "photos": ("Photos", "照片"),
             "agents": ("Agents", "代理工作"), "limits": ("Plan limits", "額度"), "tokens": ("Tokens", "Token 用量"),
-            "system": ("System", "系統"), "markets": ("Markets", "市場"),
+            "system": ("System", "系統"), "markets": ("Markets", "市場"), "macs": ("Other Macs", "其他 Mac"),
         ]
         let n = names[page] ?? (page, page)
         return chinese ? n.1 : n.0

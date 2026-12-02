@@ -22,6 +22,7 @@ struct PageView: View {
                 case "system": SystemPage(entry: entry, feed: feed, family: family)
                 case "markets": MarketsPage(entry: entry, feed: feed, family: family)
                 case "photos": PhotoPage(entry: entry, feed: feed, family: family)
+                case "macs": MacsPage(entry: entry, feed: feed, family: family)
                 default: ClockPage(entry: entry, feed: feed, family: family)
                 }
                 StaleNote(entry: entry)
@@ -113,7 +114,7 @@ enum RotationInterval: String, AppEnum {
 /// follows the clock, counted from the last turn by hand (`Turn`), so a fresh timeline after each reload carries on
 /// the same turn rather than starting over.
 struct RotationProvider: AppIntentTimelineProvider {
-    static let drawn: Set<String> = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
+    static let drawn: Set<String> = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets", "macs"]
 
     /// The pages set, in the order set, that have something to show now (music only while something plays).
     static func pages(_ feed: WidgetFeed?, order: [String] = WidgetPages.all) -> [String] {
@@ -273,6 +274,14 @@ struct SystemWidget: Widget {
     }
 }
 
+struct MacsWidget: Widget {
+    var body: some WidgetConfiguration {
+        pageWidget("deskdash.macs", "macs", Words.t("Other Macs", "其他 Mac"),
+                   Words.t("Your other Macs through a shared folder: online, load, agents, tokens today.",
+                           "透過共用資料夾看你的其他 Mac：是否在線、負載、代理、今日 token。"))
+    }
+}
+
 struct ClockWidget: Widget {
     var body: some WidgetConfiguration {
         pageWidget("deskdash.clock", "clock", Words.t("Clock", "時鐘天氣"),
@@ -346,5 +355,6 @@ struct DeskDashWidgets: WidgetBundle {
         MusicWidget()
         MarketsWidget()
         PhotoWidget()
+        MacsWidget()
     }
 }

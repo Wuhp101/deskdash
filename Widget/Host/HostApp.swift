@@ -10,7 +10,9 @@ import WidgetKit
 // turns by itself, how fast, its market symbols. The rotating widget's gear opens this window
 // (deskdash-widgets://settings). `deskdash-widgets reload` asks the widgets to read their data again now.
 
+#if !SNAPSHOT
 @main
+#endif
 enum Main {
     static func main() {
         if CommandLine.arguments.dropFirst().first == "reload" {
@@ -261,6 +263,7 @@ struct SettingsView: View {
     static let tabs: [(id: String, title: String)] = [
         ("pages", t("Pages", "輪播頁面")), ("general", t("General", "一般")), ("weather", t("Clock & Weather", "時鐘天氣")),
         ("photos", t("Photos", "照片")), ("markets", t("Markets", "市場")), ("agents", t("Agents & Limits", "代理與額度")),
+        ("macs", t("Macs", "其他 Mac")),
     ]
 
     var body: some View {
@@ -278,6 +281,7 @@ struct SettingsView: View {
                 case "photos": PhotosTab(model: model)
                 case "markets": MarketsTab(model: model)
                 case "agents": AgentsTab(model: model)
+                case "macs": MacsTab(model: model)
                 default: PagesTab(model: model)
                 }
             }

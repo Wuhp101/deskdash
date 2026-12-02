@@ -20,6 +20,7 @@ struct Config: Codable, Equatable, Sendable {
     var photos = Photos()
     var schedule = Schedule()
     var alerts = Alerts()
+    var share = Share()
 
     struct Display: Codable, Equatable, Sendable {
         /// Part of the screen's name as System Settings > Displays shows it. Only that screen is ever covered.
@@ -234,6 +235,21 @@ struct Config: Codable, Equatable, Sendable {
         var repeatSeconds = 30.0
         var repeatMaxSeconds = 180.0
     }
+
+    /// Other Macs (docs/other-macs.md): this Mac's status into a folder the owner's own sync shares between their Macs,
+    /// and the others' read from it for the desktop widgets.
+    struct Share: Codable, Equatable, Sendable {
+        /// The shared folder: iCloud Drive's "~/Library/Mobile Documents/com~apple~CloudDocs/deskdash", a Dropbox or
+        /// Syncthing folder, a NAS share. "" shares nothing and reads nothing.
+        var folder = ""
+        /// What the other Macs call this one; "" is the computer's name.
+        var name = ""
+        /// Write this Mac's status into the folder (reading the others' needs only the folder).
+        var publish = true
+        /// Name the sessions and their projects too; otherwise only how many are in each state. A session's title can
+        /// say what someone is working on.
+        var sessionNames = false
+    }
 }
 
 // Decoding with per-key defaults: a partial config.json only overrides what it names.
@@ -257,6 +273,7 @@ extension Config {
         photos = try c.get(.photos, d.photos)
         schedule = try c.get(.schedule, d.schedule)
         alerts = try c.get(.alerts, d.alerts)
+        share = try c.get(.share, d.share)
     }
 }
 
@@ -443,6 +460,17 @@ extension Config.Alerts {
         notify = try c.get(.notify, d.notify)
         repeatSeconds = try c.get(.repeatSeconds, d.repeatSeconds)
         repeatMaxSeconds = try c.get(.repeatMaxSeconds, d.repeatMaxSeconds)
+    }
+}
+
+extension Config.Share {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Self()
+        folder = try c.get(.folder, d.folder)
+        name = try c.get(.name, d.name)
+        publish = try c.get(.publish, d.publish)
+        sessionNames = try c.get(.sessionNames, d.sessionNames)
     }
 }
 

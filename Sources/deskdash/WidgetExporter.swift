@@ -22,6 +22,8 @@ final class WidgetExporter {
     var battery: WidgetFeed.Battery?
     /// The meter files (docs/meters.md), read with each write.
     private let meterFiles = MeterFiles()
+    /// The other Macs in `share.folder` (ShareReader), from WidgetFeeder.
+    var remotes: [RemoteStatus] = []
 
     static let app = WidgetHome.hostApp
 
@@ -74,6 +76,8 @@ final class WidgetExporter {
     private func reload() {
         reloadPending = false
         reloadedAt = Date()
+        // A feed in a scratch state folder (DESKDASH_STATE) is not the one the installed widgets read.
+        guard ProcessInfo.processInfo.environment["DESKDASH_STATE"] == nil else { return }
         let process = Process()
         process.executableURL = Self.app
         process.arguments = ["reload"]
@@ -97,20 +101,7 @@ final class WidgetExporter {
         if dash.hasIndoor, let i = dash.indoor {
             feed.indoor = .init(temperature: i.temperature, humidity: i.humidity, pm25: i.pm25, co2: i.co2)
         }
-        if let s = dash.stats {
-            // 300 samples 2 s apart; every fifth is one every 10 s.
-            func thin(_ series: [Double?]) -> [Double?] { stride(from: series.count % 5, to: series.count, by: 5).map { series[$0] } }
-            feed.system = .init(
-                cpu: s.cpu, cores: ProcessInfo.processInfo.activeProcessorCount, load: s.load, temperature: s.temperature,
-                thermal: s.thermal.rawValue, memoryUsed: s.memoryUsed, memoryTotal: s.memoryTotal,
-                pressure: Int(s.pressure.rawValue), swapUsed: s.swapUsed, download: s.download, upload: s.upload,
-                diskRead: s.diskRead, diskWrite: s.diskWrite,
-                volumes: Self.byDisk(s.volumes),
-                cpuHistory: thin(dash.history.cpu), memoryHistory: thin(dash.history.memory),
-                temperatureHistory: thin(dash.history.temperature),
-                top: dash.topProcesses.map { .init(name: $0.name, cpu: $0.cpu) },
-                gpu: s.gpu, diskReadHistory: thin(dash.history.diskRead), diskWriteHistory: thin(dash.history.diskWrite))
-        }
+        feed.system = Self.system(dash)
         if let t = dash.track {
             feed.track = .init(player: t.player.name, title: t.title, artist: t.artist, album: t.album, duration: t.duration,
                                playing: t.playing, position: t.position, at: t.at, cover: nil)
@@ -127,7 +118,12 @@ final class WidgetExporter {
         }
         // Claude's and Codex's windows first, then the files' meters; a file cannot take a built-in meter's id.
         let builtIn = dash.limits.flatMap { $0.meters(chinese: L10n.chinese) }
-        feed.meters = MeterList(builtIn + meterFiles.read(after: Set(builtIn.map(\.id))))
+        let remotes = RemoteFolder.shown(self.remotes, at: Date())
+        feed.meters = MeterList(RemoteStatus.merge(builtIn + meterFiles.read(after: Set(builtIn.map(\.id))), remotes))
+        if !remotes.isEmpty {
+            feed.remotes = remotes
+            feed.pages.append("macs")  // the Macs page, while there is another Mac to show
+        }
         if let history = dash.tokens {
             let today = LocalDay.of(Date())
             let todays = history.on(today)
@@ -143,6 +139,23 @@ final class WidgetExporter {
             return .init(symbol: symbol, price: q.price, change: q.change, funding: q.funding, spark: dash.sparks[symbol] ?? [])
         }
         return feed
+    }
+
+    /// The system page's numbers, for the feed and for the status other Macs read (Share.swift).
+    static func system(_ dash: Dashboard) -> WidgetFeed.System? {
+        guard let s = dash.stats else { return nil }
+        // 300 samples 2 s apart; every fifth is one every 10 s.
+        func thin(_ series: [Double?]) -> [Double?] { stride(from: series.count % 5, to: series.count, by: 5).map { series[$0] } }
+        return .init(
+            cpu: s.cpu, cores: ProcessInfo.processInfo.activeProcessorCount, load: s.load, temperature: s.temperature,
+            thermal: s.thermal.rawValue, memoryUsed: s.memoryUsed, memoryTotal: s.memoryTotal,
+            pressure: Int(s.pressure.rawValue), swapUsed: s.swapUsed, download: s.download, upload: s.upload,
+            diskRead: s.diskRead, diskWrite: s.diskWrite,
+            volumes: Self.byDisk(s.volumes),
+            cpuHistory: thin(dash.history.cpu), memoryHistory: thin(dash.history.memory),
+            temperatureHistory: thin(dash.history.temperature),
+            top: dash.topProcesses.map { .init(name: $0.name, cpu: $0.cpu) },
+            gpu: s.gpu, diskReadHistory: thin(dash.history.diskRead), diskWriteHistory: thin(dash.history.diskWrite))
     }
 
     /// The volumes, one per disk: the volumes of one APFS container (Macintosh HD and another volume on the same SSD)

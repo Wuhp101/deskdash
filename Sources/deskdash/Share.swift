@@ -1,0 +1,294 @@
+import CryptoKit
+import Foundation
+import IOKit
+import SystemConfiguration
+
+// Other Macs, this Mac's side (RemoteStatus.swift has the file and the folder; docs/other-macs.md the setup): with
+// `share.folder` set, `SharePublisher` writes this Mac's status there and `ShareReader` reads the others'. Both programs
+// publish (`deskdash widgets` and the dock dashboard); only the widgets' feeder reads, for the Macs page.
+
+/// This Mac's id in the shared folder, the status file's name: derived once from the hardware's platform UUID (hashed,
+/// never the serial number or the UUID itself) and kept in `<state>/machine-id`, so renaming the Mac keeps its file.
+enum MachineID {
+    static var path: String { RemoteFolder.stateFolder + "/machine-id" }
+
+    /// The kept id; made and kept when there is none yet and `create` is set, else only derived.
+    static func current(create: Bool = true) -> String {
+        if let id = RemoteFolder.ownID() { return id }
+        let id = derive()
+        if create {
+            try? FileManager.default.createDirectory(atPath: RemoteFolder.stateFolder, withIntermediateDirectories: true)
+            try? Data((id + "\n").utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
+        }
+        return id
+    }
+
+    /// 16 hex digits of SHA-256 over the platform UUID; a random one where IOKit gives none.
+    static func derive() -> String {
+        let seed = platformUUID() ?? UUID().uuidString
+        let digest = SHA256.hash(data: Data(("deskdash share " + seed).utf8))
+        return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func platformUUID() -> String? {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
+        guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        return IORegistryEntryCreateCFProperty(service, "IOPlatformUUID" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? String
+    }
+}
+
+/// Writes this Mac's `RemoteStatus` into `share.folder`: atomically, only when something changed (or when the last
+/// write is three minutes old, so the others do not take this Mac for offline), and at most once a minute, or once in
+/// five minutes while `slow` (on battery, or nobody looking: the feeder keeps publishing then, since a Mac nobody looks
+/// at is the one watched from afar). Off while `share.folder` is "" or `share.publish` is false. It never creates the
+/// shared folder: a folder that is not there is logged once, and tried again each time.
+@MainActor
+final class SharePublisher {
+    private let dash: Dashboard
+    private let meterFiles = MeterFiles()
+    private var last: RemoteStatus?
+    private var writtenAt = Date.distantPast
+    private var checkedAt = Date.distantPast
+    private var reported: String?
+    private let started = Date()
+    /// On battery, or nobody looking: every 5 minutes instead of every minute.
+    var slow = false
+    /// A laptop's battery, from WidgetFeeder.
+    var battery: WidgetFeed.Battery?
+    /// Keep the machine id once made (false for `deskdash share`, which writes nothing).
+    var keepsID = true
+
+    init(dash: Dashboard) {
+        self.dash = dash
+    }
+
+    var every: TimeInterval { slow ? 300 : 60 }
+    var enabled: Bool { !dash.config.share.folder.isEmpty && dash.config.share.publish }
+
+    /// Whether a check is due: the caller may refresh what it publishes first.
+    func due(_ now: Date = Date()) -> Bool { enabled && now.timeIntervalSince(checkedAt) >= every }
+
+    /// Called once a second.
+    func tick(_ now: Date = Date()) {
+        // Not before the first system sample (or half a minute, where there is none): a status without figures is news to nobody.
+        guard due(now), dash.stats != nil || now.timeIntervalSince(started) > 30 else { return }
+        publish(now)
+    }
+
+    func publish(_ now: Date = Date()) {
+        checkedAt = now
+        guard enabled else { return }
+        let folder = URL(fileURLWithPath: RemoteFolder.expand(dash.config.share.folder), isDirectory: true)
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir), isDir.boolValue else {
+            return once("share: \(folder.path) is not there: not publishing (create it, or choose another in deskdash Widgets → Macs)")
+        }
+        let status = build(now)
+        if let last, last.sameAs(status), now.timeIntervalSince(writtenAt) < max(every, 180) { return }
+        let url = folder.appendingPathComponent(RemoteFolder.fileName(status.id))
+        do {
+            try RemoteStatus.coder().0.encode(status).write(to: url, options: .atomic)
+            last = status
+            writtenAt = now
+            if reported != nil { log("share: publishing to \(url.path) again") }
+            reported = nil
+        } catch {
+            once("share: could not write \(url.path): \(error.localizedDescription)")
+        }
+    }
+
+    private func once(_ message: String) {
+        guard reported != message else { return }
+        reported = message
+        log(message)
+    }
+
+    /// What this Mac tells the others now.
+    func build(_ now: Date = Date()) -> RemoteStatus {
+        let cfg = dash.config.share
+        var system = WidgetExporter.system(dash)
+        system?.top = []  // the busiest processes' names stay on this Mac
+        var counts = RemoteStatus.Agents()
+        for s in dash.sessions {
+            switch s.state {
+            case .waiting: counts.waiting += 1
+            case .working: counts.working += 1
+            case .done: counts.done += 1
+            case .idle: counts.idle += 1
+            }
+        }
+        let sessions: [WidgetFeed.Session]? = cfg.sessionNames ? dash.sessions.map {
+            .init(kind: $0.kind.rawValue, name: $0.name, project: $0.project, state: "\($0.state)", since: $0.since,
+                  detail: nil)
+        } : nil
+        var tokens: RemoteStatus.Tokens?
+        if let history = dash.tokens {
+            let today = LocalDay.of(now)
+            let week = history.sum(today - 6...today)
+            tokens = .init(today: history.on(today).total, week: week.total,
+                           byAgent: history.on(today).agents.mapValues(\.total).filter { $0.value > 0 },
+                           weekByAgent: week.agents.mapValues(\.total).filter { $0.value > 0 })
+        }
+        let builtIn = dash.limits.flatMap { $0.meters(chinese: L10n.chinese) }
+        let meters = builtIn + meterFiles.read(after: Set(builtIn.map(\.id)))
+        return RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every, system: system,
+                            battery: battery, agents: counts, sessions: sessions, tokens: tokens,
+                            meters: meters.isEmpty ? nil : meters)
+    }
+
+    /// `share.name`, else the computer's name as System Settings → General → Sharing gives it.
+    static func name(_ cfg: Config.Share) -> String {
+        let set = cfg.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !set.isEmpty { return String(set.prefix(60)) }
+        return (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? Host.current().localizedName ?? "Mac"
+    }
+}
+
+/// Reads the other Macs' statuses from `share.folder` once a minute, off the main thread (iCloud may make a read wait
+/// while it brings a file down), and hands them on: `macs`, every one read, this Mac's own left out. A file it cannot
+/// read is logged once per problem; a placeholder is asked for and read on a later pass.
+@MainActor
+final class ShareReader {
+    private let dash: Dashboard
+    private(set) var macs: [RemoteStatus] = []
+    private var reading = false
+    private var readAt = Date.distantPast
+    private var folderFor = ""
+    private var reported: [String: String] = [:]
+    private var unlisted: String?
+    /// Called on the main actor after each pass.
+    var changed: (([RemoteStatus]) -> Void)?
+
+    init(dash: Dashboard) {
+        self.dash = dash
+    }
+
+    /// Called once a second; reads every minute.
+    func tick(_ now: Date = Date()) {
+        guard !reading, now.timeIntervalSince(readAt) >= 60 || folderFor != dash.config.share.folder else { return }
+        refresh()
+    }
+
+    func refresh() {
+        let folder = dash.config.share.folder
+        readAt = Date()
+        folderFor = folder
+        guard !folder.isEmpty else {
+            if !macs.isEmpty { macs = []; changed?(macs) }
+            return
+        }
+        reading = true
+        let url = URL(fileURLWithPath: RemoteFolder.expand(folder), isDirectory: true)
+        let own = MachineID.current(create: dash.config.share.publish)
+        Task {
+            let scan = await Task.detached(priority: .utility) { RemoteFolder.scan(url, ownID: own) }.value
+            reading = false
+            guard folderFor == folder else { return }  // the setting changed while it read
+            note(scan, url)
+            if scan.macs != macs || !scan.listed {
+                macs = scan.listed ? scan.macs : []
+                changed?(macs)
+            }
+        }
+    }
+
+    private func note(_ scan: RemoteFolder.Scan, _ url: URL) {
+        if !scan.listed {
+            let message = "share: cannot list \(url.path) (not there, or macOS has not let deskdash read it yet)"
+            if unlisted != message { log(message) }
+            unlisted = message
+            return
+        }
+        unlisted = nil
+        for (file, problem) in scan.problems where reported[file] != problem {
+            log("share: \(file): \(problem)")
+        }
+        reported = scan.problems
+    }
+}
+
+/// `deskdash share`: what this Mac would publish, and what the folder holds, for checking without the app.
+enum ShareReport {
+    @MainActor
+    static func report(_ config: Config) async -> String {
+        let cfg = config.share
+        let dash = Dashboard(config: config)
+        let stats = SystemStatsService(dash: dash)
+        await stats.prime()
+        if !config.tokens.claude.isEmpty || !config.tokens.codex.isEmpty {
+            fputs("counting today's tokens (the first count reads every log once; it can take a minute)…\n", stderr)
+        }
+        AgentsService(dash: dash).scan(alerts: false)
+        await TokensService(dash: dash).scanOnce(config.tokens)
+        await LimitsService(dash: dash).readOnce(config.limits)
+        let publisher = SharePublisher(dash: dash)
+        publisher.keepsID = false
+        publisher.battery = WidgetFeeder.battery(lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        publisher.slow = publisher.battery.map { !$0.onPower } ?? false
+        let status = publisher.build()
+
+        var lines: [String] = []
+        let kept = RemoteFolder.ownID() != nil
+        lines.append("machine id: \(status.id)" + (kept ? " (\(MachineID.path))" : " (derived; kept in \(MachineID.path) on the first publish)"))
+        if cfg.folder.isEmpty {
+            lines.append("share.folder is \"\": nothing is published or read. Set it in deskdash Widgets → Macs, or in the config.")
+        } else {
+            let folder = URL(fileURLWithPath: RemoteFolder.expand(cfg.folder), isDirectory: true)
+            lines.append("folder: \(folder.path)")
+            lines.append(cfg.publish ? "publishes, every \(Int(publisher.every)) s while something changes, to "
+                + folder.appendingPathComponent(RemoteFolder.fileName(status.id)).path : "share.publish is false: reads only")
+        }
+        lines.append("")
+        lines.append("What this Mac would publish" + (cfg.sessionNames ? "" : " (session counts only: share.sessionNames is false)") + ":")
+        let encoder = RemoteStatus.coder().0
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        if let data = try? encoder.encode(status) {
+            lines.append(String(decoding: data, as: UTF8.self))
+            lines.append("(\(data.count) bytes)")
+        }
+        guard !cfg.folder.isEmpty else { return lines.joined(separator: "\n") }
+
+        let folder = URL(fileURLWithPath: RemoteFolder.expand(cfg.folder), isDirectory: true)
+        let scan = await Task.detached { RemoteFolder.scan(folder, ownID: status.id) }.value
+        lines.append("")
+        guard scan.listed else {
+            lines.append("Cannot list \(folder.path): not there, or macOS has not let this program read it yet.")
+            return lines.joined(separator: "\n")
+        }
+        let now = Date()
+        let shown = Set(RemoteFolder.shown(scan.macs, at: now).map(\.id))
+        lines.append("Other Macs in the folder: \(scan.macs.count)")
+        for mac in RemoteFolder.shown(scan.macs, at: now) + scan.macs.filter({ !shown.contains($0.id) }) {
+            let age = now.timeIntervalSince(mac.written)
+            var parts = [mac.offline(at: now) ? "offline, last wrote \(Fmt.ago(age))" : "online, wrote \(Fmt.ago(age))"]
+            if let s = mac.system {
+                parts.append("CPU " + (s.cpu.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"))
+                if let t = s.temperature { parts.append("\(Int(t.rounded()))°C") }
+                parts.append("memory \(Int((s.memory * 100).rounded()))%")
+            }
+            if let a = mac.agents { parts.append("agents: \(a.waiting) need you, \(a.working) working") }
+            if let t = mac.tokens { parts.append("tokens today \(Fmt.tokens(t.today))") }
+            if let m = mac.meters?.all, !m.isEmpty { parts.append("\(m.count) meter\(m.count == 1 ? "" : "s")") }
+            if !shown.contains(mac.id) { parts.append("left out of the widgets (over 30 days)") }
+            lines.append("  \(mac.name) [\(mac.id)]: " + parts.joined(separator: ", "))
+        }
+        for file in scan.downloading { lines.append("  \(file): only in iCloud so far; asked for it, read on a later pass") }
+        for (file, problem) in scan.problems.sorted(by: { $0.key < $1.key }) { lines.append("  \(file): \(problem)") }
+        let merged = RemoteStatus.merge(status.meters?.all ?? [], scan.macs)
+        let taken = zip(status.meters?.all ?? [], merged).filter { $0 != $1 }.map(\.1.id)
+        if !taken.isEmpty { lines.append("Meters a newer report from another Mac would update here: " + taken.joined(separator: ", ")) }
+        return lines.joined(separator: "\n")
+    }
+}
+
+private extension Fmt {
+    static func ago(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds))
+        if s < 90 { return "\(s) s ago" }
+        if s < 5400 { return "\(s / 60) min ago" }
+        if s < 2 * 86400 { return "\(s / 3600) h ago" }
+        return "\(s / 86400) days ago"
+    }
+}

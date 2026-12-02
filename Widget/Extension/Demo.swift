@@ -7,7 +7,7 @@ extension WidgetFeed {
         var f = WidgetFeed()
         f.written = now
         f.chinese = Words.chinese
-        f.pages = ["clock", "music", "agents", "limits", "tokens", "system", "markets"]
+        f.pages = ["clock", "music", "agents", "limits", "tokens", "system", "markets", "macs"]
         f.weather = .init(place: "", temperature: 24, humidity: 58, code: 2, isDay: true, symbol: "cloud.sun.fill",
                           high: 27, low: 21, rainChance: 20)
         let wave: (Int, Double, Double) -> [Double?] = { n, base, amp in
@@ -63,7 +63,42 @@ extension WidgetFeed {
         f.markets = [.init(symbol: "BTC", price: 85548, change: -0.0057, funding: 0.0001, spark: spark(85548)),
                      .init(symbol: "ETH", price: 2724.0, change: -0.0073, funding: nil, spark: spark(2724)),
                      .init(symbol: "SOL", price: 116.80, change: 0.0155, funding: nil, spark: spark(116.8).reversed())]
+        f.remotes = Array(demoMacs(now).prefix(2))
         return f
+    }
+
+    /// Made-up other Macs for the Macs page: the first two are the gallery's (one online, one offline for six
+    /// minutes); the snapshot tool's `--macs N` takes the first N.
+    static func demoMacs(_ now: Date) -> [RemoteStatus] {
+        func system(cpu: Double, gpu: Double?, temp: Double?, memory: Double, total: Double, disk: Double, seed: Double)
+            -> WidgetFeed.System {
+            let cpuHistory: [Double?] = (0..<60).map { i in min(1, max(0, cpu + 0.12 * sin(Double(i) / 5 + seed) - 0.05)) }
+            return .init(cpu: cpu, cores: 12, load: cpu * 12, temperature: temp, thermal: 0, memoryUsed: memory * total,
+                         memoryTotal: total, pressure: memory > 0.85 ? 2 : 1, swapUsed: 0, download: 2.1e5, upload: 4e4,
+                         diskRead: 1e6, diskWrite: 2e5,
+                         volumes: [.init(name: "Macintosh HD", isInternal: true, total: 1e12, free: (1 - disk) * 1e12)],
+                         cpuHistory: cpuHistory, memoryHistory: (0..<60).map { _ in memory }, temperatureHistory: [],
+                         top: [], gpu: gpu)
+        }
+        func tokens(_ today: Double) -> RemoteStatus.Tokens {
+            .init(today: Int(today), week: Int(today * 5.5), byAgent: ["claude": Int(today * 0.7), "codex": Int(today * 0.3)],
+                  weekByAgent: [:])
+        }
+        return [
+            RemoteStatus(id: "demo-studio", name: "Studio Mac", written: now - 25, every: 60,
+                         system: system(cpu: 0.64, gpu: 0.41, temp: 67, memory: 0.71, total: 64e9, disk: 0.58, seed: 0),
+                         agents: .init(waiting: 1, working: 3, done: 1, idle: 4), tokens: tokens(312e6)),
+            RemoteStatus(id: "demo-office", name: "Office iMac", written: now - 6 * 60, every: 60,
+                         system: system(cpu: 0.08, gpu: 0.02, temp: 44, memory: 0.52, total: 24e9, disk: 0.81, seed: 2),
+                         agents: .init(working: 1, idle: 2), tokens: tokens(41e6)),
+            RemoteStatus(id: "demo-mini", name: "Mac mini", written: now - 50, every: 60,
+                         system: system(cpu: 0.12, gpu: 0.05, temp: 41, memory: 0.38, total: 16e9, disk: 0.93, seed: 4),
+                         agents: .init(idle: 1), tokens: tokens(0)),
+            RemoteStatus(id: "demo-air", name: "MacBook Air", written: now - 140, every: 300,
+                         system: system(cpu: 0.27, gpu: nil, temp: nil, memory: 0.88, total: 16e9, disk: 0.44, seed: 1),
+                         battery: .init(level: 0.46, charging: false, onPower: false, minutesLeft: 220, lowPower: false),
+                         agents: .init(waiting: 2), tokens: tokens(8.4e6)),
+        ]
     }
 }
 

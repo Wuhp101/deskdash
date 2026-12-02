@@ -57,7 +57,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$appex/Contents/MacOS"
 
 xcrun swiftc -O -parse-as-library -target "$target" -sdk "$sdk" \
-  Widget/Host/*.swift Sources/deskdash/WidgetFeed.swift Sources/deskdash/Meter.swift -o "$app/Contents/MacOS/deskdash-widgets"
+  Widget/Host/*.swift Sources/deskdash/WidgetFeed.swift Sources/deskdash/Meter.swift Sources/deskdash/RemoteStatus.swift -o "$app/Contents/MacOS/deskdash-widgets"
 # The extension starts at NSExtensionMain, as Xcode links one; started at the WidgetBundle's own main it traps.
 # Its App Intent (TurnPage: clicking turns the rotating widget's pages) needs the metadata Xcode would make: the
 # compiler's constant values, then appintentsmetadataprocessor, which writes Metadata.appintents into Resources.
@@ -66,13 +66,13 @@ rm -rf "$intents"
 mkdir -p "$intents" "$appex/Contents/Resources"
 printf '%s' '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutsProvider","DynamicOptionsProvider"]' \
   > "$intents/protocols.json"
-for f in Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift Sources/deskdash/Meter.swift; do echo "$PWD/$f"; done > "$intents/sources.txt"
+for f in Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift Sources/deskdash/Meter.swift Sources/deskdash/RemoteStatus.swift; do echo "$PWD/$f"; done > "$intents/sources.txt"
 echo "$PWD/$intents/DeskDashWidgets.swiftconstvalues" > "$intents/consts.txt"
 xcrun swiftc -O -wmo -parse-as-library -application-extension -target "$target" -sdk "$sdk" -module-name DeskDashWidgets \
   -Xlinker -e -Xlinker _NSExtensionMain \
   -emit-const-values-path "$intents/DeskDashWidgets.swiftconstvalues" \
   -Xfrontend -const-gather-protocols-file -Xfrontend "$intents/protocols.json" \
-  Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift Sources/deskdash/Meter.swift -o "$appex/Contents/MacOS/DeskDashWidgets"
+  Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift Sources/deskdash/Meter.swift Sources/deskdash/RemoteStatus.swift -o "$appex/Contents/MacOS/DeskDashWidgets"
 xcrun appintentsmetadataprocessor --output "$appex/Contents/Resources" \
   --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")" --module-name DeskDashWidgets \
   --sdk-root "$sdk" --xcode-version "$(xcodebuild -version | awk '/Build version/ { print $3 }')" \

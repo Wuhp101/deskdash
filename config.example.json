@@ -113,4 +113,10 @@
     "repeatSeconds": 30,            // the first repeat; each wait is half as long again, up to repeatMaxSeconds
     "repeatMaxSeconds": 180,
   },
+  "share": {                        // other Macs (docs/other-macs.md): a status file per Mac in a folder they all see
+    "folder": "",                   // e.g. "~/Library/Mobile Documents/com~apple~CloudDocs/deskdash" (iCloud Drive); "" = off
+    "name": "",                     // what the other Macs call this one; "" = the computer's name
+    "publish": true,                // write this Mac's status there (reading the others' needs only the folder)
+    "sessionNames": false,          // name the sessions and projects too; false sends only how many are in each state
+  },
 }
