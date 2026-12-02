@@ -412,7 +412,7 @@ extension BoardEntry {
 }
 
 /// What is left as a bar in the alert colors, with a white tick where an even pace would leave it.
-struct MeterBar: View {
+struct TileMeterBar: View {
     let meter: BoardMeter
     let now: Date
     var height: CGFloat = 6
@@ -452,7 +452,7 @@ struct MeterTile: View {
                         Spacer(minLength: 0)
                         Text(figure).font(.dash(22)).monospacedDigit().foregroundStyle(figureColor).lineLimit(1)
                             .minimumScaleFactor(0.6)
-                        MeterBar(meter: m, now: now, height: 4).padding(.top, 2)
+                        TileMeterBar(meter: m, now: now, height: 4).padding(.top, 2)
                     }
                 case .wide:
                     VStack(alignment: .leading, spacing: 0) {
@@ -464,7 +464,7 @@ struct MeterTile: View {
                             Spacer(minLength: 0)
                             if let note = m.note(now) { noteText(note, m, 10, lines: 2).multilineTextAlignment(.trailing) }
                         }
-                        MeterBar(meter: m, now: now, height: 5).padding(.top, 3)
+                        TileMeterBar(meter: m, now: now, height: 5).padding(.top, 3)
                     }
                 case .strip:
                     HStack(spacing: 12) {
@@ -474,7 +474,7 @@ struct MeterTile: View {
                         }
                         .frame(width: 70, alignment: .leading)
                         VStack(alignment: .leading, spacing: 4) {
-                            MeterBar(meter: m, now: now, height: 6)
+                            TileMeterBar(meter: m, now: now, height: 6)
                             if let note = m.note(now) { noteText(note, m, 11) }
                         }
                         Text(figure).font(.dash(28)).monospacedDigit().foregroundStyle(figureColor).lineLimit(1).fixedSize()
@@ -487,7 +487,7 @@ struct MeterTile: View {
                         Spacer(minLength: 0)
                         Text(figure).font(.dash(shape == .square ? 44 : 60)).monospacedDigit().foregroundStyle(figureColor)
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        MeterBar(meter: m, now: now, height: 7)
+                        TileMeterBar(meter: m, now: now, height: 7)
                         if let note = m.note(now) { noteText(note, m, 11, lines: 2) }
                         if let elapsed = m.elapsed(now), !m.rolled {
                             let even = Int((100 * (1 - elapsed)).rounded())
@@ -829,7 +829,7 @@ struct GaugeTile: View {
                         TileCaption(r.title)
                         Spacer(minLength: 0)
                         Figure(value: r.value, unit: r.unit, size: 24, color: r.color)
-                        if let level = r.level { Meter(value: level, color: r.color, height: 4).padding(.top, 3) }
+                        if let level = r.level { FillBar(value: level, color: r.color, height: 4).padding(.top, 3) }
                     }
                 case .wide, .strip:
                     HStack(alignment: .center, spacing: 10) {
@@ -840,7 +840,7 @@ struct GaugeTile: View {
                         if let history = r.history, history.contains(where: { $0 != nil }) {
                             AreaChart(values: history, maximum: r.maximum, color: r.color)
                         } else if let level = r.level {
-                            Meter(value: level, color: r.color, height: 6)
+                            FillBar(value: level, color: r.color, height: 6)
                         }
                     }
                     .frame(maxHeight: .infinity)
@@ -852,7 +852,7 @@ struct GaugeTile: View {
                             AreaChart(values: history, maximum: r.maximum, color: r.color).frame(maxHeight: .infinity)
                         } else {
                             Spacer(minLength: 0)
-                            if let level = r.level { Meter(value: level, color: r.color, height: 6) }
+                            if let level = r.level { FillBar(value: level, color: r.color, height: 6) }
                         }
                         if let note = r.note {
                             Text(note).font(.dash(10, .medium)).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
@@ -882,7 +882,7 @@ struct StorageTile: View {
                         TileCaption(Words.t("STORAGE", "儲存"))
                         Spacer(minLength: 0)
                         Figure(value: "\(Int((main.used * 100).rounded()))", unit: "%", size: 24, color: color)
-                        Meter(value: main.used, color: color, height: 4).padding(.top, 3)
+                        FillBar(value: main.used, color: color, height: 4).padding(.top, 3)
                     }
                 case .wide, .strip:
                     VStack(alignment: .leading, spacing: 3) {
@@ -892,7 +892,7 @@ struct StorageTile: View {
                             Figure(value: "\(Int((main.used * 100).rounded()))", unit: "%", size: 18, color: color).fixedSize()
                         }
                         Spacer(minLength: 0)
-                        Meter(value: main.used, color: color, height: 5)
+                        FillBar(value: main.used, color: color, height: 5)
                         Text(Words.t("\(Words.bytes(main.free)) free of \(Words.bytes(main.total))",
                                      "剩 \(Words.bytes(main.free))，共 \(Words.bytes(main.total))"))
                             .font(.dash(10, .medium)).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
@@ -909,7 +909,7 @@ struct StorageTile: View {
                                     Spacer(minLength: 4)
                                     Text(Words.percent(v.used)).font(.dash(12)).monospacedDigit().foregroundStyle(c)
                                 }
-                                Meter(value: v.used, color: c, height: 4)
+                                FillBar(value: v.used, color: c, height: 4)
                                 Text(Words.t("\(Words.bytes(v.free)) free", "剩 \(Words.bytes(v.free))"))
                                     .font(.dash(10, .medium)).foregroundStyle(Palette.secondary).lineLimit(1)
                             }
@@ -957,7 +957,7 @@ struct BatteryTile: View {
                             Text(BatteryStyle.note(b)).font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                                 .lineLimit(1).minimumScaleFactor(0.8)
                         }
-                        Meter(value: b.level, color: color, height: 5)
+                        FillBar(value: b.level, color: color, height: 5)
                     }
                 }
             }

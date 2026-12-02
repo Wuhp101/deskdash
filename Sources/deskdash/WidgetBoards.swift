@@ -313,13 +313,10 @@ struct WidgetBoards: Codable, Equatable, Sendable {
 
 // MARK: meters
 
-/// One meter as a tile draws it: a share of something left, and when it resets.
-///
-/// PHASE 1 ADAPTER. Phase 1 (branch widget-meters) replaces `WidgetFeed.limits` with `WidgetFeed.meters`. Until that is
-/// merged, `BoardMeter.all(_:)` below makes meters out of the limits; it is the only place the board reads them (the
-/// widget's meter tile and the app's meter picker both call it). At the merge, only its body changes: map each
-/// `WidgetFeed.meters` entry (id, name, label, share left, unit, resetsAt, windowSeconds, updatedAt) to a `BoardMeter`,
-/// and drop `claudeModels`.
+/// One meter as a tile draws it: a share of something left, and when it resets. Made from the feed's meters
+/// (`WidgetFeed.meters`, as the Meters tab shows, orders and hides them); from a feed written before there were meters,
+/// from its limits. `BoardMeter.all(_:)` is the only place the board reads either (the widget's meter tile and the app's
+/// meter picker both call it).
 struct BoardMeter: Equatable, Sendable {
     var id: String  // "claude.5h", "claude.week", "claude.fable", "codex.week"
     var name: String  // "CLAUDE", "CHATGPT"
@@ -334,7 +331,19 @@ struct BoardMeter: Equatable, Sendable {
     /// It has reset since it was reported: what is left is assumed, not reported.
     var rolled = false
 
-    static func all(_ feed: WidgetFeed?) -> [BoardMeter] {
+    static func all(_ feed: WidgetFeed?, at now: Date = Date()) -> [BoardMeter] {
+        if let meters = feed?.meters?.all, !meters.isEmpty {
+            return MeterPrefs.read().shown(meters, at: now).flatMap { $0 }.map { m in
+                let reading = m.reading(at: now)
+                let label = m.label ?? ""
+                // A balance or a budget shows its amount; without a limit there is no share, and the bar stays full.
+                let figure: String? = m.kind == .window ? nil : Meter.amount(m.value, unit: m.unit)
+                return BoardMeter(id: m.id, name: m.name.uppercased(), label: label, labelZh: label,
+                                  left: (reading.left ?? 1) * 100, figure: figure, resetsAt: reading.meter.resetsAt,
+                                  length: m.kind == .balance ? 0 : m.windowSeconds ?? 0, updated: m.updatedAt ?? now,
+                                  rolled: reading.rolled)
+            }
+        }
         var out: [BoardMeter] = []
         for l in feed?.limits ?? [] {
             let name = l.kind == "codex" ? "CHATGPT" : l.kind.uppercased()

@@ -84,8 +84,7 @@ enum Snapshot {
     /// Each board name's boards, in the sizes they come in, laid out as the pages are.
     @MainActor static func boards(_ entry: FeedEntry, _ out: URL, real: Bool) {
         let all = WidgetBoards.read().boards
-        // The sample feed's limits only: Claude's per-model weeks come from this Mac's own file.
-        let meters = BoardMeter.all(entry.feed).filter { real || $0.id.hasSuffix(".5h") || $0.id.hasSuffix(".week") }
+        let meters = BoardMeter.all(entry.feed, at: entry.date)
         var names: [String] = []
         for b in all where !names.contains(b.name) { names.append(b.name) }
         for name in names {
