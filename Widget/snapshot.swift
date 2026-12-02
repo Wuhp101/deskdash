@@ -1,8 +1,11 @@
 // Draws every widget page in every size to PNGs without installing anything, as deskdash's own `snapshot` does for
 // its pages:
 //     swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift \
-//         Sources/deskdash/Meter.swift Sources/deskdash/WidgetBoards.swift Widget/snapshot.swift -o /tmp/widget-snapshot
+//         Sources/deskdash/Meter.swift Sources/deskdash/WidgetBoards.swift Sources/deskdash/FirstRun.swift \
+//         Widget/snapshot.swift -o /tmp/widget-snapshot
 //     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--prefs DIR] [--cost] [--no-track] [PAGE...] [boards]
+//     /tmp/widget-snapshot OUTDIR --no-feed | --empty | --stale    (the empty states: see below)
+//     /tmp/widget-snapshot --welcome-picture FILE                  (the welcome's picture of widgets on a desktop)
 // Sample numbers by default; --real reads this Mac's feed (~/.local/state/deskdash/widgets). --meters FILE puts the
 // meters in FILE (a meter file as docs/meters.md describes, one object or an array) in place of the feed's, to see
 // how the limits page lays out other sets; --no-track leaves out the track, for the clock page's glance at the agents
@@ -11,7 +14,9 @@
 // as prices in config give it. Each page comes out as OUTDIR/widget-PAGE.png, its sizes side by side on
 // grey as the desktop would show them. The Board widget's boards (boards.json, or the defaults without one;
 // DESKDASH_BOARDS_DIR=DIR reads DIR/boards.json instead) come out as OUTDIR/board-NAME.png, the boards of one name in
-// every size they exist in.
+// every size they exist in. The empty states (Widget/Extension/EmptyStates.swift): --no-feed draws every page as it
+// is with no feed at all (the feeder not running), --empty with a feed that has nothing in it yet (a first minute),
+// --stale with the sample feed written three hours ago. `-AppleLanguages '(zh-Hant)'` draws them in Chinese.
 import AppKit
 import SwiftUI
 import WidgetKit
@@ -27,6 +32,7 @@ enum Snapshot {
 
     @MainActor static func main() {
         var args = Array(CommandLine.arguments.dropFirst())
+        while let i = args.firstIndex(where: { $0.hasPrefix("-Apple") }), i + 1 < args.count { args.removeSubrange(i...(i + 1)) }  // Foundation's
         var meters: MeterFile.Result?
         if let i = args.firstIndex(of: "--meters"), i + 1 < args.count {
             let file = URL(fileURLWithPath: args[i + 1])
@@ -44,8 +50,18 @@ enum Snapshot {
         let out = URL(fileURLWithPath: names.first ?? ".")
         let only = Set(names.dropFirst())
         let now = Date()
+        if let i = args.firstIndex(of: "--welcome-picture"), i + 1 < args.count {
+            return welcomePicture(URL(fileURLWithPath: args[i + 1]), now)
+        }
         var entry = args.contains("--real") ? FeedSource.entry(at: now)
             : FeedEntry(date: now, feed: .demo(now), cover: nil, photo: nil)
+        if args.contains("--no-feed") { entry = FeedEntry(date: now, feed: nil) }
+        if args.contains("--empty") {
+            var empty = WidgetFeed()
+            empty.chinese = Words.chinese
+            entry = FeedEntry(date: now, feed: empty)
+        }
+        if args.contains("--stale") { entry = FeedEntry(date: now, feed: .demo(now - 3 * 3600), cover: nil, photo: nil) }
         if args.contains("--no-track"), var feed = entry.feed {  // the clock page's glance at agents and meters
             feed.track = nil
             entry = FeedEntry(date: now, feed: feed, cover: nil, photo: entry.photo)
@@ -124,6 +140,28 @@ enum Snapshot {
             try? png.write(to: file)
             print(file.path)
         }
+    }
+
+    /// A few sample widgets on a desktop's colors, for the welcome's "put a widget on the desktop" step
+    /// (Widget/Host/Resources/welcome-widgets.png, and -zh in Chinese).
+    @MainActor static func welcomePicture(_ file: URL, _ now: Date) {
+        let entry = FeedEntry(date: now, feed: .demo(now), cover: nil, photo: nil)
+        let sheet = HStack(alignment: .top, spacing: 18) {
+            tile("clock", entry, sizes[0])
+            tile("limits", entry, sizes[0])
+            tile("agents", entry, sizes[1])
+        }
+        .padding(.horizontal, 30)
+        .padding(.vertical, 26)
+        .background(LinearGradient(colors: [Color(red: 0.16, green: 0.33, blue: 0.55), Color(red: 0.45, green: 0.36, blue: 0.62),
+                                            Color(red: 0.86, green: 0.55, blue: 0.48)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        let renderer = ImageRenderer(content: sheet)
+        renderer.scale = 1.5
+        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
+        try? png.write(to: file)
+        print(file.path)
     }
 
     @MainActor static func tile(_ page: String, _ entry: FeedEntry, _ size: (WidgetFamily, CGSize)) -> some View {

@@ -302,16 +302,15 @@ struct NoFeed: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Caption(title)
+            Caption(title).minimumScaleFactor(0.6)  // a board's own name can be long
             Spacer(minLength: 0)
             Text(Words.t("deskdash isn't running", "deskdash 沒有在執行"))
                 .font(.dash(14))
                 .foregroundStyle(Palette.text)
-            Text(Words.t("Install it with scripts/build-widget.sh.", "用 scripts/build-widget.sh 安裝它。"))
-                .font(.dash(11, .medium))
-                .foregroundStyle(Palette.secondary)
+            EmptyHint(Words.t("Click to open deskdash Widgets and start it.", "點一下，打開 deskdash Widgets 啟動它。"))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .widgetURL(AppRoute.feeder.url)
     }
 }
 
@@ -324,6 +323,9 @@ struct StaleNote: View {
             Text(Words.ago(entry.date.timeIntervalSince(feed.written)))
                 .font(.dash(10, .medium))
                 .foregroundStyle(Palette.waiting)
+                .padding(.horizontal, 4)
+                .background(Capsule().fill(Color.black.opacity(0.85)))  // over whatever the page has in that corner
+                .widgetURL(AppRoute.feeder.url)  // the feeder has stopped writing: a click shows why
         }
     }
 }

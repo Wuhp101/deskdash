@@ -171,11 +171,12 @@ struct BoardView: View {
                     Caption(entry.board.name.uppercased())
                     Spacer(minLength: 0)
                     Text(Words.t("This board is empty", "這個看板是空的")).font(.dash(14)).foregroundStyle(Palette.text)
-                    Text(Words.t("Add tiles in deskdash Widgets → Boards.", "在 deskdash Widgets 的「看板」加入格子。"))
+                    Text(Words.t("Click to add tiles in deskdash Widgets → Boards.", "點一下，到 deskdash Widgets 的「看板」加入格子。"))
                         .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .widgetURL(AppRoute.settings(tab: "boards").url)
             } else {
                 ZStack(alignment: .topLeading) {
                     ForEach(layout.placed, id: \.index) { p in

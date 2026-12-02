@@ -154,6 +154,10 @@ cp -R "$work/arm64/metadata/Metadata.appintents" "$appex/Contents/Resources/"
 
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"
 cp Widget/Icon/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# The welcome's picture, and the two scripts it puts in ~/.local/state/deskdash/hooks for Claude's plan limits.
+cp Widget/Host/Resources/*.png "$app/Contents/Resources/"
+mkdir -p "$app/Contents/Resources/hooks"
+cp hooks/claude-statusline.sh hooks/claude-usage.sh "$app/Contents/Resources/hooks/"
 cp Widget/Feeder-Agent.plist "$app/Contents/Library/LaunchAgents/local.deskdash.widgets.agent.plist"
 cp Widget/Extension-Info.plist "$appex/Contents/Info.plist"
 cp -R Widget/zh-Hant.lproj "$appex/Contents/Resources/"

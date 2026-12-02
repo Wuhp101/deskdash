@@ -10,7 +10,9 @@ import WidgetKit
 // turns by itself, how fast, its market symbols. The rotating widget's gear opens this window
 // (deskdash-widgets://settings). `deskdash-widgets reload` asks the widgets to read their data again now.
 
+#if !SNAPSHOT
 @main
+#endif
 enum Main {
     static func main() {
         if CommandLine.arguments.dropFirst().first == "reload" {
@@ -38,10 +40,10 @@ struct HostApp: App {
 
     var body: some Scene {
         WindowGroup("deskdash") {
-            SettingsView()
+            RootView()  // the welcome on a first run (Welcome.swift), the tabs after
         }
         .windowResizability(.contentSize)
-        .handlesExternalEvents(matching: ["settings"])
+        .handlesExternalEvents(matching: ["settings", "welcome"])
     }
 }
 
@@ -256,7 +258,7 @@ final class SettingsModel: ObservableObject {
 // MARK: the window
 
 struct SettingsView: View {
-    @StateObject private var model = SettingsModel()
+    @ObservedObject var model: SettingsModel
 
     static let tabs: [(id: String, title: String)] = [
         ("pages", t("Pages", "輪播頁面")), ("general", t("General", "一般")), ("weather", t("Clock & Weather", "時鐘天氣")),
@@ -373,6 +375,7 @@ struct GeneralTab: View {
             }
             Toggle(t("24-hour clock", "24 小時制"), isOn: model.binding("clock", "use24h", true))
             FeederSection()
+            WelcomeAgainSection()
             Section {
                 Note(t("These are deskdash's settings on this Mac, apart from the dock screen's. deskdash never keeps the "
                        + "screen awake or plays sounds here: the Mac's own settings decide.",

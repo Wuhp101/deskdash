@@ -263,21 +263,22 @@ struct LimitsPage: View {
                     GroupList(groups: groups, now: entry.date, height: 312)
                 }
             }
+        } else if entry.feed == nil {
+            NoFeed(title: Words.t("LIMITS", "額度"))
         } else {
             // Every meter there is, hidden in the app's Meters tab: say so, rather than that there are none.
             let allHidden = !MeterGroup.meters(entry).isEmpty
             VStack(alignment: .leading, spacing: 6) {
-                Caption(allHidden ? Words.t("LIMITS", "額度") : "CLAUDE")
+                Caption(Words.t("LIMITS", "額度"))
                 Spacer()
                 Text(allHidden ? Words.t("All meters hidden", "額度項目都已隱藏") : Words.t("No limits yet", "還沒有額度資料"))
                     .font(.dash(15))
                     .foregroundStyle(Palette.text)
-                Text(allHidden ? Words.t("Show them in deskdash Widgets → Meters.", "到 deskdash Widgets →「額度項目」打開。")
-                     : Words.t("A Claude session in the desktop app writes them.", "在 Claude 桌面版用一次，就會更新。"))
-                    .font(.dash(11, .medium))
-                    .foregroundStyle(Palette.secondary)
+                EmptyHint(allHidden ? Words.t("Click to show them in deskdash Widgets → Meters.", "點一下，到 deskdash Widgets →「額度項目」打開。")
+                          : Words.t("Click to see how your tools report them.", "點一下，看各工具怎麼回報額度。"))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .widgetURL(allHidden ? AppRoute.settings(tab: "meters").url : AppRoute.welcome(step: "limits").url)
         }
     }
 

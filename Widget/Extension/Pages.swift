@@ -421,7 +421,7 @@ struct MusicPage: View {
             }
         } else {
             Quiet(title: Words.t("NOW PLAYING", "正在播放"), message: Words.t("Nothing playing", "沒有在播放"),
-                  symbol: "music.note")
+                  symbol: "music.note", hint: Words.t("Play something in Music or Spotify.", "在 Music 或 Spotify 播放音樂就會出現。"))
         }
     }
 }
@@ -431,6 +431,9 @@ struct Quiet: View {
     let title: String
     let message: String
     let symbol: String
+    /// What to do about it, in a line (EmptyStates.swift), and where in deskdash Widgets.app a click goes.
+    var hint: String? = nil
+    var link: AppRoute? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -438,8 +441,10 @@ struct Quiet: View {
             Spacer(minLength: 0)
             Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(Palette.faint)
             Text(message).font(.dash(15)).foregroundStyle(Palette.secondary)
+            if let hint { EmptyHint(hint) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .widgetURL(link?.url)
     }
 }
 
@@ -460,7 +465,8 @@ struct AgentsPage: View {
         if active.isEmpty {
             Quiet(title: Words.t("AGENTS", "代理"),
                   message: idle > 0 ? Words.t("\(idle) idle", "\(idle) 個閒置") : Words.t("No sessions", "沒有工作階段"),
-                  symbol: "moon.zzz")
+                  symbol: "moon.zzz", hint: Words.t("Claude Code and Codex sessions show here as they run.",
+                                                    "Claude Code 和 Codex 的工作執行時會列在這裡。"))
         } else if family.isSmall {
             small(active, idle: idle)
         } else {
@@ -595,8 +601,8 @@ struct TokensPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            Quiet(title: Words.t("TOKENS", "Token"), message: Words.t("Counting…", "正在統計 token，約半分鐘"),
-                  symbol: "chart.bar")
+            Quiet(title: Words.t("TOKENS", "Token"), message: Words.t("Counting…", "正在統計…"),
+                  symbol: "chart.bar", hint: Words.t("The first count takes about half a minute.", "第一次統計約需半分鐘。"))
         }
     }
 
@@ -715,7 +721,8 @@ struct SystemPage: View {
                 }
             }
         } else {
-            Quiet(title: Words.t("SYSTEM", "系統"), message: Words.t("No readings", "沒有資料"), symbol: "cpu")
+            Quiet(title: Words.t("SYSTEM", "系統"), message: Words.t("No readings yet", "還沒有資料"), symbol: "cpu",
+                  hint: Words.t("The first readings come within seconds.", "幾秒內就會有第一筆資料。"))
         }
     }
 
@@ -850,7 +857,9 @@ struct MarketsPage: View {
 
     var body: some View {
         if markets.isEmpty {
-            Quiet(title: Words.t("MARKETS", "市場"), message: Words.t("No prices yet", "還沒有報價"), symbol: "chart.line.uptrend.xyaxis")
+            Quiet(title: Words.t("MARKETS", "市場"), message: Words.t("No prices yet", "還沒有報價"), symbol: "chart.line.uptrend.xyaxis",
+                  hint: Words.t("Click to choose symbols in deskdash Widgets.", "點一下，到 deskdash Widgets 選代號。"),
+                  link: .settings(tab: "markets"))
         } else if family.isSmall {
             let m = markets[0]
             let color = m.change >= 0 ? Palette.up : Palette.down
@@ -911,7 +920,9 @@ struct PhotoPage: View {
 
     var body: some View {
         if entry.photo == nil {
-            Quiet(title: Words.t("PHOTOS", "照片"), message: Words.t("No photos", "沒有照片"), symbol: "photo")
+            Quiet(title: Words.t("PHOTOS", "照片"), message: Words.t("No photos", "沒有照片"), symbol: "photo",
+                  hint: Words.t("Click to choose an album or a folder.", "點一下，選一個相簿或資料夾。"),
+                  link: .settings(tab: "photos"))
         } else {
             VStack {
                 Spacer()

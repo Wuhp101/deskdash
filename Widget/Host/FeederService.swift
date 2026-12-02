@@ -38,6 +38,7 @@ final class FeederService: ObservableObject {
     /// When the app starts: on the first run (and every run after, unless switched off here), the feeder is
     /// registered to run now and at every login.
     func start() {
+        if FirstRun.trial { return refresh() }  // a scratch home (DESKDASH_HOME): register nothing with macOS
         if Self.scriptInstalled {
             Self.yieldToScript()
         } else if !UserDefaults.standard.bool(forKey: Self.offKey), service.status == .notRegistered {
@@ -55,6 +56,7 @@ final class FeederService: ObservableObject {
     }
 
     func set(on: Bool) {
+        if FirstRun.trial { problem = "DESKDASH_HOME is set: a trial run registers nothing."; return }
         UserDefaults.standard.set(!on, forKey: Self.offKey)
         if on {
             register()

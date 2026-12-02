@@ -93,6 +93,10 @@ plutil -replace LSBackgroundOnly -bool true "$feeder/Contents/Info.plist"
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"
 mkdir -p "$app/Contents/Resources"
 cp Widget/Icon/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"  # made from Widget/Icon/artwork-1024.png
+# The welcome's picture, and the two scripts it puts in ~/.local/state/deskdash/hooks for Claude's plan limits.
+cp Widget/Host/Resources/*.png "$app/Contents/Resources/"
+mkdir -p "$app/Contents/Resources/hooks"
+cp hooks/claude-statusline.sh hooks/claude-usage.sh "$app/Contents/Resources/hooks/"
 cp Widget/Extension-Info.plist "$appex/Contents/Info.plist"
 cp -R Widget/zh-Hant.lproj "$appex/Contents/Resources/"  # the widget settings' words in Chinese
 # A new build number every build: macOS caches the widget list per version, and keeps offering the old widgets otherwise.

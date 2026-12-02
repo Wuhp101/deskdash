@@ -225,7 +225,7 @@ struct RotatingWidget: Widget {
                 FamilyPage(page: entry.page ?? "clock", entry: entry)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .clipped()
-                    .overlay { TurnButtons(entry: entry) }
+                    .overlay { if entry.feed != nil { TurnButtons(entry: entry) } }  // without, a click opens the app (NoFeed)
                     .overlay(alignment: .bottom) { PageDots(entry: entry) }
                     .overlay(alignment: .topTrailing) { SettingsLink() }
             }

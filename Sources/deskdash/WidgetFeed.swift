@@ -197,8 +197,16 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         var taken: Date?
     }
 
+    /// `DESKDASH_HOME`, made absolute; nil when not set (always, in the widgets).
+    static var homeOverride: String? {
+        guard let dir = ProcessInfo.processInfo.environment["DESKDASH_HOME"], !dir.isEmpty else { return nil }
+        return (dir as NSString).expandingTildeInPath
+    }
+
     /// The real home folder: inside the widget's sandbox NSHomeDirectory() is its container.
+    /// `DESKDASH_HOME` puts it elsewhere, for trying deskdash Widgets.app on a scratch home (FirstRun.swift).
     static var home: String {
+        if let dir = homeOverride { return dir }
         if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir { return String(cString: dir) }
         return NSHomeDirectory()
     }
