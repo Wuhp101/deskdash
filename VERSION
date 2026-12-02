@@ -1,0 +1,5 @@
+# deskdash Widgets' release version, read by scripts/release-widget.sh.
+# version: what people see (CFBundleShortVersionString). build: a whole number that goes up with every release, even
+# a rebuild of the same version (CFBundleVersion: macOS keeps offering an old widget list while it stays the same).
+version=0.1.0
+build=1

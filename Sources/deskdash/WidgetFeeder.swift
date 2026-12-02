@@ -37,7 +37,7 @@ final class WidgetFeeder {
     private var away: Bool { displaysAsleep || locked }
 
     init(options: Options) {
-        store = ConfigStore(path: options.configPath)
+        store = ConfigStore(path: WidgetHome.configPath(options.configPath))
         let loaded = store.load()
         dash = Dashboard(config: loaded.config ?? Config())
         if let error = loaded.error { log(error) }

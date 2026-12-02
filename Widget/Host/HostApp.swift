@@ -15,6 +15,7 @@ enum Main {
     static func main() {
         if CommandLine.arguments.dropFirst().first == "reload" {
             WidgetCenter.shared.reloadAllTimelines()
+            FeederService.yieldToScript()  // after scripts/build-widget.sh installs: its LaunchAgent runs the feeder
             RunLoop.main.run(until: Date() + 0.5)  // let the request reach the widget service before exiting
             exit(0)
         }
@@ -25,6 +26,7 @@ enum Main {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         WidgetCenter.shared.reloadAllTimelines()
+        FeederService.shared.start()  // the feeder at login, registered on the first run (FeederService.swift)
         NSApp.activate()
     }
 
@@ -366,6 +368,7 @@ struct GeneralTab: View {
                 Text("繁體中文").tag("zh-Hant")
             }
             Toggle(t("24-hour clock", "24 小時制"), isOn: model.binding("clock", "use24h", true))
+            FeederSection()
             Section {
                 Note(t("These are deskdash's settings on this Mac, apart from the dock screen's. deskdash never keeps the "
                        + "screen awake or plays sounds here: the Mac's own settings decide.",
