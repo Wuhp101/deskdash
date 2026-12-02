@@ -170,6 +170,33 @@ Move the widget's and the app's strings from inline `Words.t(en, zh)` pairs to `
 (`en`, `zh-Hant` to start), looked up by key, so a language is a file and not a code change. Keep `feed.chinese` working
 until then; replace it with `feed.language`.
 
+### 8. Other Macs, through a folder both can see
+
+A Mac can show another Mac's state: its load, its agents, the tokens used there. No listening ports and no
+credentials: each Mac **publishes** a small status file into a folder the owner chooses, and **reads** the other files
+in it. The folder is whatever already syncs between their Macs: iCloud Drive (the owner's choice, 2026-12-02, and the
+default the app offers: `~/Library/Mobile Documents/com~apple~CloudDocs/deskdash/`), Dropbox, Syncthing, a NAS share.
+
+- Config `share`: `folder` (default "": off), `name` (default: the computer's name), `publish` (default true once a
+  folder is set), `sessionNames` (default false: counts only; a session's title can say what someone works on).
+- `<folder>/<machine id>.json`: a `RemoteStatus`: name, written, the system figures (with the short histories), the
+  battery, agents by state (and their names and projects only with `sessionNames`), tokens today / 7 days by agent,
+  and this Mac's meters with their `updatedAt`. Written atomically, only when something changed, at most once a
+  minute (once in five on battery), never while nobody looks... except that a Mac nobody looks at is exactly the one
+  watched from afar: publishing continues while the displays sleep, at the slow rate, and stops only when the Mac does.
+- Both programs publish: `deskdash widgets` (laptops) and the dock dashboard (additive, off until `share.folder` is set).
+- Reading: the feeder lists the folder each minute, skips its own file, asks iCloud to download a file that is only a
+  placeholder (`.name.json.icloud`), and puts the others in `WidgetFeed.remotes`. A file older than 5 minutes shows as
+  offline, with when it was last heard from.
+- Meters across Macs: the same plan is used from every Mac, so for a meter with the same `id` the newest `updatedAt`
+  among this Mac's and the remotes' wins.
+- Drawing: a "Macs" page and widget (a row per Mac: online or last seen, CPU, GPU, temperature, memory, storage,
+  agents needing you / working, tokens today), and Board tiles (`remote(<id>, cpu)` and so on) once boards are merged.
+- Settings: a "Macs" tab: the folder (a chooser, and an "Use iCloud Drive" button), this Mac's name, publish on/off,
+  session names on/off, and the Macs found with when each last wrote.
+- macOS asks once before a program reads iCloud Drive; that prompt belongs to the person at the Mac. Say so in the tab.
+- `docs/privacy.md` gains this: what the status file holds, that it goes only where the owner's own sync takes it.
+
 ## Phases
 
 Each is at most a day, ends with something to look at, and is committed on its own. One phase at a time.
@@ -182,6 +209,7 @@ Each is at most a day, ends with something to look at, and is committed on its o
 | 4 | **Board**: the tile grid widget and its editor; the clock strip from tiles | Snapshots of three sample boards per size; a board edited in the app changes on the desktop |
 | 5 | **Distribution**: release script, universal build, in-app LaunchAgent, `docs/privacy.md`, a user-facing README section with demo pictures | The script produces a zip up to the signing step on this Mac; a checklist for the owner's part; installing the zip on a clean user account works (or, if that cannot be tested, said so) |
 | 6 | **Words**: strings tables; optional third language | Snapshots in each language; no inline pairs left in `Widget/` |
+| 7 | **Other Macs** (design decision 8): publish and read status files in a shared folder; the Macs page, widget and tab | Two status files in a scratch folder (this Mac's and a made-up one) show as two Macs in the snapshots, one online and one offline; after the merge, the real iCloud Drive folder is tried on the owner's MacBook, and the Mac mini once it runs this branch |
 
 Order matters: 1 before 2 and 4 (tiles show meters), 3 before 5 (a release without a first run strands people).
 
@@ -211,6 +239,16 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
    it in conversation. Recommended: mark it active (or add a separate `deskdash-widgets` entry) so other agents know.
 
 ## State
+
+- 2026-12-02, integration: `desktop-widget` now holds phase 1 (`widget-meters`, fast-forwarded) and phase 5's
+  preparation (`widget-release`, merged as `c0604f2`), and is what the owner's desktop runs (installed with
+  `scripts/build-widget.sh`; the feeder writes meters, chronod logs no failed reloads). `swift test` (10 tests),
+  `swift build -c release` and the `config.example.json` check pass on the merged tree. Phase 5 leaves for the
+  coordinating session: exercising `SMAppService` registration (not done yet; `scripts/build-widget.sh`'s own agent is
+  installed here, so the app yields to it), and a Swift 6 isolation warning in `Widget/Host/FeederService.swift:52`.
+  The owner chose iCloud Drive for seeing other Macs (design decision 8, phase 7). Running now, each in its own
+  worktree under `/Volumes/WUHP/Developer/Worktrees/deskdash/`: phase 4 (`widget-board`), phase 2 (`widget-meters-app`),
+  phase 7 (`widget-macs`). Not pushed: everything after `f4a6104`.
 
 - 2026-12-02, phase 1 (Meters), branch `widget-meters` from `desktop-widget`:
   - Changed: `Meter` model, file parser and Claude/Codex adapters in `Sources/deskdash/Meter.swift` (Foundation only,
