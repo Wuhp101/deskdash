@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The feeder's LaunchAgent as the released app carries it: Contents/Library/LaunchAgents/local.deskdash.widgets.agent.plist,
+  registered by the app itself with SMAppService.agent(plistName:) (Widget/Host/FeederService.swift), so a downloaded
+  app needs no install script. BundleProgram is relative to the app, wherever it was put. There is no home folder to
+  name here, so the feeder finds ~/.config/deskdash/config.json and its log on its own (Sources/deskdash/WidgetHome.swift).
+  scripts/build-widget.sh installs its own agent, local.deskdash.widgets, instead; when that one is there, the app
+  leaves this one off.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>local.deskdash.widgets.agent</string>
+	<key>BundleProgram</key>
+	<string>Contents/Helpers/deskdash Feeder.app/Contents/MacOS/deskdash</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>Contents/Helpers/deskdash Feeder.app/Contents/MacOS/deskdash</string>
+		<string>widgets</string>
+	</array>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>local.deskdash.widgets</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>LowPriorityIO</key>
+	<true/>
+</dict>
+</plist>

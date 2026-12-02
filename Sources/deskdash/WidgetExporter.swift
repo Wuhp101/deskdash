@@ -23,8 +23,7 @@ final class WidgetExporter {
     /// The meter files (docs/meters.md), read with each write.
     private let meterFiles = MeterFiles()
 
-    static let app = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Applications/deskdash Widgets.app/Contents/MacOS/deskdash-widgets")
+    static let app = WidgetHome.hostApp
 
     init(dash: Dashboard) {
         self.dash = dash

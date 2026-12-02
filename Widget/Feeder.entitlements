@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Released builds run with the hardened runtime, which asks for this to use PhotoKit: the feeder reads the
+	     pictures of the album chosen as photos.album (Sources/deskdash/PhotoLibrary.swift). Used by
+	     scripts/release-widget.sh. -->
+	<key>com.apple.security.personal-information.photos-library</key>
+	<true/>
+</dict>
+</plist>
