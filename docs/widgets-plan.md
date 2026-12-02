@@ -240,6 +240,21 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
 
 ## State
 
+- 2026-12-02, third integration: `desktop-widget` now also holds phase 3 (`widget-first-run`: the welcome, detection,
+  deep links, empty states) and phase 7 (`widget-macs`: `RemoteStatus`, `Config.share`, publishing from the feeder and
+  the dock dashboard, the Macs page, widget and tab, `deskdash share`). Verified on the merged tree: `swift build -c
+  release`, `swift test` (32 tests), the example-config check, both swiftc targets, snapshots (Macs page with three
+  sample Macs, the no-feed states, every page and board); installed with `scripts/build-widget.sh`: chronod lists
+  `deskdash.macs`, reloads succeed after the install's first moment, no crash reports. **Real iCloud Drive, this Mac's
+  side:** `share.folder` set to `~/Library/Mobile Documents/com~apple~CloudDocs/deskdash` in the owner's
+  `~/.config/deskdash/config.json` (name "MacBook Pro", session names off); the feeder wrote its status file there
+  within a minute, with no consent prompt reported in its log; the file holds counts only (agents by state), the
+  system figures, the battery, tokens and meters. Not verified: a second Mac (the Mac mini still runs `system-page`;
+  it needs this branch pushed, then `git switch desktop-widget`, `scripts/build.sh`, a restart of `local.deskdash`, and
+  `share` in its `config.json`), so reading another Mac's real file, iCloud placeholders and sync delay are untried;
+  the welcome and the new tabs clicked in the installed app; deep links from a widget on the desktop;
+  `SMAppService` registration. Running: phase 6 (`widget-words`). Not pushed: everything after `f4a6104`.
+
 - 2026-12-02, second integration: `desktop-widget` (`184db5f`) now also holds phase 2 (`widget-meters-app`: the
   Meters tab, `examples/meters/`, `tokens.prices`, the stale-report note) and phase 4 (`widget-board`: the Board
   widget, tiles, the Boards tab). Merge work: both tabs in `HostApp.swift`; the shared source list moved to
