@@ -240,6 +240,19 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
 
 ## State
 
+- 2026-12-02, second integration: `desktop-widget` (`184db5f`) now also holds phase 2 (`widget-meters-app`: the
+  Meters tab, `examples/meters/`, `tokens.prices`, the stale-report note) and phase 4 (`widget-board`: the Board
+  widget, tiles, the Boards tab). Merge work: both tabs in `HostApp.swift`; the shared source list moved to
+  `scripts/widget-sources.sh` for both build scripts (`release-widget.sh` had only `WidgetFeed.swift`); the board's
+  meter adapter now reads `WidgetFeed.meters` through `MeterPrefs`; the tiles' bar is `TileMeterBar`, the plain bar
+  `FillBar`. Verified on the merged tree: `swift build -c release`, `swift test` (16 tests), the example-config check,
+  both swiftc targets, snapshots of the three default boards in every size (meter tiles show the sample balance),
+  installed with `scripts/build-widget.sh`: chronod lists `deskdash.board` with the other widgets, no failed reloads,
+  no crash reports. Not verified: a Board widget placed on the desktop and its Edit sheet; the Meters and Boards tabs
+  clicked in the installed app; the example scripts against real accounts (no keys here); `release-widget.sh` after
+  the source-list change (only `sh -n`). Running: phase 7 (`widget-macs`) and phase 3 (`widget-first-run`). Left: phase
+  6 (strings tables), after those merge. Not pushed: everything after `f4a6104`.
+
 - 2026-12-02, integration: `desktop-widget` now holds phase 1 (`widget-meters`, fast-forwarded) and phase 5's
   preparation (`widget-release`, merged as `c0604f2`), and is what the owner's desktop runs (installed with
   `scripts/build-widget.sh`; the feeder writes meters, chronod logs no failed reloads). `swift test` (10 tests),
