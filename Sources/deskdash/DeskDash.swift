@@ -103,6 +103,7 @@ enum DeskDash {
                 let loaded = ConfigStore(path: options.configPath).load()
                 if let error = loaded.error { fputs("\(error)\n", stderr) }
                 L10n.apply((loaded.config ?? Config()).language)
+                Words.use((loaded.config ?? Config()).language)
                 _ = Task {
                     print(await ShareReport.report(loaded.config ?? Config()))
                     exit(0)

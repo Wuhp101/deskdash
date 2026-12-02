@@ -90,7 +90,7 @@ final class WidgetExporter {
         let cfg = dash.config
         var feed = WidgetFeed()
         feed.battery = battery
-        feed.chinese = L10n.chinese
+        feed.set(language: Words.language)
         feed.use24h = cfg.clock.use24h
         feed.timeZone = cfg.clock.timeZone.isEmpty ? nil : cfg.clock.timeZone
         feed.pages = dash.pages.map(\.name).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
@@ -117,7 +117,7 @@ final class WidgetExporter {
             .init(kind: $0.kind.rawValue, plan: $0.plan, session: window($0.session), week: window($0.week), updated: $0.updated)
         }
         // Claude's and Codex's windows first, then the files' meters; a file cannot take a built-in meter's id.
-        let builtIn = dash.limits.flatMap { $0.meters(chinese: L10n.chinese) }
+        let builtIn = dash.limits.flatMap { $0.meters() }
         let remotes = RemoteFolder.shown(self.remotes, at: Date())
         feed.meters = MeterList(RemoteStatus.merge(builtIn + meterFiles.read(after: Set(builtIn.map(\.id))), remotes))
         if !remotes.isEmpty {

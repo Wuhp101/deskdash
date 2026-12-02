@@ -131,7 +131,7 @@ final class SharePublisher {
                            byAgent: history.on(today).agents.mapValues(\.total).filter { $0.value > 0 },
                            weekByAgent: week.agents.mapValues(\.total).filter { $0.value > 0 })
         }
-        let builtIn = dash.limits.flatMap { $0.meters(chinese: L10n.chinese) }
+        let builtIn = dash.limits.flatMap { $0.meters() }
         let meters = builtIn + meterFiles.read(after: Set(builtIn.map(\.id)))
         return RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every, system: system,
                             battery: battery, agents: counts, sessions: sessions, tokens: tokens,

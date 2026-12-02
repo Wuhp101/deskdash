@@ -134,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func applyConfig() {
         L10n.apply(dash.config.language)
+        Words.use(dash.config.language)  // the meters' labels it shares with other Macs and the widgets
         markets.apply(symbols: dash.config.markets.symbols)
         weather.apply(dash.config.weather)
         dyson.apply(dash.config.dyson)
@@ -684,6 +685,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         dash.tick()
         L10n.apply(dash.config.language)
+        Words.use(dash.config.language)
         dash.setCovering(true)  // the card, if any, draws on the page rather than floating over a real screen
         dash.stillFrame = true
         dash.brightnessPreview = 1  // a picture of the page, not of the night: full brightness whatever the hour

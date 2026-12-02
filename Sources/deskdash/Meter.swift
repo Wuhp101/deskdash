@@ -286,22 +286,25 @@ extension Meter {
     }
 
     /// An agent's plan limits as meters: group `claude` or `chatgpt` (Codex runs on a ChatGPT plan), a meter per
-    /// window (5 hours, week, each model's week). Labels in the feed's language, as the limits page always had them.
-    static func adapt(_ limits: WidgetFeed.Limits, models: [ModelWindow] = [], chinese: Bool) -> [Meter] {
+    /// window (5 hours, week, each model's week). Labels in the feed's language (`Words.language`), as the limits page
+    /// always had them.
+    static func adapt(_ limits: WidgetFeed.Limits, models: [ModelWindow] = []) -> [Meter] {
         let codex = limits.kind == "codex"
         let group = codex ? "chatgpt" : limits.kind
         let name = codex ? "ChatGPT · Codex" : limits.kind.prefix(1).uppercased() + limits.kind.dropFirst()
-        func meter(_ id: String, _ en: String, _ zh: String, _ w: WidgetFeed.Limits.Window) -> Meter {
-            Meter(id: "\(group)-\(id)", name: name, label: chinese ? zh : en, kind: .window, value: w.used, limit: nil,
+        func meter(_ id: String, _ label: String, _ w: WidgetFeed.Limits.Window) -> Meter {
+            Meter(id: "\(group)-\(id)", name: name, label: label, kind: .window, value: w.used, limit: nil,
                   unit: "%", resetsAt: w.resetsAt, windowSeconds: w.length > 0 ? w.length : nil,
                   updatedAt: limits.updated, group: group, plan: limits.plan)
         }
         var out: [Meter] = []
-        if let w = limits.session { out.append(meter("5h", "LEFT 5H", "5 小時剩餘", w)) }
-        if let w = limits.week { out.append(meter("week", "LEFT WEEK", "本週剩餘", w)) }
+        if let w = limits.session { out.append(meter("5h", Words.t("LEFT 5H"), w)) }
+        if let w = limits.week { out.append(meter("week", Words.t("LEFT WEEK"), w)) }
         for m in models {
             let slug = m.name.lowercased().filter { $0.isLetter || $0.isNumber }
-            out.append(meter("week-\(slug)", "\(m.name.uppercased()) WEEK", "\(m.name) 本週剩餘", m.window))
+            // The model's name twice: in capitals for a language that writes the label in capitals ("FABLE WEEK"), as it is
+            // for one that does not ("Fable 本週剩餘").
+            out.append(meter("week-\(slug)", Words.t("[limits] %1$@ WEEK", m.name.uppercased(), m.name), m.window))
         }
         return out
     }

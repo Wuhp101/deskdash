@@ -46,7 +46,7 @@ struct BoardEntity: AppEntity {
     init(_ board: WidgetBoard) {
         id = board.id
         name = board.name
-        size = board.size.name(chinese: Words.chinese)
+        size = board.size.name
         tiles = board.tiles.count
     }
 }
@@ -170,8 +170,8 @@ struct BoardView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Caption(entry.board.name.uppercased())
                     Spacer(minLength: 0)
-                    Text(Words.t("This board is empty", "這個看板是空的")).font(.dash(14)).foregroundStyle(Palette.text)
-                    Text(Words.t("Click to add tiles in deskdash Widgets → Boards.", "點一下，到 deskdash Widgets 的「看板」加入格子。"))
+                    Text(Words.t("This board is empty")).font(.dash(14)).foregroundStyle(Palette.text)
+                    Text(Words.t("Click to add tiles in deskdash Widgets → Boards."))
                         .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                 }
                 .padding(16)
@@ -214,9 +214,8 @@ struct BoardWidget: Widget {
             FamilyBoard(entry: entry)
                 .containerBackground(for: .widget) { Color.black }
         }
-        .configurationDisplayName(Words.t("Board", "看板"))
-        .description(Words.t("Tiles you choose and arrange in the deskdash Widgets app. Right-click → Edit picks the board.",
-                             "在 deskdash Widgets App 裡挑選、排列的格子。按右鍵 →「編輯」選要顯示哪個看板。"))
+        .configurationDisplayName(Words.t("Board"))
+        .description(Words.t("Tiles you choose and arrange in the deskdash Widgets app. Right-click → Edit picks the board."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
         .contentMarginsDisabled()
     }

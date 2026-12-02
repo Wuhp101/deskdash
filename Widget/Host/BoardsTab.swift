@@ -46,7 +46,7 @@ final class BoardsModel: ObservableObject {
 
     func add() {
         let names = Set(boards.boards.map(\.name))
-        let name = (1...).lazy.map { t("Board \($0)", "看板 \($0)") }.first { !names.contains($0) }!
+        let name = (1...).lazy.map { t("Board %@", $0) }.first { !names.contains($0) }!
         let board = WidgetBoard(name: name, size: size, tiles: [])
         boards.boards.append(board)
         selected = board.id
@@ -58,7 +58,7 @@ final class BoardsModel: ObservableObject {
         guard let board else { return }
         var copy = board
         copy.id = UUID().uuidString
-        copy.name = t("\(board.name) copy", "\(board.name) 副本")
+        copy.name = t("%@ copy", board.name)
         boards.boards.insert(copy, at: (boards.boards.firstIndex { $0.id == board.id } ?? boards.boards.count - 1) + 1)
         selected = copy.id
         save()
@@ -164,8 +164,8 @@ struct BoardsTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker(t("Widget size", "小工具大小"), selection: Binding(get: { model.size }, set: { model.choose(size: $0) })) {
-                ForEach(BoardSize.allCases, id: \.self) { Text($0.name(chinese: chinese)).tag($0) }
+            Picker(t("Widget size"), selection: Binding(get: { model.size }, set: { model.choose(size: $0) })) {
+                ForEach(BoardSize.allCases, id: \.self) { Text($0.name).tag($0) }
             }
             .pickerStyle(.segmented)
             HStack(alignment: .top, spacing: 14) {
@@ -174,8 +174,8 @@ struct BoardsTab: View {
                     BoardEditor(model: model, board: board)
                 } else {
                     VStack(spacing: 8) {
-                        Text(t("No boards for this size", "這個大小還沒有看板")).foregroundStyle(.secondary)
-                        Button(t("New Board", "新增看板")) { model.add() }
+                        Text(t("No boards for this size")).foregroundStyle(.secondary)
+                        Button(t("New Board")) { model.add() }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -195,19 +195,19 @@ struct BoardsTab: View {
             .listStyle(.bordered(alternatesRowBackgrounds: false))
             HStack(spacing: 4) {
                 Button { model.add() } label: { Image(systemName: "plus").frame(width: 18, height: 14) }
-                    .help(t("New board", "新增看板")).accessibilityLabel(t("New board", "新增看板"))
+                    .help(t("New board")).accessibilityLabel(t("New board"))
                 Button { model.confirmDelete = true } label: { Image(systemName: "minus").frame(width: 18, height: 14) }
                     .disabled(model.board == nil)
-                    .help(t("Delete board", "刪除看板")).accessibilityLabel(t("Delete board", "刪除看板"))
+                    .help(t("Delete board")).accessibilityLabel(t("Delete board"))
                 Button { model.duplicate() } label: { Image(systemName: "plus.square.on.square").frame(width: 18, height: 14) }
                     .disabled(model.board == nil)
-                    .help(t("Duplicate board", "複製看板")).accessibilityLabel(t("Duplicate board", "複製看板"))
+                    .help(t("Duplicate board")).accessibilityLabel(t("Duplicate board"))
             }
-            .confirmationDialog(t("Delete \"\(model.board?.name ?? "")\"?", "刪除「\(model.board?.name ?? "")」？"),
+            .confirmationDialog(t("Delete \"%@\"?", model.board?.name ?? ""),
                                 isPresented: $model.confirmDelete) {
-                Button(t("Delete", "刪除"), role: .destructive) { model.delete() }
+                Button(t("Delete"), role: .destructive) { model.delete() }
             } message: {
-                Text(t("Widgets showing it go back to this size's first board.", "顯示它的小工具會改顯示這個大小的第一個看板。"))
+                Text(t("Widgets showing it go back to this size's first board."))
             }
         }
     }
@@ -221,14 +221,14 @@ struct BoardEditor: View {
     var body: some View {
         let layout = board.layout()
         VStack(alignment: .leading, spacing: 10) {
-            TextField(t("Name", "名稱"), text: Binding(get: { board.name }, set: { name in model.edit { $0.name = name } }))
+            TextField(t("Name"), text: Binding(get: { board.name }, set: { name in model.edit { $0.name = name } }))
                 .textFieldStyle(.roundedBorder)
             BoardGrid(model: model, board: board, layout: layout)
             if !layout.left.isEmpty {
                 HStack(spacing: 6) {
-                    Text(t("Not shown, no room:", "放不下，沒有顯示：")).font(.footnote).foregroundStyle(.orange)
+                    Text(t("Not shown, no room:")).font(.footnote).foregroundStyle(.orange)
                     ForEach(layout.left, id: \.self) { i in
-                        Button(BoardTileKind.named(board.tiles[i].kind)?.name(chinese: chinese) ?? board.tiles[i].kind) { model.tile = i }
+                        Button(BoardTileKind.named(board.tiles[i].kind)?.name ?? board.tiles[i].kind) { model.tile = i }
                             .controlSize(.small)
                     }
                 }
@@ -237,11 +237,10 @@ struct BoardEditor: View {
                 TileInspector(model: model, board: board, index: i)
             } else {
                 Note(t("Click a tile to change it, or an empty cell to add one. Drag a tile onto another to move it there. "
-                       + "Tiles fill the grid in order, each at the first place it fits.",
-                       "點格子可以修改，點空格可以新增。把格子拖到另一格上就會移到那裡。格子依順序填入，每格放在第一個放得下的位置。"))
+                       + "Tiles fill the grid in order, each at the first place it fits."))
             }
             Spacer(minLength: 0)
-            Note(t("Right-click a Board widget → Edit to choose which board it shows.", "在看板小工具上按右鍵 →「編輯」選要顯示哪個看板。"))
+            Note(t("Right-click a Board widget → Edit to choose which board it shows."))
         }
     }
 }
@@ -273,9 +272,8 @@ struct BoardGrid: View {
                 .buttonStyle(.plain)
                 .frame(width: cellW, height: cellH)
                 .offset(x: x(cell.column), y: y(cell.row))
-                .help(t("Add a tile here", "在這裡新增格子"))
-                .accessibilityLabel(t("Add a tile at column \(cell.column + 1), row \(cell.row + 1)",
-                                      "在第 \(cell.row + 1) 列第 \(cell.column + 1) 欄新增格子"))
+                .help(t("Add a tile here"))
+                .accessibilityLabel(t("Add a tile at column %1$@, row %2$@", cell.column + 1, cell.row + 1))
             }
             ForEach(layout.placed, id: \.index) { p in
                 let tile = board.tiles[p.index]
@@ -284,7 +282,7 @@ struct BoardGrid: View {
                 Button { model.tile = p.index } label: {
                     VStack(spacing: 3) {
                         Image(systemName: kind?.symbol ?? "questionmark").font(.system(size: 15))
-                        Text(kind?.name(chinese: chinese) ?? tile.kind).font(.system(size: 10, weight: .semibold)).lineLimit(2)
+                        Text(kind?.name ?? tile.kind).font(.system(size: 10, weight: .semibold)).lineLimit(2)
                             .multilineTextAlignment(.center)
                         if let arg = tile.argument, !arg.isEmpty {
                             Text(arg).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
@@ -313,8 +311,7 @@ struct BoardGrid: View {
                     return true
                 }
                 .offset(x: x(p.column), y: y(p.row))
-                .accessibilityLabel(t("Tile \(p.index + 1): \(kind?.en ?? tile.kind), \(p.span)",
-                                      "第 \(p.index + 1) 格：\(kind?.zh ?? tile.kind)，\(p.span)"))
+                .accessibilityLabel(t("Tile %@: %@, %@", p.index + 1, kind?.name ?? tile.kind, p.span))
             }
         }
         .frame(width: w * scale, height: h * scale, alignment: .topLeading)
@@ -334,27 +331,27 @@ struct TileInspector: View {
         let spans = kind?.spans(in: board.size) ?? [.unit]
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Picker(t("Tile", "格子"), selection: Binding(get: { tile.kind }, set: { model.set(kind: $0) })) {
+                Picker(t("Tile"), selection: Binding(get: { tile.kind }, set: { model.set(kind: $0) })) {
                     ForEach(BoardTileKind.all, id: \.id) { k in
-                        Label(k.name(chinese: chinese), systemImage: k.symbol).tag(k.id)
+                        Label(k.name, systemImage: k.symbol).tag(k.id)
                     }
                 }
                 .frame(maxWidth: 220)
-                Picker(t("Size", "大小"), selection: Binding(get: { tile.span }, set: { model.set(span: $0) })) {
+                Picker(t("Size"), selection: Binding(get: { tile.span }, set: { model.set(span: $0) })) {
                     ForEach(spans, id: \.self) { Text($0.description).tag($0) }
                 }
                 .frame(maxWidth: 140)
             }
             switch kind?.argument {
             case .symbol?:
-                TextField(t("Symbol: AAPL, 2330.TW, BTC… (empty: deskdash's first ticker)", "代號：AAPL、2330.TW、BTC…（留空：deskdash 的第一個報價）"),
+                TextField(t("Symbol: AAPL, 2330.TW, BTC… (empty: deskdash's first ticker)"),
                           text: Binding(get: { tile.argument ?? "" }, set: { model.set(argument: $0) }))
                     .textFieldStyle(.roundedBorder)
             case .meter?:
-                Picker(t("Meter", "額度"), selection: Binding(get: { tile.argument ?? "" }, set: { model.set(argument: $0) })) {
-                    Text(t("Closest to running out", "最快用完的那個")).tag("")
-                    Text(t("Second closest", "第二快用完的")).tag("2")
-                    Text(t("Third closest", "第三快用完的")).tag("3")
+                Picker(t("Meter"), selection: Binding(get: { tile.argument ?? "" }, set: { model.set(argument: $0) })) {
+                    Text(t("Closest to running out")).tag("")
+                    Text(t("Second closest")).tag("2")
+                    Text(t("Third closest")).tag("3")
                     ForEach(choices(tile.argument), id: \.0) { Text($0.1).tag($0.0) }
                 }
                 .frame(maxWidth: 360)
@@ -362,12 +359,12 @@ struct TileInspector: View {
                 EmptyView()
             }
             HStack {
-                Button { model.step(-1) } label: { Label(t("Earlier", "往前"), systemImage: "arrow.left") }
+                Button { model.step(-1) } label: { Label(t("Earlier"), systemImage: "arrow.left") }
                     .disabled(index == 0)
-                Button { model.step(1) } label: { Label(t("Later", "往後"), systemImage: "arrow.right") }
+                Button { model.step(1) } label: { Label(t("Later"), systemImage: "arrow.right") }
                     .disabled(index == board.tiles.count - 1)
                 Spacer()
-                Button(role: .destructive) { model.remove() } label: { Label(t("Remove", "移除"), systemImage: "trash") }
+                Button(role: .destructive) { model.remove() } label: { Label(t("Remove"), systemImage: "trash") }
             }
         }
         .padding(10)
@@ -377,7 +374,7 @@ struct TileInspector: View {
     /// The feed's meters, and the chosen one even when the feed does not have it now.
     private func choices(_ current: String?) -> [(String, String)] {
         let names = ["CLAUDE": "Claude", "CHATGPT": "ChatGPT"]
-        var out = model.meters.map { ($0.id, (names[$0.name] ?? $0.name.capitalized) + " · " + (chinese ? $0.labelZh : $0.label.capitalized)) }
+        var out = model.meters.map { ($0.id, (names[$0.name] ?? $0.name.capitalized) + " · " + (Words.spacedCapitals ? $0.label.capitalized : $0.label)) }
         if let current, !current.isEmpty, Int(current) == nil, !out.contains(where: { $0.0 == current }) {
             out.append((current, current))
         }

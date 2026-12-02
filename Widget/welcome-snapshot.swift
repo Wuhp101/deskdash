@@ -3,13 +3,16 @@
 // deskdash-widgets:// links stay with the installed copy):
 //     sh -c '. scripts/widget-sources.sh; xcrun swiftc -D SNAPSHOT -parse-as-library Widget/Host/*.swift $WIDGET_SHARED \
 //         Widget/welcome-snapshot.swift -o /tmp/welcome-snapshot'
-//     /tmp/welcome-snapshot OUTDIR HOME [--resources DIR] [--battery] [--no-jq] [--copy] [-AppleLanguages '(zh-Hant)']
+//     /tmp/welcome-snapshot OUTDIR HOME [--resources DIR] [--battery] [--no-jq] [--copy] [--tabs] [--words DIR]
+//         [--language CODE | -AppleLanguages '(zh-Hant)']
 // HOME is a scratch home folder (made-up ~/.claude, ~/.codex, ~/Applications/Claude.app...): it becomes DESKDASH_HOME,
 // so the detection, the config and the widgets' folder are all inside it, and the welcome's buttons write only there.
 // --resources DIR is where the app's Contents/Resources would be (the picture, hooks/); --copy also presses both Copy
 // buttons (into a private pasteboard, not the clipboard) and draws the limits step after. Writes
 // OUTDIR/welcome-<en|zh>-<n>-<step>.png, welcome-<lang>-feeder-<state>.png for each state of the feeder, and
-// welcome-<lang>-general.png (the General tab, with "Show the welcome again").
+// welcome-<lang>-general.png (the General tab, with "Show the welcome again"); --tabs also every tab as
+// tab-<lang>-<tab>.png, and tab-<lang>-<tab>-all.png in a frame tall enough for all of it. The words come from a
+// checkout's Widget/Words in the working directory, or --words DIR; in macOS's language, or --language CODE's.
 import AppKit
 import SwiftUI
 
@@ -25,9 +28,18 @@ enum WelcomeSnapshot {
             resources = args[i + 1]
             args.removeSubrange(i...(i + 1))
         }
+        if let i = args.firstIndex(of: "--words"), i + 1 < args.count {
+            Words.folder = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+            args.removeSubrange(i...(i + 1))
+        }
+        Words.use("")
+        if let i = args.firstIndex(of: "--language"), i + 1 < args.count {
+            Words.use(args[i + 1])
+            args.removeSubrange(i...(i + 1))
+        }
         let paths = args.filter { !$0.hasPrefix("--") }
         guard paths.count == 2 else {
-            print("usage: welcome-snapshot OUTDIR HOME [--resources DIR] [--battery] [--no-jq] [--copy]")
+            print("usage: welcome-snapshot OUTDIR HOME [--resources DIR] [--battery] [--no-jq] [--copy] [--tabs] [--words DIR] [--language CODE]")
             exit(2)
         }
         let out = URL(fileURLWithPath: paths[0]), home = (paths[1] as NSString).standardizingPath
@@ -42,7 +54,7 @@ enum WelcomeSnapshot {
                                    jq: !args.contains("--no-jq"))
         print("home \(home): welcome needed: \(FirstRun.needed())")
         print("found: \(found)")
-        let lang = chinese ? "zh" : "en"
+        let lang = Words.language == "zh-Hant" ? "zh" : Words.language
         let model = SettingsModel()
         let welcome = WelcomeModel(showing: true, found: found)
         for (i, step) in AppRoute.steps.enumerated() {
@@ -77,6 +89,13 @@ enum WelcomeSnapshot {
         }
         model.tab = "general"
         render(SettingsView(model: model), out.appendingPathComponent("welcome-\(lang)-general.png"))
+        if args.contains("--tabs") {
+            for tab in SettingsView.tabs.map(\.id) {
+                model.tab = tab
+                render(SettingsView(model: model), out.appendingPathComponent("tab-\(lang)-\(tab).png"))
+                render(SettingsView(model: model).frame(height: 1400), out.appendingPathComponent("tab-\(lang)-\(tab)-all.png"), height: 1400)
+            }
+        }
     }
 
     /// Drawn as a window would draw it (AppKit's controls included), in a window that is never shown.

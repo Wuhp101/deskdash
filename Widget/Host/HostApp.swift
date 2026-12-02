@@ -21,6 +21,7 @@ enum Main {
             RunLoop.main.run(until: Date() + 0.5)  // let the request reach the widget service before exiting
             exit(0)
         }
+        Words.use(ConfigFile.load().root["language"] as? String ?? "")
         HostApp.main()
     }
 }
@@ -47,9 +48,11 @@ struct HostApp: App {
     }
 }
 
-let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") ?? false
+/// The app's words (Sources/deskdash/Words.swift, tables in Widget/Words): in config's `language`, else macOS's.
+func t(_ key: String) -> String { Words.t(key) }
 
-func t(_ en: String, _ zh: String) -> String { chinese ? zh : en }
+/// A sentence with values in it: the key is a format ("Move %@ up"), as are its translations.
+func t(_ key: String, _ values: Any...) -> String { Words.format(key, values) }
 
 // MARK: the settings
 
@@ -169,7 +172,12 @@ final class SettingsModel: ObservableObject {
 
     var language: Binding<String> {
         Binding(get: { self.config.root["language"] as? String ?? "" },
-                set: { self.config.root["language"] = $0.isEmpty ? nil : $0; self.config.save(); self.objectWillChange.send() })
+                set: {
+                    self.config.root["language"] = $0.isEmpty ? nil : $0
+                    self.config.save()
+                    Words.use($0)  // the app's own words too (RootView draws everything again)
+                    self.objectWillChange.send()
+                })
     }
 
     func search() {
@@ -180,7 +188,7 @@ final class SettingsModel: ObservableObject {
             struct Response: Decodable { let results: [Place]? }
             var url = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
             url.queryItems = [URLQueryItem(name: "name", value: name), URLQueryItem(name: "count", value: "8"),
-                              URLQueryItem(name: "language", value: chinese ? "zh" : "en"),
+                              URLQueryItem(name: "language", value: Locale.Language(identifier: Words.language).languageCode?.identifier ?? "en"),
                               URLQueryItem(name: "format", value: "json")]
             let found = await (try? URLSession.shared.data(from: url.url!))
                 .flatMap { try? JSONDecoder().decode(Response.self, from: $0.0) }
@@ -260,13 +268,13 @@ final class SettingsModel: ObservableObject {
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
 
-    static let tabs: [(id: String, title: String)] = [
-        ("pages", t("Pages", "輪播頁面")), ("general", t("General", "一般")), ("weather", t("Clock & Weather", "時鐘天氣")),
-        ("photos", t("Photos", "照片")), ("markets", t("Markets", "市場")), ("agents", t("Agents & Limits", "代理與額度")),
-        ("meters", t("Meters", "額度項目")),
-        ("boards", t("Boards", "看板")),
-        ("macs", t("Macs", "其他 Mac")),
-    ]
+    static var tabs: [(id: String, title: String)] { [
+        ("pages", t("Pages")), ("general", t("General")), ("weather", t("Clock & Weather")),
+        ("photos", t("Photos")), ("markets", t("Markets")), ("agents", t("Agents & Limits")),
+        ("meters", t("Meters")),
+        ("boards", t("Boards")),
+        ("macs", t("Macs")),
+    ] }
 
     var body: some View {
         // A row of segments rather than a TabView: in a window's toolbar, macOS folds a TabView's tabs out of sight.
@@ -312,42 +320,40 @@ struct PagesTab: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(t("Turn pages by themselves", "自動輪播")).font(.headline)
-                    Text(t("Off, every rotating widget holds the page it shows; a click still turns it.",
-                           "關掉時，所有輪播小工具停在目前那一頁，點左右半邊仍可換頁。"))
+                    Text(t("Turn pages by themselves")).font(.headline)
+                    Text(t("Off, every rotating widget holds the page it shows; a click still turns it."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Toggle(t("Turn pages by themselves", "自動輪播"), isOn: Binding(
+                Toggle(t("Turn pages by themselves"), isOn: Binding(
                     get: { model.pages.paused != true },
                     set: { model.pages.paused = $0 ? nil : true; model.savePages() }))
                     .toggleStyle(.switch)
                     .labelsHidden()
             }
             Divider()
-            Note(t("Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once.",
-                   "勾選輪播小工具要播的頁面，拖曳或用右邊的箭頭調整順序。改了立刻生效。"))
+            Note(t("Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once."))
             HStack {
-                Button(t("Select All", "全選")) { model.all(true) }
-                Button(t("Select None", "全不選")) { model.all(false) }
+                Button(t("Select All")) { model.all(true) }
+                Button(t("Select None")) { model.all(false) }
                 Spacer()
-                Button(t("Default Order", "恢復預設順序")) { model.resetOrder() }
+                Button(t("Default Order")) { model.resetOrder() }
             }
             List {
                 ForEach(model.pages.order, id: \.self) { page in
                     HStack {
                         Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
-                        Toggle(WidgetPages.name(page, chinese: chinese), isOn: Binding(
+                        Toggle(WidgetPages.name(page), isOn: Binding(
                             get: { model.isOn(page) }, set: { model.set(page, on: $0) }))
                         Spacer()
                         Button { model.step(page, -1) } label: { Image(systemName: "chevron.up") }
                             .disabled(page == model.pages.order.first)
-                            .help(t("Move up", "上移"))
-                            .accessibilityLabel(t("Move \(page) up", "上移\(WidgetPages.name(page, chinese: chinese))"))
+                            .help(t("Move up"))
+                            .accessibilityLabel(t("Move %@ up", WidgetPages.name(page)))
                         Button { model.step(page, 1) } label: { Image(systemName: "chevron.down") }
                             .disabled(page == model.pages.order.last)
-                            .help(t("Move down", "下移"))
-                            .accessibilityLabel(t("Move \(page) down", "下移\(WidgetPages.name(page, chinese: chinese))"))
+                            .help(t("Move down"))
+                            .accessibilityLabel(t("Move %@ down", WidgetPages.name(page)))
                     }
                     .buttonStyle(.borderless)
                     .padding(.vertical, 2)
@@ -356,10 +362,9 @@ struct PagesTab: View {
             }
             .listStyle(.bordered(alternatesRowBackgrounds: true))
             if model.pages.shown.isEmpty {
-                Note(t("With none ticked, the widgets show the clock.", "全部不選時，小工具會顯示時鐘。"))
+                Note(t("With none ticked, the widgets show the clock."))
             }
-            Note(t("Whether a widget turns by itself, how long each page stays, and its own market symbols: right-click the widget → Edit.",
-                   "自動輪播、每頁停留多久、單一小工具的市場代號：在小工具上按右鍵 →「編輯」。"))
+            Note(t("Whether a widget turns by itself, how long each page stays, and its own market symbols: right-click the widget → Edit."))
         }
         .padding(8)
     }
@@ -370,19 +375,18 @@ struct GeneralTab: View {
 
     var body: some View {
         Form {
-            Picker(t("Language", "語言"), selection: model.language) {
-                Text(t("Same as macOS", "跟隨系統")).tag("")
-                Text("English").tag("en")
-                Text("繁體中文").tag("zh-Hant")
+            Picker(t("Language"), selection: model.language) {
+                Text(t("Same as macOS")).tag("")
+                // Every language there is a table for (Widget/Words), each by its own name.
+                ForEach(Words.available, id: \.self) { Text(Words.name(of: $0)).tag($0) }
             }
-            Toggle(t("24-hour clock", "24 小時制"), isOn: model.binding("clock", "use24h", true))
+            Toggle(t("24-hour clock"), isOn: model.binding("clock", "use24h", true))
             FeederSection()
             WelcomeAgainSection()
             Section {
                 Note(t("These are deskdash's settings on this Mac, apart from the dock screen's. deskdash never keeps the "
-                       + "screen awake or plays sounds here: the Mac's own settings decide.",
-                       "這些是 deskdash 在這台 Mac 上的設定，跟擴充螢幕那台分開。這裡的 deskdash 不會讓螢幕常亮，也不會發出聲音，一切照 Mac 本身的設定。"))
-                Button(t("Show the config file", "在 Finder 顯示設定檔")) {
+                       + "screen awake or plays sounds here: the Mac's own settings decide."))
+                Button(t("Show the config file")) {
                     NSWorkspace.shared.activateFileViewerSelecting([ConfigFile.url])
                 }
             }
@@ -396,26 +400,26 @@ struct WeatherTab: View {
 
     var body: some View {
         Form {
-            Section(t("Place", "地點")) {
-                LabeledContent(t("Now", "目前"), value: model.place.isEmpty ? t("None", "未設定") : model.place)
+            Section(t("Place")) {
+                LabeledContent(t("Now"), value: model.place.isEmpty ? t("None") : model.place)
                 HStack {
-                    TextField(t("Search for a city", "搜尋城市"), text: $model.query).onSubmit { model.search() }
-                    Button(t("Search", "搜尋")) { model.search() }.disabled(model.searching)
+                    TextField(t("Search for a city"), text: $model.query).onSubmit { model.search() }
+                    Button(t("Search")) { model.search() }.disabled(model.searching)
                 }
                 ForEach(model.places) { place in
                     Button(place.title) { model.choose(place) }.buttonStyle(.link)
                 }
             }
-            Section(t("Clock", "時鐘")) {
-                Picker(t("Time zone", "時區"), selection: Binding(get: { model.clockFollowsPlace },
+            Section(t("Clock")) {
+                Picker(t("Time zone"), selection: Binding(get: { model.clockFollowsPlace },
                                                                set: { model.setClockFollowsPlace($0) })) {
-                    Text(t("This Mac's", "跟隨這台 Mac")).tag(false)
-                    Text(t("The place's", "跟隨天氣地點")).tag(true)
+                    Text(t("This Mac's")).tag(false)
+                    Text(t("The place's")).tag(true)
                 }
                 .pickerStyle(.segmented)
             }
-            Section(t("Weather", "天氣")) {
-                Picker(t("Temperature", "溫度單位"), selection: model.binding("weather", "fahrenheit", false)) {
+            Section(t("Weather")) {
+                Picker(t("Temperature"), selection: model.binding("weather", "fahrenheit", false)) {
                     Text("°C").tag(false)
                     Text("°F").tag(true)
                 }
@@ -433,33 +437,32 @@ struct PhotosTab: View {
         let album = model.config.value("photos", "album") as? String ?? ""
         let folder = model.config.value("photos", "folder") as? String ?? ""
         Form {
-            Section(t("Pictures from", "照片來源")) {
-                Picker(t("Album in Photos", "「照片」裡的相簿"), selection: Binding(
+            Section(t("Pictures from")) {
+                Picker(t("Album in Photos"), selection: Binding(
                     get: { album },
                     set: { model.config.set("photos", "album", $0); model.config.save(); model.objectWillChange.send() })) {
-                    Text(t("None", "不使用")).tag("")
+                    Text(t("[off] None")).tag("")
                     ForEach(model.albums.contains(album) || album.isEmpty ? model.albums : [album] + model.albums, id: \.self) {
                         Text($0).tag($0)
                     }
                 }
                 if model.photosAccess == .denied || model.photosAccess == .restricted {
-                    Note(t("Photos access is off for deskdash Widgets: System Settings → Privacy & Security → Photos.",
-                           "deskdash Widgets 沒有「照片」權限：系統設定 → 隱私權與安全性 → 照片。"))
+                    Note(t("Photos access is off for deskdash Widgets: System Settings → Privacy & Security → Photos."))
                 }
-                LabeledContent(t("Or a folder", "或資料夾")) {
+                LabeledContent(t("Or a folder")) {
                     HStack {
-                        Text(folder.isEmpty ? t("None", "未設定") : (folder as NSString).abbreviatingWithTildeInPath)
+                        Text(folder.isEmpty ? t("None") : (folder as NSString).abbreviatingWithTildeInPath)
                             .foregroundStyle(.secondary)
-                        Button(t("Choose…", "選擇…")) { model.chooseFolder() }
+                        Button(t("Choose…")) { model.chooseFolder() }
                     }
                 }
-                Note(t("An album, if one is chosen, comes first.", "選了相簿時以相簿為準。"))
+                Note(t("An album, if one is chosen, comes first."))
             }
-            Section(t("Showing them", "顯示方式")) {
-                Picker(t("New picture every", "幾分鐘換一張"), selection: model.binding("photos", "widgetMinutes", 5.0)) {
-                    ForEach([1.0, 2, 5, 10, 30, 60], id: \.self) { Text(t("\(Int($0)) min", "\(Int($0)) 分鐘")).tag($0) }
+            Section(t("Showing them")) {
+                Picker(t("New picture every"), selection: model.binding("photos", "widgetMinutes", 5.0)) {
+                    ForEach([1.0, 2, 5, 10, 30, 60], id: \.self) { Text(t("%@ min", Int($0))).tag($0) }
                 }
-                Toggle(t("Shuffle", "隨機播放"), isOn: model.binding("photos", "shuffle", true))
+                Toggle(t("Shuffle"), isOn: model.binding("photos", "shuffle", true))
             }
         }
         .formStyle(.grouped)
@@ -472,15 +475,13 @@ struct MarketsTab: View {
 
     var body: some View {
         Form {
-            Section(t("Symbols", "市場代號")) {
-                TextField(t("e.g. 2039.HK, AAPL, 0050.TW, BTC-USD", "例：2039.HK, AAPL, 0050.TW, BTC-USD"),
+            Section(t("Symbols")) {
+                TextField(t("e.g. 2039.HK, AAPL, 0050.TW, BTC-USD"),
                           text: Binding(get: { model.pages.symbols ?? "" },
                                         set: { model.pages.symbols = $0; model.savePages() }))
                 Note(t("As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto "
                        + "BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. "
-                       + "Left empty here too, they show deskdash's Hyperliquid crypto prices.",
-                       "照 Yahoo 財經的寫法，用逗號分隔：港股 2039.HK、台股 2330.TW、美股 AAPL、加密貨幣 BTC-USD。"
-                       + "小工具「編輯」裡沒填代號時用這裡的；這裡也留空，就顯示 deskdash 的 Hyperliquid 加密貨幣即時價格。"))
+                       + "Left empty here too, they show deskdash's Hyperliquid crypto prices."))
             }
         }
         .formStyle(.grouped)
@@ -492,22 +493,22 @@ struct AgentsTab: View {
 
     var body: some View {
         Form {
-            Section(t("Agents", "代理工作")) {
-                Toggle(t("List idle sessions where there is room", "有空位時列出閒置的工作"),
+            Section(t("Agents")) {
+                Toggle(t("List idle sessions where there is room"),
                        isOn: Binding(get: { model.pages.showIdle ?? true },
                                      set: { model.pages.showIdle = $0; model.savePages() }))
-                Picker(t("Leave out idle ones after", "閒置多久後不再顯示"), selection: model.binding("agents", "maxIdleHours", 12.0)) {
-                    ForEach([1.0, 3, 6, 12, 24, 72], id: \.self) { Text(t("\(Int($0)) h", "\(Int($0)) 小時")).tag($0) }
+                Picker(t("Leave out idle ones after"), selection: model.binding("agents", "maxIdleHours", 12.0)) {
+                    ForEach([1.0, 3, 6, 12, 24, 72], id: \.self) { Text(t("%@ h", Int($0))).tag($0) }
                 }
-                Picker(t("A finished one shows DONE for", "完成的工作顯示「完成」多久"), selection: model.binding("agents", "doneMinutes", 15.0)) {
-                    ForEach([5.0, 15, 30, 60], id: \.self) { Text(t("\(Int($0)) min", "\(Int($0)) 分鐘")).tag($0) }
+                Picker(t("A finished one shows DONE for"), selection: model.binding("agents", "doneMinutes", 15.0)) {
+                    ForEach([5.0, 15, 30, 60], id: \.self) { Text(t("%@ min", Int($0))).tag($0) }
                 }
             }
-            Section(t("Plan limits", "額度")) {
+            Section(t("Plan limits")) {
                 Toggle("Claude", isOn: model.pathBinding("limits", "claude"))
                 Toggle("ChatGPT（Codex）", isOn: model.pathBinding("limits", "codex"))
             }
-            Section(t("Tokens counted", "Token 計入哪些代理")) {
+            Section(t("Tokens counted")) {
                 Toggle("Claude Code", isOn: model.pathBinding("tokens", "claude"))
                 Toggle("Codex", isOn: model.pathBinding("tokens", "codex"))
                 Toggle("Gemini CLI", isOn: model.pathBinding("tokens", "gemini"))

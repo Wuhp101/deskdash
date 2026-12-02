@@ -6,7 +6,7 @@ extension WidgetFeed {
     static func demo(_ now: Date) -> WidgetFeed {
         var f = WidgetFeed()
         f.written = now
-        f.chinese = Words.chinese
+        f.set(language: Words.language)
         f.pages = ["clock", "music", "agents", "limits", "tokens", "system", "markets", "macs"]
         f.weather = .init(place: "", temperature: 24, humidity: 58, code: 2, isDay: true, symbol: "cloud.sun.fill",
                           high: 27, low: 21, rainChance: 20)
@@ -42,12 +42,12 @@ extension WidgetFeed {
                   week: .init(used: 30, resetsAt: now + 3.9 * 86400, length: 7 * 86400), updated: now - 900),
         ]
         // The same two plans as meters, and one meter of each kind as files in meters/ would give them.
-        f.meters = MeterList(f.limits.flatMap { Meter.adapt($0, chinese: Words.chinese) } + [
-            Meter(id: "gemini", name: "Gemini", label: Words.t("Requests today", "今日請求"), kind: .window, value: 63,
+        f.meters = MeterList(f.limits.flatMap { Meter.adapt($0) } + [
+            Meter(id: "gemini", name: "Gemini", label: Words.t("Requests today"), kind: .window, value: 63,
                   unit: "%", resetsAt: now + 5.2 * 3600, windowSeconds: 86400, updatedAt: now - 120),
-            Meter(id: "openrouter", name: "OpenRouter", label: Words.t("Credits", "點數"), kind: .balance, value: 12.4,
+            Meter(id: "openrouter", name: "OpenRouter", label: Words.t("Credits"), kind: .balance, value: 12.4,
                   limit: 50, unit: "USD", updatedAt: now - 300),
-            Meter(id: "api-spend", name: "Anthropic API", label: Words.t("This month", "本月"), kind: .budget, value: 31.2,
+            Meter(id: "api-spend", name: "Anthropic API", label: Words.t("This month"), kind: .budget, value: 31.2,
                   limit: 100, unit: "USD", resetsAt: now + 12 * 86400, windowSeconds: 30 * 86400, updatedAt: now - 600),
         ])
         var seed: UInt64 = 7

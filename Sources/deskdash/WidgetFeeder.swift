@@ -73,6 +73,7 @@ final class WidgetFeeder {
     private func apply() {
         let cfg = dash.config
         L10n.apply(cfg.language)
+        Words.use(cfg.language)  // the widgets' words, and the built-in meters' labels in the feed
         markets.apply(symbols: lowPower ? [] : cfg.markets.symbols)
         weather.apply(cfg.weather)
         stats.apply(cfg.stats)

@@ -15,7 +15,7 @@ struct MacsPage: View {
         let macs = RemoteFolder.shown(feed.remotes ?? [], at: entry.date)
         let now = entry.date
         if macs.isEmpty {
-            Quiet(title: Words.t("OTHER MACS", "其他 MAC"), message: Words.t("No other Macs", "沒有其他 Mac"),
+            Quiet(title: Words.t("OTHER MACS"), message: Words.t("No other Macs"),
                   symbol: "desktopcomputer")
         } else {
             switch family {
@@ -83,7 +83,7 @@ struct MacsPage: View {
         return VStack(alignment: .leading, spacing: spacing) {
             ForEach(shown, id: \.id) { row($0) }
             if more, macs.count > shown.count {
-                Text(Words.t("+\(macs.count - shown.count) more", "另有 \(macs.count - shown.count) 台"))
+                Text(Words.t("[macs] +%@ more", macs.count - shown.count))
                     .font(.dash(11, .medium))
                     .foregroundStyle(Palette.secondary)
             }
@@ -150,14 +150,14 @@ struct MacCard: View {
                 if history {
                     let color = Palette.quality(s.cpu, fair: 0.6, poor: 0.85)
                     VStack(alignment: .leading, spacing: 3) {
-                        Caption(Words.t("CPU, 10 MIN", "CPU 近 10 分鐘"), size: 9)
+                        Caption(Words.t("CPU, 10 MIN"), size: 9)
                         AreaChart(values: s.cpuHistory, maximum: 1, color: offline ? Palette.idle : color)
                     }
                     .frame(maxHeight: .infinity)
                     .opacity(offline ? 0.5 : 1)
                 }
             } else {
-                Text(Words.t("No readings", "沒有資料")).font(.dash(13, .medium)).foregroundStyle(Palette.secondary)
+                Text(Words.t("No readings")).font(.dash(13, .medium)).foregroundStyle(Palette.secondary)
             }
             if !history { Spacer(minLength: 0) }
             MacAgents(mac: mac, now: now, size: big ? 13 : 11, tokens: true, seen: false)
@@ -287,7 +287,7 @@ struct MacName: View {
                             Text("\(Int((b.level * 100).rounded()))%")
                                 .font(.dash(size * 0.7, .semibold)).foregroundStyle(BatteryStyle.color(b))
                         }
-                        Text(Words.t("ONLINE", "在線上")).font(.dash(size * 0.62, .heavy)).foregroundStyle(Palette.up)
+                        Text(Words.t("ONLINE")).font(.dash(size * 0.62, .heavy)).foregroundStyle(Palette.up)
                     }
                     .fixedSize()
                 }
@@ -303,7 +303,7 @@ struct LastSeen: View {
     var size: CGFloat
 
     var body: some View {
-        Text(Words.t("OFFLINE", "離線") + " · " + Words.ago(now.timeIntervalSince(mac.written)))
+        Text(Words.t("OFFLINE · %@", Words.ago(now.timeIntervalSince(mac.written))))
             .font(.dash(size, .semibold))
             .foregroundStyle(Palette.waiting)
             .lineLimit(1)
@@ -330,16 +330,16 @@ struct MacAgents: View {
                 if seen, !compact { LastSeen(mac: mac, now: now, size: size) }
             } else if a.waiting + a.working == 0 {
                 if !compact {
-                    Text(Words.t("No agent working", "沒有代理在工作")).foregroundStyle(Palette.secondary)
+                    Text(Words.t("No agent working")).foregroundStyle(Palette.secondary)
                 }
             } else {
-                if a.waiting > 0 { count(a.waiting, Palette.waiting, Words.t("need you", "等你")) }
-                if a.working > 0 { count(a.working, Palette.working, Words.t("working", "進行中")) }
+                if a.waiting > 0 { count(a.waiting, Palette.waiting, Words.t("need you")) }
+                if a.working > 0 { count(a.working, Palette.working, Words.t("working")) }
             }
             if !compact { Spacer(minLength: 0) }
             if tokens, let t = mac.tokens, t.today > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    if !compact { Text(Words.t("TODAY", "今日")).font(.dash(size * 0.75, .heavy)).foregroundStyle(Palette.secondary) }
+                    if !compact { Text(Words.t("[macs] TODAY")).font(.dash(size * 0.75, .heavy)).foregroundStyle(Palette.secondary) }
                     Text(Words.tokens(t.today)).foregroundStyle(compact ? Palette.secondary : Palette.text)
                 }
             }
@@ -381,12 +381,12 @@ struct MacFigures {
                       level: s.cpu ?? 0),
             gpu: s.gpu.map { Item(caption: "GPU", value: Words.percent($0), color: Palette.quality($0, fair: 0.6, poor: 0.85), level: $0) },
             temperature: s.temperature.map {
-                Item(caption: Words.t("TEMP", "溫度"), value: "\(Int($0.rounded()))°", color: Palette.quality($0, fair: 70, poor: 90),
+                Item(caption: Words.t("TEMP"), value: "\(Int($0.rounded()))°", color: Palette.quality($0, fair: 70, poor: 90),
                      level: $0 / 110)
             },
-            memory: Item(caption: Words.t("RAM", "記憶體"), value: Words.percent(s.memory), color: memoryColor, level: s.memory),
+            memory: Item(caption: Words.t("RAM"), value: Words.percent(s.memory), color: memoryColor, level: s.memory),
             disk: volume.map {
-                Item(caption: Words.t("DISK", "儲存"), value: Words.percent($0.used), color: Palette.quality($0.used, fair: 0.8, poor: 0.92),
+                Item(caption: Words.t("DISK"), value: Words.percent($0.used), color: Palette.quality($0.used, fair: 0.8, poor: 0.92),
                      level: $0.used)
             })
     }

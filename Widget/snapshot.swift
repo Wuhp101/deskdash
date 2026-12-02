@@ -1,9 +1,9 @@
 // Draws every widget page in every size to PNGs without installing anything, as deskdash's own `snapshot` does for
-// its pages:
-//     swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift \
-//         Sources/deskdash/Meter.swift Sources/deskdash/WidgetBoards.swift Sources/deskdash/FirstRun.swift Sources/deskdash/RemoteStatus.swift \
-//         Widget/snapshot.swift -o /tmp/widget-snapshot
-//     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--prefs DIR] [--cost] [--no-track] [--macs N] [--offline] [--english] [PAGE...] [boards]
+// its pages (run from the checkout, where it finds the words in Widget/Words; --words DIR points elsewhere):
+//     sh -c '. scripts/widget-sources.sh; xcrun swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift $WIDGET_SHARED \
+//         Widget/snapshot.swift -o /tmp/widget-snapshot'
+//     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--prefs DIR] [--cost] [--no-track] [--macs N] [--offline]
+//         [--english | --language CODE] [--at EPOCH] [PAGE...] [boards]
 //     /tmp/widget-snapshot OUTDIR --no-feed | --empty | --stale    (the empty states: see below)
 //     /tmp/widget-snapshot --welcome-picture FILE                  (the welcome's picture of widgets on a desktop)
 // Sample numbers by default; --real reads this Mac's feed (~/.local/state/deskdash/widgets). --meters FILE puts the
@@ -16,9 +16,10 @@
 // DESKDASH_BOARDS_DIR=DIR reads DIR/boards.json instead) come out as OUTDIR/board-NAME.png, the boards of one name in
 // every size they exist in. The empty states (Widget/Extension/EmptyStates.swift): --no-feed draws every page as it
 // is with no feed at all (the feeder not running), --empty with a feed that has nothing in it yet (a first minute),
-// --stale with the sample feed written three hours ago. `-AppleLanguages '(zh-Hant)'` draws them in Chinese. --macs N draws the
-// Macs page with N of the sample Macs (0 to 4; 2 by default), --offline as if none had been heard from for a while,
-// and --english draws the sample in English.
+// --stale with the sample feed written three hours ago. The words follow macOS's languages (`-AppleLanguages '(zh-Hant)'`
+// draws them in Chinese), --language CODE a table's (Widget/Words/CODE.lproj), --english English. --macs N draws the
+// Macs page with N of the sample Macs (0 to 4; 2 by default), --offline as if none had been heard from for a while.
+// --at EPOCH draws the sample at that moment (seconds since 1970) rather than now, so two builds' PNGs can be compared.
 import AppKit
 import SwiftUI
 import WidgetKit
@@ -53,11 +54,25 @@ enum Snapshot {
             macs = Int(args[i + 1])
             args.removeSubrange(i...(i + 1))
         }
-        if args.contains("--english") { Words.chinese = false }  // the sample feed's words in English, whatever macOS's are
+        if let i = args.firstIndex(of: "--words"), i + 1 < args.count {
+            Words.folder = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+            args.removeSubrange(i...(i + 1))
+        }
+        Words.use("")  // macOS's languages (or -AppleLanguages), matched to the tables found
+        if let i = args.firstIndex(of: "--language"), i + 1 < args.count {
+            Words.use(args[i + 1])
+            args.removeSubrange(i...(i + 1))
+        }
+        if args.contains("--english") { Words.use("en") }  // the sample feed's words in English, whatever macOS's are
+        var at: Date?
+        if let i = args.firstIndex(of: "--at"), i + 1 < args.count {
+            at = Double(args[i + 1]).map { Date(timeIntervalSince1970: $0) }
+            args.removeSubrange(i...(i + 1))
+        }
         let names = args.filter { !$0.hasPrefix("--") }
         let out = URL(fileURLWithPath: names.first ?? ".")
         let only = Set(names.dropFirst())
-        let now = Date()
+        let now = at ?? Date()
         if let i = args.firstIndex(of: "--welcome-picture"), i + 1 < args.count {
             return welcomePicture(URL(fileURLWithPath: args[i + 1]), now)
         }
@@ -66,7 +81,8 @@ enum Snapshot {
         if args.contains("--no-feed") { entry = FeedEntry(date: now, feed: nil) }
         if args.contains("--empty") {
             var empty = WidgetFeed()
-            empty.chinese = Words.chinese
+            empty.set(language: Words.language)
+            empty.written = now
             entry = FeedEntry(date: now, feed: empty)
         }
         if args.contains("--stale") { entry = FeedEntry(date: now, feed: .demo(now - 3 * 3600), cover: nil, photo: nil) }
@@ -163,7 +179,7 @@ enum Snapshot {
     }
 
     /// A few sample widgets on a desktop's colors, for the welcome's "put a widget on the desktop" step
-    /// (Widget/Host/Resources/welcome-widgets.png, and -zh in Chinese).
+    /// (Widget/Host/Resources/welcome-widgets.png, and welcome-widgets-<language>.png in the others).
     @MainActor static func welcomePicture(_ file: URL, _ now: Date) {
         let entry = FeedEntry(date: now, feed: .demo(now), cover: nil, photo: nil)
         let sheet = HStack(alignment: .top, spacing: 18) {

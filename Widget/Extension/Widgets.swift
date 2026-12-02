@@ -63,8 +63,8 @@ struct PhotoWidget: Widget {
                 .padding(14)
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: "photos") }
         }
-        .configurationDisplayName(Words.t("Photos", "照片"))
-        .description(Words.t("The photos page's pictures, a new one every few minutes.", "照片頁的相片，每幾分鐘換一張。"))
+        .configurationDisplayName(Words.t("Photos"))
+        .description(Words.t("The photos page's pictures, a new one every few minutes."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
         .contentMarginsDisabled()
     }
@@ -233,10 +233,9 @@ struct RotatingWidget: Widget {
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }
                 .transition(.push(from: .trailing))
         }
-        .configurationDisplayName(Words.t("deskdash", "deskdash 輪播"))
+        .configurationDisplayName(Words.t("deskdash"))
         .description(Words.t("The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them, "
-                             + "how long each stays, or to pause.",
-                             "和擴充螢幕一樣輪流顯示各頁。按右鍵 →「編輯」可選要播哪些頁、每頁多久，或暫停輪播。"))
+                             + "how long each stays, or to pause."))
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
@@ -245,54 +244,51 @@ struct RotatingWidget: Widget {
 
 struct LimitsWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.limits", "limits", Words.t("Plan limits", "方案額度"),
-                   Words.t("What is left of your plans, credits and budgets.", "方案額度、點數和預算還剩多少，什麼時候重置。"),
+        pageWidget("deskdash.limits", "limits", Words.t("[widget] Plan limits"),
+                   Words.t("What is left of your plans, credits and budgets."),
                    [.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
 struct AgentsWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.agents", "agents", Words.t("Agents", "代理工作"),
-                   Words.t("Claude Code and Codex sessions: what needs you, what is working.",
-                           "Claude Code 和 Codex 的工作：哪個在等你、哪個在跑。"))
+        pageWidget("deskdash.agents", "agents", Words.t("Agents"),
+                   Words.t("Claude Code and Codex sessions: what needs you, what is working."))
     }
 }
 
 struct TokensWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.tokens", "tokens", Words.t("Tokens", "Token 用量"),
-                   Words.t("Tokens your agents used today, this week, and every day.",
-                           "代理今天、這週用了多少 token，和每天的熱度圖。"))
+        pageWidget("deskdash.tokens", "tokens", Words.t("Tokens"),
+                   Words.t("Tokens your agents used today, this week, and every day."))
     }
 }
 
 struct SystemWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.system", "system", Words.t("System", "系統"),
-                   Words.t("This Mac's CPU, temperature, memory and storage.", "這台 Mac 的 CPU、溫度、記憶體和儲存空間。"))
+        pageWidget("deskdash.system", "system", Words.t("System"),
+                   Words.t("This Mac's CPU, temperature, memory and storage."))
     }
 }
 
 struct MacsWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.macs", "macs", Words.t("Other Macs", "其他 Mac"),
-                   Words.t("Your other Macs through a shared folder: online, load, agents, tokens today.",
-                           "透過共用資料夾看你的其他 Mac：是否在線、負載、代理、今日 token。"))
+        pageWidget("deskdash.macs", "macs", Words.t("Other Macs"),
+                   Words.t("Your other Macs through a shared folder: online, load, agents, tokens today."))
     }
 }
 
 struct ClockWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.clock", "clock", Words.t("Clock", "時鐘天氣"),
-                   Words.t("The time, the weather, and the Mac's load.", "時間、天氣和這台 Mac 的負載。"))
+        pageWidget("deskdash.clock", "clock", Words.t("[widget] Clock"),
+                   Words.t("The time, the weather, and the Mac's load."))
     }
 }
 
 struct MusicWidget: Widget {
     var body: some WidgetConfiguration {
-        pageWidget("deskdash.music", "music", Words.t("Now Playing", "正在播放"),
-                   Words.t("What Music or Spotify is playing.", "Music 或 Spotify 正在播的歌。"))
+        pageWidget("deskdash.music", "music", Words.t("Now Playing"),
+                   Words.t("What Music or Spotify is playing."))
     }
 }
 
@@ -332,9 +328,8 @@ struct MarketsWidget: Widget {
             FamilyPage(page: "markets", entry: entry)
                 .containerBackground(for: .widget) { Color.black }
         }
-        .configurationDisplayName(Words.t("Markets", "市場"))
-        .description(Words.t("Stocks, funds or crypto you choose (right-click → Edit), or deskdash's Hyperliquid prices.",
-                             "自選的股票、基金或加密貨幣（按右鍵 →「編輯」），或 deskdash 的 Hyperliquid 報價。"))
+        .configurationDisplayName(Words.t("Markets"))
+        .description(Words.t("Stocks, funds or crypto you choose (right-click → Edit), or deskdash's Hyperliquid prices."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
     }
 }

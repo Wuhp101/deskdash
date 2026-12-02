@@ -78,13 +78,13 @@ final class MeterFiles {
 
 extension AgentLimits {
     /// This agent's windows as meters (Meter.adapt): group `claude` or `chatgpt`.
-    func meters(chinese: Bool) -> [Meter] {
+    func meters() -> [Meter] {
         func window(_ w: UsageWindow?) -> WidgetFeed.Limits.Window? {
             w.map { .init(used: $0.used, resetsAt: $0.resetsAt, length: $0.length) }
         }
         let feed = WidgetFeed.Limits(kind: kind.rawValue, plan: plan, session: window(session), week: window(week),
                                      updated: updated)
-        return Meter.adapt(feed, models: models, chinese: chinese)
+        return Meter.adapt(feed, models: models)
     }
 }
 
@@ -93,7 +93,8 @@ enum MetersReport {
     @MainActor
     static func report(_ cfg: Config.Limits, directory: URL = MeterFiles.standard) async -> String {
         let now = Date()
-        let builtIn = await LimitsReader(cfg).read().flatMap { $0.meters(chinese: false) }
+        Words.use("en")  // a report for the command line, in English as the rest of it
+        let builtIn = await LimitsReader(cfg).read().flatMap { $0.meters() }
         let files = MeterFiles(directory: directory, report: { _ in })
         let scanned = files.scan()
         let shown = builtIn + files.read(after: Set(builtIn.map(\.id)))

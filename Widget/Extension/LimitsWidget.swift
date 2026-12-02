@@ -59,12 +59,12 @@ struct MeterGroup {
             if !feed.limits.isEmpty {
                 let models = LimitsFile.read()?.models ?? []
                 return feed.limits.flatMap {
-                    Meter.adapt($0, models: $0.kind == "claude" ? models : [], chinese: Words.chinese)
+                    Meter.adapt($0, models: $0.kind == "claude" ? models : [])
                 }
             }
         }
         guard let claude = LimitsFile.read() else { return [] }
-        return Meter.adapt(claude.limits, models: claude.models, chinese: Words.chinese)
+        return Meter.adapt(claude.limits, models: claude.models)
     }
 }
 
@@ -82,20 +82,16 @@ extension Words {
     static func note(_ r: Meter.Reading, _ now: Date, short: Bool = false) -> String? {
         switch r.note {
         case nil: return nil
-        case .rolled: return t("Reset since; not used since", "已重置，之後還沒用過")
-        case .reported(let d): return t("Reported " + ago(now.timeIntervalSince(d)), ago(now.timeIntervalSince(d)) + "回報")
+        case .rolled: return t("Reset since; not used since")
+        case .reported(let d): return t("Reported %@", ago(now.timeIntervalSince(d)))
         case .runsOut(let date), .resets(let date):
             let runsOut = r.runsOut != nil
             let wait = date.timeIntervalSince(now)
-            let at = short ? date.formatted(.dateTime.weekday(.abbreviated))
-                : date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-            let span = short && wait >= 3600 ? (chinese ? "\(Int(wait / 3600)) 小時" : "\(Int(wait / 3600))h") : duration(wait)
-            if chinese {
-                if wait < 86400 { return runsOut ? "約 \(span)後用完" : "\(span)後重置" }
-                return runsOut ? "約\(at)用完" : "\(at)重置"
-            }
-            if wait < 86400 { return (runsOut ? "Runs out in " : "Resets in ") + span }
-            return (runsOut ? "Runs out " : "Resets ") + at
+            let at = short ? date.formatted(.dateTime.weekday(.abbreviated).locale(timeLocale))
+                : date.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(timeLocale))
+            let span = short && wait >= 3600 ? t("%@h", Int(wait / 3600)) : duration(wait)
+            if wait < 86400 { return runsOut ? t("Runs out in %@", span) : t("Resets in %@", span) }
+            return runsOut ? t("Runs out %@", at) : t("Resets %@", at)
         }
     }
 }
@@ -264,18 +260,18 @@ struct LimitsPage: View {
                 }
             }
         } else if entry.feed == nil {
-            NoFeed(title: Words.t("LIMITS", "額度"))
+            NoFeed(title: Words.t("LIMITS"))
         } else {
             // Every meter there is, hidden in the app's Meters tab: say so, rather than that there are none.
             let allHidden = !MeterGroup.meters(entry).isEmpty
             VStack(alignment: .leading, spacing: 6) {
-                Caption(Words.t("LIMITS", "額度"))
+                Caption(Words.t("LIMITS"))
                 Spacer()
-                Text(allHidden ? Words.t("All meters hidden", "額度項目都已隱藏") : Words.t("No limits yet", "還沒有額度資料"))
+                Text(allHidden ? Words.t("All meters hidden") : Words.t("No limits yet"))
                     .font(.dash(15))
                     .foregroundStyle(Palette.text)
-                EmptyHint(allHidden ? Words.t("Click to show them in deskdash Widgets → Meters.", "點一下，到 deskdash Widgets →「額度項目」打開。")
-                          : Words.t("Click to see how your tools report them.", "點一下，看各工具怎麼回報額度。"))
+                EmptyHint(allHidden ? Words.t("Click to show them in deskdash Widgets → Meters.")
+                          : Words.t("Click to see how your tools report them."))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .widgetURL(allHidden ? AppRoute.settings(tab: "meters").url : AppRoute.welcome(step: "limits").url)
@@ -459,10 +455,8 @@ struct PaceNote: View {
             let even = 100 * pace
             let ahead = Int((100 * left - even).rounded())
             let text = ahead >= 0
-                ? Words.t("At an even pace \(Int(even.rounded()))% would be left: \(ahead)% to spare.",
-                          "照平均速度，現在應剩 \(Int(even.rounded()))%，你多留了 \(ahead)%。")
-                : Words.t("At an even pace \(Int(even.rounded()))% would be left: \(-ahead)% over.",
-                          "照平均速度，現在應剩 \(Int(even.rounded()))%，你多用了 \(-ahead)%。")
+                ? Words.t("At an even pace %@%% would be left: %@%% to spare.", Int(even.rounded()), ahead)
+                : Words.t("At an even pace %@%% would be left: %@%% over.", Int(even.rounded()), -ahead)
             Text(text)
                 .font(.dash(13, .medium))
                 .foregroundStyle(ahead >= 0 ? Palette.secondary : Palette.waiting)

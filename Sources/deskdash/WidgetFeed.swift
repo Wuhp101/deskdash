@@ -12,6 +12,9 @@ struct WidgetFeed: Codable, Equatable, Sendable {
 
     var version = WidgetFeed.version
     var written = Date()
+    /// The language the widgets show (a table in Widget/Words: "en", "zh-Hant"...): config's `language`, else macOS's.
+    /// Optional, so feeds from before it still decode; `chinese` stays beside it for widget builds from before it.
+    var language: String? = nil
     var chinese = false
     var use24h = true
     var timeZone: String?
@@ -35,6 +38,15 @@ struct WidgetFeed: Codable, Equatable, Sendable {
     /// The other Macs that share a folder with this one (RemoteStatus.swift), online first. Optional, so an older
     /// widget build still reads the feed, and a feed from before it still decodes.
     var remotes: [RemoteStatus]? = nil
+
+    /// `language`, or for a feed from before it, what `chinese` said.
+    var languageCode: String { language ?? (chinese ? "zh-Hant" : "en") }
+
+    /// Sets both: `language`, and `chinese` for older widget builds, which know only English and Traditional Chinese.
+    mutating func set(language code: String) {
+        language = code
+        chinese = code == "zh-Hant"
+    }
 
     struct Battery: Codable, Equatable, Sendable {
         var level: Double  // 0...1
@@ -259,14 +271,20 @@ struct WidgetPages: Codable, Equatable, Sendable {
     /// The pages to show, in order.
     var shown: [String] { order.filter { !off.contains($0) } }
 
-    static func name(_ page: String, chinese: Bool) -> String {
-        let names: [String: (String, String)] = [
-            "clock": ("Clock and weather", "時鐘天氣"), "music": ("Now playing", "正在播放"), "photos": ("Photos", "照片"),
-            "agents": ("Agents", "代理工作"), "limits": ("Plan limits", "額度"), "tokens": ("Tokens", "Token 用量"),
-            "system": ("System", "系統"), "markets": ("Markets", "市場"), "macs": ("Other Macs", "其他 Mac"),
-        ]
-        let n = names[page] ?? (page, page)
-        return chinese ? n.1 : n.0
+    /// A page's name in the chosen language (Words.swift).
+    static func name(_ page: String) -> String {
+        switch page {
+        case "clock": Words.t("Clock and weather")
+        case "music": Words.t("Now playing")
+        case "photos": Words.t("Photos")
+        case "agents": Words.t("Agents")
+        case "limits": Words.t("Plan limits")
+        case "tokens": Words.t("Tokens")
+        case "system": Words.t("System")
+        case "markets": Words.t("Markets")
+        case "macs": Words.t("Other Macs")
+        default: page
+        }
     }
 
     /// The file's, made whole: a page it does not know of yet goes at the end, one it lists twice or no longer has

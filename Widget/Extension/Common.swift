@@ -28,7 +28,7 @@ enum FeedSource {
         guard let feed = WidgetFeed.read() else {
             return preview ? FeedEntry(date: date, feed: .demo(date), cover: nil, photo: nil) : FeedEntry(date: date, feed: nil)
         }
-        Words.chinese = feed.chinese
+        Words.use(feed.languageCode)
         let dir = WidgetFeed.directory
         func image(_ file: String?) -> NSImage? { file.flatMap { NSImage(contentsOf: dir.appendingPathComponent($0)) } }
         return FeedEntry(date: date, feed: feed, cover: image(feed.track?.cover), photo: image(feed.photo?.file))
@@ -62,26 +62,19 @@ struct FeedProvider: TimelineProvider {
 
 // MARK: words
 
-enum Words {
-    nonisolated(unsafe) static var chinese = Locale.preferredLanguages.first?.hasPrefix("zh") ?? false
-
-    static func t(_ en: String, _ zh: String) -> String { chinese ? zh : en }
-
+/// The widget's own formats on top of the shared lookup (Sources/deskdash/Words.swift), which chooses the language.
+extension Words {
+    /// "1d 4h", "3h 20m", "12m"; "1 天 4 小時" in Chinese: the tables' unit formats.
     static func duration(_ seconds: TimeInterval) -> String {
         let s = max(0, Int(seconds))
         let (d, h, m) = (s / 86400, s % 86400 / 3600, s % 3600 / 60)
-        if chinese {
-            if d > 0 { return h == 0 ? "\(d) 天" : "\(d) 天 \(h) 小時" }
-            return h == 0 ? "\(max(m, 1)) 分" : m == 0 ? "\(h) 小時" : "\(h) 小時 \(m) 分"
-        }
-        if d > 0 { return h == 0 ? "\(d)d" : "\(d)d \(h)h" }
-        return h == 0 ? "\(max(m, 1))m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
+        if d > 0 { return h == 0 ? t("%@d", d) : t("%@d %@h", d, h) }
+        return h == 0 ? t("%@m", max(m, 1)) : m == 0 ? t("%@h", h) : t("%@h %@m", h, m)
     }
 
     /// "3 小時 20 分前" within a day; whole days after that ("12 天前"), where hours no longer matter.
     static func ago(_ seconds: TimeInterval) -> String {
-        let span = seconds >= 86400 ? (chinese ? "\(Int(seconds / 86400)) 天" : "\(Int(seconds / 86400))d") : duration(seconds)
-        return chinese ? "\(span)前" : "\(span) ago"
+        t("%@ ago", seconds >= 86400 ? t("%@d", Int(seconds / 86400)) : duration(seconds))
     }
 
     /// 208M, 2.76B: three significant digits.
@@ -118,10 +111,10 @@ enum Words {
 
     static func state(_ state: String) -> String {
         switch state {
-        case "waiting": t("NEEDS YOU", "等你回覆")
-        case "working": t("WORKING", "進行中")
-        case "done": t("DONE", "完成")
-        default: t("IDLE", "閒置")
+        case "waiting": t("NEEDS YOU")
+        case "working": t("WORKING")
+        case "done": t("DONE")
+        default: t("IDLE")
         }
     }
 }
@@ -185,7 +178,7 @@ struct Caption: View {
     var body: some View {
         Text(text)
             .font(.dash(size, .heavy))
-            .kerning(Words.chinese ? 0 : 1)
+            .kerning(Words.spacedCapitals ? 1 : 0)
             .foregroundStyle(color)
             .lineLimit(1)
     }
@@ -304,10 +297,10 @@ struct NoFeed: View {
         VStack(alignment: .leading, spacing: 6) {
             Caption(title).minimumScaleFactor(0.6)  // a board's own name can be long
             Spacer(minLength: 0)
-            Text(Words.t("deskdash isn't running", "deskdash 沒有在執行"))
+            Text(Words.t("deskdash isn't running"))
                 .font(.dash(14))
                 .foregroundStyle(Palette.text)
-            EmptyHint(Words.t("Click to open deskdash Widgets and start it.", "點一下，打開 deskdash Widgets 啟動它。"))
+            EmptyHint(Words.t("Click to open deskdash Widgets and start it."))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetURL(AppRoute.feeder.url)

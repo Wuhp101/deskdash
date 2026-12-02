@@ -1,0 +1,476 @@
+/* deskdash Widgets' words in Japanese: the widgets, their app, and the widgets' settings (right-click → Edit).
+   This table was machine-drafted (by Claude) and has not been reviewed by a native speaker. Corrections are welcome:
+   see docs/translating.md.
+   Left is the English the code shows, right is the Japanese shown here. %@ is a value, %lld a count, %1$@ and %2$@
+   values by position, %% a percent sign.
+
+   deskdash Widgets の日本語テキスト：ウィジェット、そのアプリ、ウィジェットの設定（右クリック →「編集」）。
+   この表は Claude による機械翻訳の下書きで、日本語ネイティブによる確認は済んでいません。修正を歓迎します。
+   docs/translating.md をご覧ください。
+   左がコード内の英語、右がここで表示される日本語です。%@ は値、%lld は数、%1$@ と %2$@ は位置指定の値、%% はパーセント記号です。 */
+
+/* The language: its locale for dates and numbers, and its name in itself (the app's language menu). */
+"@locale" = "ja-JP";
+"@name" = "日本語";
+
+/* Widget/Extension/Board.swift */
+"This board is empty" = "このボードは空です";
+"Click to add tiles in deskdash Widgets → Boards." = "クリックして deskdash Widgets の「ボード」でタイルを追加。";
+"Board" = "ボード";
+"Tiles you choose and arrange in the deskdash Widgets app. Right-click → Edit picks the board." = "deskdash Widgets アプリで選んで並べたタイル。右クリック →「編集」で表示するボードを選びます。";
+"deskdash board" = "deskdash ボード";
+"Arrange boards in the deskdash Widgets app." = "ボードのタイルは deskdash Widgets アプリで並べます。";
+"%@ · %lld tiles" = "%@ · %lld タイル";
+
+/* Widget/Extension/Common.swift */
+"%@d" = "%@日";
+"%@d %@h" = "%@日%@時間";
+"%@m" = "%@分";
+"%@h" = "%@時間";
+"%@h %@m" = "%@時間%@分";
+"%@ ago" = "%@前";
+"NEEDS YOU" = "返信待ち";
+"WORKING" = "作業中";
+"DONE" = "完了";
+"IDLE" = "待機中";
+"deskdash isn't running" = "deskdash は実行されていません";
+"Click to open deskdash Widgets and start it." = "クリックして deskdash Widgets を開き、起動します。";
+
+/* Widget/Extension/CostLine.swift */
+"EST. COST" = "概算費用";
+"today · %@ this month" = "今日・今月 %@";
+"· %@ mo" = "・今月 %@";
+
+/* Widget/Extension/Demo.swift */
+"Requests today" = "今日のリクエスト";
+"Credits" = "クレジット";
+"This month" = "今月";
+
+/* Widget/Extension/LimitsWidget.swift */
+"Reset since; not used since" = "リセット済み、以降未使用";
+"Reported %@" = "%@に報告";
+"Runs out in %@" = "約%@で上限";
+"Resets in %@" = "%@後にリセット";
+"Runs out %@" = "%@ごろに上限";
+"Resets %@" = "%@にリセット";
+"LIMITS" = "上限";
+"All meters hidden" = "メーターはすべて非表示";
+"No limits yet" = "上限データなし";
+"Click to show them in deskdash Widgets → Meters." = "クリックして deskdash Widgets の「メーター」で表示。";
+"Click to see how your tools report them." = "クリックして各ツールの報告方法を確認。";
+"At an even pace %@%% would be left: %@%% to spare." = "均等ペースなら残り %@%%、%@%% 余裕あり。";
+"At an even pace %@%% would be left: %@%% over." = "均等ペースなら残り %@%%、%@%% 超過。";
+
+/* Widget/Extension/MacsPage.swift */
+"OTHER MACS" = "他の Mac";
+"No other Macs" = "他の Mac なし";
+"[macs] +%@ more" = "他 %@ 台";
+"CPU, 10 MIN" = "CPU 直近10分";
+"No readings" = "データなし";
+"ONLINE" = "オンライン";
+"OFFLINE · %@" = "オフライン · %@";
+"No agent working" = "作業中のエージェントなし";
+"need you" = "返信待ち";
+"working" = "作業中";
+"[macs] TODAY" = "今日";
+"TEMP" = "温度";
+"RAM" = "メモリ";
+"DISK" = "ストレージ";
+
+/* Widget/Extension/Pages.swift */
+"High %@°" = "最高 %@°";
+"Low %@°" = "最低 %@°";
+"Rain %@%%" = "降水 %@%%";
+"NETWORK" = "ネットワーク";
+"charging" = "充電中";
+"on power" = "電源接続";
+"%@ left" = "残り %@";
+"on battery" = "バッテリー駆動";
+"PAUSED · %@" = "一時停止 · %@";
+"NOW PLAYING" = "再生中";
+"Nothing playing" = "再生なし";
+"Play something in Music or Spotify." = "Music か Spotify で再生すると表示されます。";
+"AGENTS" = "エージェント";
+"%@ idle" = "待機 %@ 件";
+"No sessions" = "セッションなし";
+"Claude Code and Codex sessions show here as they run." = "実行中の Claude Code と Codex のセッションがここに並びます。";
+"%@ more idle" = "ほか待機 %@ 件";
+"%@ more, %@ of them idle" = "ほか %@ 件（うち待機 %@ 件）";
+"+%@ more" = "ほか %@ 件";
+"TODAY" = "今日";
+"7 DAYS" = "7日間";
+"STREAK" = "連続";
+"%lld days" = "%lld日";
+"30 DAYS" = "30日間";
+"ALL TIME" = "全期間";
+"TOKENS" = "トークン";
+"Counting…" = "集計中…";
+"The first count takes about half a minute." = "初回の集計には30秒ほどかかります。";
+"SYSTEM" = "システム";
+"No readings yet" = "データなし";
+"The first readings come within seconds." = "数秒で最初のデータが届きます。";
+"MEMORY" = "メモリ";
+"STORAGE" = "ストレージ";
+"BATTERY" = "バッテリー";
+"This Mac" = "この Mac";
+"%@ free" = "空き %@";
+"used %@ / %@" = "使用 %@ / %@";
+"Read %@" = "読込 %@";
+"Write %@" = "書込 %@";
+"battery %@ %@" = "バッテリー %@ %@";
+"load %@" = "負荷 %@";
+"Busiest: %@" = "最多：%@";
+"MARKETS" = "マーケット";
+"No prices yet" = "価格なし";
+"Click to choose symbols in deskdash Widgets." = "クリックして deskdash Widgets で銘柄を選択。";
+"PHOTOS" = "写真";
+"No photos" = "写真なし";
+"Click to choose an album or a folder." = "クリックしてアルバムかフォルダを選択。";
+
+/* Widget/Extension/Tiles.swift */
+"Unknown tile" = "不明なタイル";
+"Week %@" = "第%@週";
+"WEATHER" = "天気";
+"No place set" = "場所未設定";
+"Reset since" = "リセット済み";
+"[short] Runs out in %@" = "%@で上限";
+"[short] Resets in %@" = "%@後リセット";
+"[short] Runs out %@" = "%@に上限";
+"[short] Resets %@" = "%@にリセット";
+"Even pace: %@%% left" = "均等なら残り %@%%";
+"PLAN LIMIT" = "上限";
+"Not reported" = "未報告";
+"[tile] No sessions" = "作業なし";
+"YOU" = "待ち";
+"WORK" = "作業";
+"%@ more" = "ほか %@ 件";
+"[tile] TOKENS" = "トークン";
+"TOKENS TODAY" = "今日のトークン";
+"Counting" = "集計中";
+"TOKENS · %lld WEEKS" = "トークン · %lld週";
+"streak %@ d" = "連続 %@ 日";
+"%@ d" = "%@ 日";
+"%lld cores" = "%lld コア";
+"nominal" = "正常";
+"fair" = "やや高温";
+"serious" = "高温";
+"critical" = "過熱";
+"thermal %@" = "熱状態 %@";
+"No reading" = "データなし";
+"%@ free of %@" = "空き %@（全 %@）";
+"LOW POWER" = "低電力";
+"No battery" = "バッテリーなし";
+"TICKER" = "相場";
+"No price yet" = "価格なし";
+
+/* Widget/Extension/Turn.swift */
+"Turn the deskdash page" = "deskdash のページ送り";
+"Page" = "ページ";
+"Widget" = "ウィジェット";
+
+/* Widget/Extension/Widgets.swift */
+"Photos" = "写真";
+"The photos page's pictures, a new one every few minutes." = "写真ページの画像。数分ごとに切り替わります。";
+"deskdash" = "deskdash ローテーション";
+"The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them, how long each stays, or to pause." = "ドックスクリーンと同じく各ページを順に表示。右クリック →「編集」で表示するページ、表示時間、一時停止を設定できます。";
+"[widget] Plan limits" = "プラン上限";
+"What is left of your plans, credits and budgets." = "プラン、クレジット、予算の残り。";
+"Agents" = "エージェント";
+"Claude Code and Codex sessions: what needs you, what is working." = "Claude Code と Codex のセッション：返信待ちと作業中。";
+"Tokens" = "トークン使用量";
+"Tokens your agents used today, this week, and every day." = "エージェントが今日・今週・毎日使ったトークン。";
+"System" = "システム";
+"This Mac's CPU, temperature, memory and storage." = "この Mac の CPU、温度、メモリ、ストレージ。";
+"Other Macs" = "他の Mac";
+"Your other Macs through a shared folder: online, load, agents, tokens today." = "共有フォルダ経由で他の Mac を表示：オンライン状況、負荷、エージェント、今日のトークン。";
+"[widget] Clock" = "時計と天気";
+"The time, the weather, and the Mac's load." = "時刻、天気、Mac の負荷。";
+"Now Playing" = "再生中";
+"What Music or Spotify is playing." = "Music または Spotify で再生中の曲。";
+"Markets" = "マーケット";
+"Stocks, funds or crypto you choose (right-click → Edit), or deskdash's Hyperliquid prices." = "選んだ株式・ファンド・暗号資産（右クリック →「編集」）、または deskdash の Hyperliquid 価格。";
+"deskdash pages" = "deskdash ローテーションページ";
+"deskdash markets" = "deskdash マーケット";
+"Pages and their order: open the deskdash Widgets app." = "ページと順序：deskdash Widgets アプリで設定します。";
+"Symbols as Yahoo Finance writes them, separated by commas." = "Yahoo Finance の表記で、カンマ区切り。";
+"Turn pages by themselves" = "自動でページ送り";
+"Each page for" = "各ページの表示時間";
+"Market symbols" = "銘柄（例：2039.HK, AAPL, BTC-USD）";
+"Interval" = "間隔";
+"30 seconds" = "30秒";
+"1 minute" = "1分";
+"2 minutes" = "2分";
+"5 minutes" = "5分";
+
+/* Widget/Host/BoardsTab.swift */
+"Board %@" = "ボード %@";
+"%@ copy" = "%@ のコピー";
+"Widget size" = "ウィジェットのサイズ";
+"No boards for this size" = "このサイズのボードはありません";
+"New Board" = "新規ボード";
+"New board" = "新規ボード";
+"Delete board" = "ボードを削除";
+"Duplicate board" = "ボードを複製";
+"Delete \"%@\"?" = "「%@」を削除しますか？";
+"Delete" = "削除";
+"Widgets showing it go back to this size's first board." = "このボードを表示しているウィジェットは、このサイズの最初のボードに戻ります。";
+"Name" = "名前";
+"Not shown, no room:" = "収まらず非表示：";
+"Click a tile to change it, or an empty cell to add one. Drag a tile onto another to move it there. Tiles fill the grid in order, each at the first place it fits." = "タイルをクリックして変更、空のセルをクリックして追加します。タイルを別のタイルにドラッグすると、その位置に移動します。タイルは順番にグリッドへ配置され、それぞれ収まる最初の位置に入ります。";
+"Right-click a Board widget → Edit to choose which board it shows." = "ボードウィジェットを右クリック →「編集」で、表示するボードを選びます。";
+"Add a tile here" = "ここにタイルを追加";
+"Add a tile at column %1$@, row %2$@" = "%2$@ 行 %1$@ 列にタイルを追加";
+"Tile %@: %@, %@" = "タイル %@：%@、%@";
+"Tile" = "タイル";
+"Size" = "サイズ";
+"Symbol: AAPL, 2330.TW, BTC… (empty: deskdash's first ticker)" = "銘柄：AAPL、2330.TW、BTC…（空欄：deskdash の最初の銘柄）";
+"Meter" = "メーター";
+"Closest to running out" = "最も上限に近い";
+"Second closest" = "2番目に近い";
+"Third closest" = "3番目に近い";
+"Earlier" = "前へ";
+"Later" = "後ろへ";
+"Remove" = "外す";
+
+/* Widget/Host/FeederService.swift */
+"Background feeder" = "バックグラウンドのフィーダー";
+"Started by" = "起動元";
+"This Mac runs the feeder from its LaunchAgent local.deskdash.widgets, installed from the source code. `scripts/build-widget.sh --remove` takes it out; the app then starts the feeder itself." = "この Mac では、ソースコードからインストールした LaunchAgent local.deskdash.widgets がフィーダーを実行しています。`scripts/build-widget.sh --remove` で削除すると、以降はアプリ自身がフィーダーを起動します。";
+"This copy of the app carries no LaunchAgent for the feeder; build it with scripts/release-widget.sh." = "このアプリにはフィーダー用の LaunchAgent が含まれていません。scripts/release-widget.sh でビルドしてください。";
+"Gather data for the widgets, at login too" = "ウィジェット用にデータを収集（ログイン時にも）";
+"Now" = "現在";
+"macOS asks you to allow it: System Settings → General → Login Items, turn on deskdash Widgets." = "macOS が許可を求めます：システム設定 → 一般 → ログイン項目で deskdash Widgets をオンにしてください。";
+"Open Login Items" = "ログイン項目を開く";
+"Without it, the widgets have nothing to show but the clock." = "オフにすると、ウィジェットには時計以外に表示できるものがありません。";
+"On, not running yet" = "オン、未実行";
+"Running: data written %@" = "実行中：データ更新 %@";
+"Needs your approval in Login Items" = "ログイン項目での許可待ち";
+"Off" = "オフ";
+
+/* Widget/Host/HostApp.swift */
+"Pages" = "ページ";
+"General" = "一般";
+"Clock & Weather" = "時計・天気";
+"Agents & Limits" = "エージェント・上限";
+"Meters" = "メーター";
+"Boards" = "ボード";
+"Macs" = "他の Mac";
+"Off, every rotating widget holds the page it shows; a click still turns it." = "オフにすると、すべてのローテーションウィジェットは表示中のページに留まります。クリックすれば引き続きページを送れます。";
+"Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once." = "ローテーションウィジェットで表示するページにチェックを入れ、ドラッグまたは矢印で順序を並べ替えます。変更はすぐに反映されます。";
+"Select All" = "すべて選択";
+"Select None" = "選択解除";
+"Default Order" = "既定の順序に戻す";
+"Move up" = "上へ";
+"Move %@ up" = "%@を上へ";
+"Move down" = "下へ";
+"Move %@ down" = "%@を下へ";
+"With none ticked, the widgets show the clock." = "何も選ばない場合、ウィジェットは時計を表示します。";
+"Whether a widget turns by itself, how long each page stays, and its own market symbols: right-click the widget → Edit." = "ウィジェットが自動でページ送りするか、各ページの表示時間、そのウィジェット独自の銘柄：ウィジェットを右クリック →「編集」。";
+"Language" = "言語";
+"Same as macOS" = "macOS に合わせる";
+"24-hour clock" = "24時間表示";
+"These are deskdash's settings on this Mac, apart from the dock screen's. deskdash never keeps the screen awake or plays sounds here: the Mac's own settings decide." = "これらはこの Mac での deskdash の設定で、ドックスクリーン側とは別です。ここでの deskdash は画面を点灯したままにすることも音を鳴らすこともなく、Mac 本体の設定に従います。";
+"Show the config file" = "設定ファイルを Finder で表示";
+"Place" = "場所";
+"None" = "未設定";
+"Search for a city" = "都市を検索";
+"Search" = "検索";
+"Clock" = "時計";
+"Time zone" = "タイムゾーン";
+"This Mac's" = "この Mac に合わせる";
+"The place's" = "場所に合わせる";
+"Weather" = "天気";
+"Temperature" = "温度の単位";
+"Pictures from" = "写真の取得元";
+"Album in Photos" = "「写真」のアルバム";
+"[off] None" = "使用しない";
+"Photos access is off for deskdash Widgets: System Settings → Privacy & Security → Photos." = "deskdash Widgets に「写真」へのアクセス権がありません：システム設定 → プライバシーとセキュリティ → 写真。";
+"Or a folder" = "またはフォルダ";
+"Choose…" = "選択…";
+"An album, if one is chosen, comes first." = "アルバムを選んだ場合は、アルバムが優先されます。";
+"Showing them" = "表示方法";
+"New picture every" = "切り替え間隔";
+"%@ min" = "%@ 分";
+"Shuffle" = "シャッフル";
+"Symbols" = "銘柄";
+"e.g. 2039.HK, AAPL, 0050.TW, BTC-USD" = "例：2039.HK, AAPL, 0050.TW, BTC-USD";
+"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices." = "Yahoo Finance の表記で、カンマ区切り：香港 2039.HK、台湾 2330.TW、米国 AAPL、暗号資産 BTC-USD。ウィジェットやマーケットページの「編集」で銘柄が空の場合に使われます。ここも空にすると、deskdash の Hyperliquid の暗号資産価格を表示します。";
+"List idle sessions where there is room" = "空きがあれば待機中のセッションも表示";
+"Leave out idle ones after" = "待機中を非表示にするまで";
+"%@ h" = "%@ 時間";
+"A finished one shows DONE for" = "完了したセッションに「完了」を表示する時間";
+"Plan limits" = "プラン上限";
+"Tokens counted" = "トークンの集計対象";
+
+/* Widget/Host/MacsTab.swift */
+"Shared folder" = "共有フォルダ";
+"Folder" = "フォルダ";
+"None: off" = "未設定：オフ";
+"Use iCloud Drive" = "iCloud Drive を使う";
+"Stop sharing" = "共有を停止";
+"iCloud Drive is off on this Mac: System Settings → Apple Account → iCloud → iCloud Drive. Or choose a folder another sync shares (Dropbox, Syncthing, a NAS share)." = "この Mac では iCloud Drive がオフです：システム設定 → Apple アカウント → iCloud → iCloud Drive。または、別の同期サービスが共有しているフォルダ（Dropbox、Syncthing、NAS 共有）を選びます。";
+"Each Mac writes a small status file into this folder and reads the others'. Choose the same folder on each Mac: one your own sync already shares between them. Nothing goes anywhere else." = "各 Mac がこのフォルダに小さなステータスファイルを書き込み、他の Mac のファイルを読みます。各 Mac で同じフォルダを選んでください。Mac 間で自分の同期サービスがすでに共有しているものです。それ以外の場所にデータは送られません。";
+"macOS asks once before deskdash may read iCloud Drive (for this app, and for deskdash Feeder, which runs in the background). That question is for the person at this Mac: answer it here." = "macOS は deskdash が iCloud Drive を読み取ってよいか一度確認します（このアプリと、バックグラウンドで動く deskdash Feeder のそれぞれ）。この確認はこの Mac の前にいる人向けです。ここで回答してください。";
+"Write this Mac's status into the folder" = "この Mac のステータスをフォルダに書き込む";
+"Include session names" = "セッション名を含める";
+"Off, the other Macs see only how many sessions need you or are working. A session's title and its project's name can say what you are working on, and the file goes wherever the folder syncs." = "オフの場合、他の Mac には返信待ちや作業中のセッション数だけが見えます。セッションのタイトルやプロジェクト名から作業内容が分かることがあり、ファイルはフォルダの同期先すべてに届きます。";
+"Macs found" = "見つかった Mac";
+"Choose a folder first." = "先にフォルダを選んでください。";
+"The folder cannot be read: it is not there, or macOS has not let this app read it yet." = "フォルダを読み取れません：存在しないか、macOS がこのアプリの読み取りをまだ許可していません。";
+"coming from iCloud" = "iCloud からダウンロード中";
+"No Mac has written here yet. A Mac writes within a minute of its folder being set." = "まだ書き込んだ Mac はありません。フォルダを設定すると、1分以内に書き込まれます。";
+"Not heard from in 30 days: left off the widgets. Delete its file to forget it." = "30日間連絡のない Mac はウィジェットに表示されません。そのファイルを削除すると忘れられます。";
+"Look again" = "再読み込み";
+"offline, last wrote %@" = "オフライン、最終書き込み：%@";
+"online, wrote %@" = "オンライン、書き込み：%@";
+"Could not make the folder in iCloud Drive: %@" = "iCloud Drive にフォルダを作成できませんでした：%@";
+"A folder your Macs already share" = "Mac 間ですでに共有しているフォルダ";
+"iCloud Drive" = "iCloud Drive";
+"just now" = "たった今";
+
+/* Widget/Host/MetersTab.swift */
+"File meters/%@" = "ファイル meters/%@";
+"Built in: Claude (status line or desktop app)" = "内蔵：Claude（ステータスラインまたはデスクトップアプリ）";
+"Built in: ChatGPT, from Codex's logs" = "内蔵：ChatGPT（Codex のログから）";
+"A file in meters/" = "meters/ 内のファイル";
+"under a minute" = "1分未満";
+"Never reported a time" = "報告時刻なし";
+"Nothing new since: likely unused since then, so the figure is as it was." = "それ以降の更新なし：おそらくその後使われておらず、数値は当時のままです。";
+"Nothing new since: is the script that writes it still running?" = "それ以降の更新なし：これを書き込むスクリプトはまだ動いていますか？";
+"Every meter the limits widgets can show, grouped as they show them. Hide, order and rename them here; a group's small-size meter is the one the small widget, the medium cards and the clock show. Changes apply at once." = "ウィジェットで表示できるすべてのメーターを、表示どおりのグループで一覧にします。ここで非表示、並べ替え、名前変更ができます。グループの「小サイズ表示」のメーターは、小ウィジェット、中カード、時計ページに表示されるものです。変更はすぐに反映されます。";
+"Add Your Own…" = "自分のメーターを追加…";
+"Show the Meters Folder" = "メーターのフォルダを Finder で表示";
+"Show All" = "すべて表示";
+"No meters yet" = "メーターなし";
+"Claude's and ChatGPT's limits appear once they have been used on this Mac; anything else, as a file you write (Add Your Own…)." = "Claude と ChatGPT の上限は、この Mac で使うと表示されます。それ以外は、自分で書いたファイルとして追加します（「自分のメーターを追加…」）。";
+"deskdash isn't running on this Mac yet, so there is nothing to list." = "deskdash がこの Mac でまだ動いていないため、一覧にできる項目がありません。";
+"Show this group" = "このグループを表示";
+"The header on the widgets; empty keeps \"%@\"" = "ウィジェット上の見出し。空欄なら「%@」のまま";
+"Small sizes show" = "小サイズ表示";
+"The tightest" = "最も逼迫したもの";
+"Move the group up" = "グループを上へ";
+"Move the group down" = "グループを下へ";
+"[meters tab] %@ left" = "残り %@";
+"small sizes" = "小サイズ";
+"The small widget, the medium cards and the clock show this one" = "小ウィジェット、中カード、時計ページにはこれが表示されます";
+"Add your own meter" = "自分のメーターを追加";
+"A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. deskdash never sees your keys: your script calls your provider and writes only the numbers." = "メーターとは、減っていく、または増えていくのを見守る一つの数値です：前払いクレジット、月間予算、プランの時間枠など。Claude と ChatGPT 以外は、あなたのスクリプトがタイマーでこのフォルダに書き込む小さな JSON ファイルです。deskdash があなたのキーを見ることはありません：スクリプトがプロバイダを呼び出し、数値だけを書き込みます。";
+"The three kinds" = "3つの種類";
+"a share used of a period that resets: value is the percent USED (0-100)." = "リセットされる期間のうち使った割合：value は使用済みの割合（0〜100）。";
+"an amount left that only goes down until topped up: value is what is LEFT; limit (optional) is what it started from." = "チャージするまで減る一方の残高：value は残り、limit（省略可）は最初の量。";
+"an amount spent against a ceiling: value is what is SPENT; limit is the budget." = "上限に対する支出：value は支出済みの額、limit は予算。";
+"Other fields, all optional" = "その他のフィールド（すべて省略可）";
+"id (default: the file's name), name (the header), label, unit (\"USD\", \"credits\", \"%\"), resetsAt and windowSeconds (when the period ends and how long it is: gives the even-pace tick and \"runs out\"), updatedAt (when the numbers were true), group (meters with the same group share a header), plan, warnBelow and critBelow (amber and red below these amounts left)." = "id（既定：ファイル名）、name（見出し）、label、unit（\"USD\"、\"credits\"、\"%\"）、resetsAt と windowSeconds（期間の終了時刻と長さ：均等ペースの目盛りと「上限到達」の算出に使用）、updatedAt（数値が正しかった時刻）、group（同じ group のメーターは見出しを共有）、plan、warnBelow と critBelow（残りがこの量を下回ると黄色・赤）。";
+"An example" = "例";
+"Copy the Example" = "例をコピー";
+"Rules" = "ルール";
+"Write to a temporary file in the same folder, then rename it over the old one (mv does), so deskdash never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file." = "同じフォルダ内の一時ファイルに書き込んでから、古いファイルの上に名前変更で置き換えてください（mv がそうです）。deskdash が書きかけのファイルを読むことがなくなります。小さく保ち（64 KB 未満、50メーターまで）、毎回 updatedAt を更新して古い数値が古く見えるようにします。id は変えないでください。Claude と ChatGPT のもの（claude-…、chatgpt-…）は使用済みです。ファイルにキーを入れないでください。メーターを削除するには、そのファイルを削除します。";
+"Check it" = "確認";
+"This tab lists every meter found, with where it came from and when it last reported. In Terminal, deskdash meters prints what the widget makes of each file and what is wrong with it." = "このタブには見つかったすべてのメーターと、その出所、最終報告時刻が表示されます。ターミナルで deskdash meters を実行すると、ウィジェットが各ファイルをどう解釈したかと問題点が出力されます。";
+"Ready-made scripts" = "用意済みのスクリプト";
+"The repository's examples/meters/ has scripts for OpenRouter credits and the Anthropic and OpenAI API's cost this month, each reading your key from your Keychain, with a LaunchAgent to run one every 15 minutes. They have not been tried against real accounts yet: see each script's header. The full description is docs/meters.md in the repository." = "リポジトリの examples/meters/ には、OpenRouter のクレジットと、Anthropic および OpenAI API の今月の費用のスクリプトがあります。いずれもキーをキーチェーンから読み取り、15分ごとに実行する LaunchAgent が付いています。実際のアカウントではまだ試していません：各スクリプトの冒頭を参照してください。詳しい説明はリポジトリの docs/meters.md にあります。";
+"Done" = "完了";
+
+/* Widget/Host/Welcome.swift */
+"This copy of the app carries no %@. From a source checkout, use the script in hooks/ there." = "このアプリには %@ が含まれていません。ソースのチェックアウトからの場合は、そこの hooks/ にあるスクリプトを使ってください。";
+"Copied. The script is in place: %@" = "コピーしました。スクリプトの場所：%@";
+"What deskdash found on this Mac" = "deskdash がこの Mac で見つけたもの";
+"Weather and clock" = "天気と時計";
+"Put a widget on the desktop" = "ウィジェットをデスクトップに置く";
+"Keep the widgets fed" = "ウィジェットにデータを届ける";
+"Welcome to deskdash Widgets" = "deskdash Widgets へようこそ";
+"Skip the welcome" = "ガイドをスキップ";
+"Back" = "戻る";
+"Next" = "次へ";
+"Step %@ of %@" = "ステップ %@ / %@";
+"Turn off what the widgets should leave out. deskdash looked only at whether these folders and apps exist." = "ウィジェットに出したくないものはオフにしてください。deskdash は、これらのフォルダとアプリがあるかどうかだけを見ています。";
+"in a terminal" = "ターミナル";
+"in the Claude app" = "Claude アプリ";
+"sessions, tokens, plan limits" = "セッション、トークン、プラン上限";
+"tokens" = "トークン";
+"Now playing" = "再生中";
+" and " = "と";
+"a page while something plays" = "再生中に表示されるページ";
+"Battery" = "バッテリー";
+"The clock page shows it in place of the disk." = "時計ページでは、ディスクの代わりに表示されます。";
+"Nothing to set" = "設定不要";
+"Clock, weather, system, markets, photos" = "時計、天気、システム、マーケット、写真";
+"Need nothing installed: worth having on their own." = "何もインストールしなくても、単独で使う価値があります。";
+"Not found: %@. Each shows up here once it has run on this Mac." = "見つかりません：%@。この Mac で一度実行されると、ここに表示されます。";
+"[list separator], " = "、";
+"Each tool reports its plan's limits its own way. deskdash never signs in anywhere and never reads a key." = "ツールごとにプランの上限の報告方法が異なります。deskdash はどこにもサインインせず、キーも読み取りません。";
+"Codex reports its own limits after every reply. Nothing to set up." = "Codex は返信のたびに自分の上限を報告します。設定は不要です。";
+"Neither was found on this Mac. Their limits show once one of them runs here." = "この Mac ではどちらも見つかりませんでした。どちらかをここで実行すると、上限が表示されます。";
+"Other providers" = "その他のプロバイダ";
+"Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and deskdash shows it." = "ほかの場所のクレジットや予算（OpenRouter、API アカウント）：自分の小さなスクリプトでファイルを書き出せば、deskdash が表示します。";
+"Open Meters: add your own" = "「メーター」を開く：自分で追加";
+"Claude Code in a terminal" = "ターミナルの Claude Code";
+"Its status line is deskdash's: the limits arrive with Claude Code's replies." = "ステータスラインはすでに deskdash のものです：上限は Claude Code の返信とともに届きます。";
+"Claude Code passes its limits to a status line. Add this line inside the outer braces of ~/.claude/settings.json; they arrive after the next reply." = "Claude Code はステータスラインに上限を渡します。~/.claude/settings.json の一番外側の波括弧の中にこの行を追加してください。次の返信後に届きます。";
+"deskdash leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in deskdash's own folder." = "deskdash は Claude Code の設定には手を触れません：カンマが1つ欠けるだけで読み込めなくなるためです。「コピー」を押すと、この行が実行するスクリプトも deskdash 自身のフォルダに置かれます。";
+"Your status line (%@) keeps working: deskdash's runs it after itself and shows its line." = "既存のステータスライン（%@）は引き続き動作します：deskdash のものがその後に実行し、その出力を表示します。";
+"The script needs jq: macOS 15 and later have it; on macOS 14, install it with Homebrew." = "このスクリプトには jq が必要です：macOS 15 以降には内蔵されています。macOS 14 では Homebrew でインストールしてください。";
+"Claude Code in the Claude app" = "Claude アプリの Claude Code";
+"The app runs no status line, but Claude in it can read the app's usage card. Paste this into ~/.claude/CLAUDE.md, and Claude passes the limits on as you work, at most every 15 minutes (a little of your plan each time)." = "アプリはステータスラインを実行しませんが、その中の Claude はアプリの使用量カードを読めます。これを ~/.claude/CLAUDE.md に貼り付けると、作業中に Claude が上限を渡してくれます（最大15分に1回、そのたびにプランを少し消費します）。";
+"deskdash never edits that file: it is yours, and Claude reads all of it in every session." = "deskdash がそのファイルを編集することはありません：それはあなたのもので、Claude はセッションのたびに全体を読みます。";
+"Copy" = "コピー";
+"For the weather on the clock page. Optional: without a place, the clock shows no weather." = "時計ページの天気用です。任意：場所がなければ、時計に天気は表示されません。";
+"None yet" = "未設定";
+"Searching sends the name you type to Open-Meteo's free city search; the weather comes from Open-Meteo too." = "検索では、入力した名前が Open-Meteo の無料の都市検索に送られます。天気も Open-Meteo から取得します。";
+"Sample deskdash widgets on a desktop" = "デスクトップ上の deskdash ウィジェットの例";
+"1. Right-click an empty part of the desktop → Edit Widgets." = "1. デスクトップの空いている場所を右クリック →「ウィジェットを編集」。";
+"2. Search for \"deskdash\"." = "2. 「deskdash」を検索。";
+"3. Drag a widget onto the desktop, in the size you like." = "3. 好きなサイズのウィジェットをデスクトップにドラッグ。";
+"deskdash (rotating)" = "deskdash ローテーション";
+"Turns through the pages ticked in the Pages tab; click its left or right half to turn it yourself." = "「ページ」タブでチェックしたページを順に表示します。左半分か右半分をクリックすると、自分でページを送れます。";
+"Tiles of your choosing, in any size: compose it in the Boards tab, pick it with right-click → Edit." = "好きなタイルを好きなサイズで：「ボード」タブで組み立て、右クリック →「編集」で選びます。";
+"The widgets draw what a small background program, deskdash's feeder, gathers on this Mac. Without it they have nothing to show and say \"deskdash isn't running\"." = "ウィジェットは、バックグラウンドで動く小さなプログラム（deskdash のフィーダー）がこの Mac で集めたものを表示します。これがないと表示するものがなく、「deskdash は実行されていません」と表示されます。";
+"Running" = "実行中";
+"It wrote the widgets' data %@. Nothing to do." = "ウィジェットのデータを %@ に書き込みました。操作は不要です。";
+"On, starting" = "オン、起動中";
+"The first data arrives within a minute." = "最初のデータは1分以内に届きます。";
+"Check again" = "もう一度確認";
+"Waiting for your approval" = "許可待ち";
+"macOS asks you to allow it: in Login Items, turn on deskdash Widgets." = "macOS が許可を求めます：ログイン項目で deskdash Widgets をオンにしてください。";
+"Turn it on: it starts now and at every login, and macOS lists it in Login Items." = "オンにすると今すぐ起動し、ログインのたびに起動します。macOS はログイン項目に表示します。";
+"Turn On" = "オンにする";
+"Run by scripts/build-widget.sh" = "scripts/build-widget.sh で実行";
+"This Mac starts the feeder from the LaunchAgent the build script installed. Nothing to do." = "この Mac は、ビルドスクリプトがインストールした LaunchAgent からフィーダーを起動します。操作は不要です。";
+"Not in this copy" = "このアプリには含まれていません";
+"This copy of the app carries no feeder. Install a released copy, or build from source with scripts/build-widget.sh." = "このアプリにはフィーダーが含まれていません。リリース版をインストールするか、scripts/build-widget.sh でソースからビルドしてください。";
+"General → Background feeder turns it off again." = "「一般」→「バックグラウンドのフィーダー」で再びオフにできます。";
+"Show the Welcome Again" = "ガイドをもう一度表示";
+
+/* Sources/deskdash/WidgetFeed.swift */
+"Clock and weather" = "時計と天気";
+
+/* Sources/deskdash/Meter.swift */
+"LEFT 5H" = "残り5時間";
+"LEFT WEEK" = "今週残り";
+"[limits] %1$@ WEEK" = "%2$@ 今週残り";
+
+/* Sources/deskdash/WidgetBoards.swift */
+"Small" = "小";
+"Medium" = "中";
+"Large" = "大";
+"Extra Large" = "特大";
+"Date" = "日付";
+"Plan limit" = "プラン上限";
+"Agents at a glance" = "エージェント概況";
+"Agent sessions" = "エージェント一覧";
+"Tokens today" = "今日のトークン";
+"Token heatmap" = "トークンのヒートマップ";
+"CPU" = "CPU";
+"GPU" = "GPU";
+"Memory" = "メモリ";
+"Storage" = "ストレージ";
+"Network" = "ネットワーク";
+"[tile] Temperature" = "温度";
+"Ticker" = "相場";
+"Photo" = "写真";
+"Empty" = "空白";
+"AI usage" = "AI使用量";
+"Everything small" = "少しずつ全部";
+"5H" = "5時間";
+"WEEK" = "今週";
+"%1$@ WEEK" = "%2$@ 今週";

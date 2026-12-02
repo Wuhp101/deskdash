@@ -338,14 +338,16 @@ final class MeterAdapterTests: XCTestCase {
                 XCTAssertEqual(c.ids, [], c.name)
                 continue
             }
-            let meters = Meter.adapt(file.limits, models: file.models, chinese: false)
+            WordsTests.speak("en")
+            let meters = Meter.adapt(file.limits, models: file.models)
             XCTAssertEqual(meters.map(\.id), c.ids, c.name)
             XCTAssertEqual(meters.map { $0.label ?? "" }, c.labels, c.name)
             XCTAssertTrue(meters.allSatisfy { $0.group == "claude" && $0.name == "Claude" && $0.kind == .window }, c.name)
             XCTAssertEqual(meters.first?.plan, c.plan, c.name)
         }
         let desktop = Meter.claudeFile(Data(cases[0].json.utf8))!
-        let m = Meter.adapt(desktop.limits, models: desktop.models, chinese: true)
+        WordsTests.speak("zh-Hant")
+        let m = Meter.adapt(desktop.limits, models: desktop.models)
         XCTAssertEqual(m.map { $0.label ?? "" }, ["本週剩餘", "Fable 本週剩餘"])
         XCTAssertEqual(m[0].value, 54)
         XCTAssertEqual(m[0].windowSeconds, 7 * day)
@@ -359,25 +361,27 @@ final class MeterAdapterTests: XCTestCase {
                                  models: [.init(name: "Fable", window: .init(used: 80, resetsAt: now + 3.3 * day, length: 7 * day))])
         let codex = AgentLimits(kind: .codex, plan: "plus", session: nil,
                                 week: UsageWindow(used: 99, resetsAt: now + day, length: 7 * day), updated: now - 900)
-        struct Case { let limits: AgentLimits; let chinese: Bool; let ids: [String]; let labels: [String]; let group: String; let name: String }
+        struct Case { let limits: AgentLimits; let language: String; let ids: [String]; let labels: [String]; let group: String; let name: String }
         let cases = [
-            Case(limits: claude, chinese: false, ids: ["claude-5h", "claude-week", "claude-week-fable"],
+            Case(limits: claude, language: "en", ids: ["claude-5h", "claude-week", "claude-week-fable"],
                  labels: ["LEFT 5H", "LEFT WEEK", "FABLE WEEK"], group: "claude", name: "Claude"),
-            Case(limits: codex, chinese: true, ids: ["chatgpt-week"], labels: ["本週剩餘"], group: "chatgpt", name: "ChatGPT · Codex"),
+            Case(limits: codex, language: "zh-Hant", ids: ["chatgpt-week"], labels: ["本週剩餘"], group: "chatgpt", name: "ChatGPT · Codex"),
         ]
         for c in cases {
-            let meters = c.limits.meters(chinese: c.chinese)
+            WordsTests.speak(c.language)
+            let meters = c.limits.meters()
             XCTAssertEqual(meters.map(\.id), c.ids)
             XCTAssertEqual(meters.map { $0.label ?? "" }, c.labels)
             XCTAssertTrue(meters.allSatisfy { $0.group == c.group && $0.name == c.name && $0.plan == c.limits.plan })
             XCTAssertTrue(meters.allSatisfy { $0.updatedAt == c.limits.updated })
         }
         // The same reading as the dock screen's page gives the window.
-        let week = claude.meters(chinese: false)[1].reading(at: now)
+        WordsTests.speak("en")
+        let week = claude.meters()[1].reading(at: now)
         XCTAssertEqual(week.left! * 100, claude.week!.left, accuracy: 1e-9)
         // The dock's page estimates from now; a meter from the report, 40 s earlier: within a minute of each other.
         XCTAssertEqual(week.runsOut!.timeIntervalSince(claude.week!.runsOut(now)!), 0, accuracy: 60)
-        XCTAssertEqual(codex.meters(chinese: false)[0].reading(at: now).level, .critical)
+        XCTAssertEqual(codex.meters()[0].reading(at: now).level, .critical)
     }
 
     /// The readers themselves, on made-up files: Claude's limits file with its model weeks, and a Codex session log.
@@ -401,7 +405,8 @@ final class MeterAdapterTests: XCTestCase {
         cfg.codex = codexHome.path
         let found = await LimitsReader(cfg).read()
         XCTAssertEqual(found.map(\.kind), [.claude, .codex])
-        let meters = found.flatMap { $0.meters(chinese: false) }
+        WordsTests.speak("en")
+        let meters = found.flatMap { $0.meters() }
         XCTAssertEqual(meters.map(\.id), ["claude-week", "claude-week-fable", "chatgpt-5h", "chatgpt-week"])
         XCTAssertEqual(meters.map(\.value), [54, 76, 12, 30])
         XCTAssertEqual(meters[2].windowSeconds, 5 * hour)

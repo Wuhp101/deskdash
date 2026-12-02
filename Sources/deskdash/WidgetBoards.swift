@@ -41,12 +41,12 @@ enum BoardSize: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    func name(chinese: Bool) -> String {
+    var name: String {
         switch self {
-        case .small: chinese ? "小" : "Small"
-        case .medium: chinese ? "中" : "Medium"
-        case .large: chinese ? "大" : "Large"
-        case .extraLarge: chinese ? "特大" : "Extra Large"
+        case .small: Words.t("Small")
+        case .medium: Words.t("Medium")
+        case .large: Words.t("Large")
+        case .extraLarge: Words.t("Extra Large")
         }
     }
 }
@@ -98,8 +98,8 @@ struct BoardTile: Codable, Equatable, Sendable {
 /// What kinds of tile there are: their names and the spans each one can draw itself at.
 struct BoardTileKind: Sendable {
     let id: String
-    let en: String
-    let zh: String
+    /// In the chosen language (Words.swift): `all` is made again each time it is asked for, so it follows a change.
+    let name: String
     let symbol: String  // an SF Symbol, for the app's grid
     let spans: [BoardSpan]
     /// What its argument is, if it takes one.
@@ -107,39 +107,37 @@ struct BoardTileKind: Sendable {
 
     enum Argument: Sendable { case symbol, meter }
 
-    func name(chinese: Bool) -> String { chinese ? zh : en }
-
-    static let all: [BoardTileKind] = {
+    static var all: [BoardTileKind] {
         func s(_ c: Int, _ r: Int) -> BoardSpan { BoardSpan(c, r) }
         return [
-            .init(id: "clock", en: "Clock", zh: "時鐘", symbol: "clock", spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 1), s(4, 2)], argument: nil),
-            .init(id: "date", en: "Date", zh: "日期", symbol: "calendar", spans: [s(1, 1), s(2, 1)], argument: nil),
-            .init(id: "weather", en: "Weather", zh: "天氣", symbol: "cloud.sun", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
-            .init(id: "meter", en: "Plan limit", zh: "額度", symbol: "gauge.with.dots.needle.33percent",
+            .init(id: "clock", name: Words.t("Clock"), symbol: "clock", spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 1), s(4, 2)], argument: nil),
+            .init(id: "date", name: Words.t("Date"), symbol: "calendar", spans: [s(1, 1), s(2, 1)], argument: nil),
+            .init(id: "weather", name: Words.t("Weather"), symbol: "cloud.sun", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "meter", name: Words.t("Plan limit"), symbol: "gauge.with.dots.needle.33percent",
                   spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 1)], argument: .meter),
-            .init(id: "agents-summary", en: "Agents at a glance", zh: "代理概況", symbol: "person.2",
+            .init(id: "agents-summary", name: Words.t("Agents at a glance"), symbol: "person.2",
                   spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
-            .init(id: "agent-list", en: "Agent sessions", zh: "代理清單", symbol: "list.bullet.rectangle",
+            .init(id: "agent-list", name: Words.t("Agent sessions"), symbol: "list.bullet.rectangle",
                   spans: [s(2, 2), s(4, 1), s(4, 2), s(4, 4)], argument: nil),
-            .init(id: "tokens-today", en: "Tokens today", zh: "今日 Token", symbol: "number", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
-            .init(id: "tokens-heatmap", en: "Token heatmap", zh: "Token 熱度圖", symbol: "square.grid.3x3.fill",
+            .init(id: "tokens-today", name: Words.t("Tokens today"), symbol: "number", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "tokens-heatmap", name: Words.t("Token heatmap"), symbol: "square.grid.3x3.fill",
                   spans: [s(2, 1), s(2, 2), s(4, 1), s(4, 2)], argument: nil),
-            .init(id: "cpu", en: "CPU", zh: "CPU", symbol: "cpu", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
-            .init(id: "gpu", en: "GPU", zh: "GPU", symbol: "square.stack.3d.up", spans: [s(1, 1), s(2, 1)], argument: nil),
-            .init(id: "memory", en: "Memory", zh: "記憶體", symbol: "memorychip", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
-            .init(id: "storage", en: "Storage", zh: "儲存空間", symbol: "internaldrive", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
-            .init(id: "battery", en: "Battery", zh: "電池", symbol: "battery.75percent", spans: [s(1, 1), s(2, 1)], argument: nil),
-            .init(id: "network", en: "Network", zh: "網路", symbol: "arrow.up.arrow.down", spans: [s(1, 1), s(2, 1)], argument: nil),
-            .init(id: "temperature", en: "Temperature", zh: "溫度", symbol: "thermometer.medium",
+            .init(id: "cpu", name: Words.t("CPU"), symbol: "cpu", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "gpu", name: Words.t("GPU"), symbol: "square.stack.3d.up", spans: [s(1, 1), s(2, 1)], argument: nil),
+            .init(id: "memory", name: Words.t("Memory"), symbol: "memorychip", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "storage", name: Words.t("Storage"), symbol: "internaldrive", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "battery", name: Words.t("Battery"), symbol: "battery.75percent", spans: [s(1, 1), s(2, 1)], argument: nil),
+            .init(id: "network", name: Words.t("Network"), symbol: "arrow.up.arrow.down", spans: [s(1, 1), s(2, 1)], argument: nil),
+            .init(id: "temperature", name: Words.t("[tile] Temperature"), symbol: "thermometer.medium",
                   spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
-            .init(id: "ticker", en: "Ticker", zh: "報價", symbol: "chart.line.uptrend.xyaxis",
+            .init(id: "ticker", name: Words.t("Ticker"), symbol: "chart.line.uptrend.xyaxis",
                   spans: [s(1, 1), s(2, 1), s(2, 2)], argument: .symbol),
-            .init(id: "now-playing", en: "Now playing", zh: "正在播放", symbol: "music.note",
+            .init(id: "now-playing", name: Words.t("Now playing"), symbol: "music.note",
                   spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 1), s(4, 2)], argument: nil),
-            .init(id: "photo", en: "Photo", zh: "照片", symbol: "photo", spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 2), s(4, 4)], argument: nil),
-            .init(id: "empty", en: "Empty", zh: "空白", symbol: "square.dashed", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "photo", name: Words.t("Photo"), symbol: "photo", spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 2), s(4, 4)], argument: nil),
+            .init(id: "empty", name: Words.t("Empty"), symbol: "square.dashed", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
         ]
-    }()
+    }
 
     static func named(_ id: String) -> BoardTileKind? { all.first { $0.id == id } }
 
@@ -265,50 +263,48 @@ struct WidgetBoards: Codable, Equatable, Sendable {
 
     /// Three boards a size, so a new Board widget is never empty: AI usage, the Mac, and a bit of everything. Stable ids
     /// ("ai-usage-medium"), so a widget that chose one keeps it once the user starts editing.
-    static let defaults: WidgetBoards = {
+    static var defaults: WidgetBoards {
         func s(_ c: Int, _ r: Int) -> BoardSpan { BoardSpan(c, r) }
-        func t(_ kind: String, _ span: BoardSpan = .unit, _ arg: String? = nil) -> BoardTile { BoardTile(kind, span, arg) }
-        func board(_ key: String, _ en: String, _ zh: String, _ size: BoardSize, _ tiles: [BoardTile]) -> WidgetBoard {
-            WidgetBoard(id: "\(key)-\(size.rawValue)", name: chinese ? zh : en, size: size, tiles: tiles)
+        func tile(_ kind: String, _ span: BoardSpan = .unit, _ arg: String? = nil) -> BoardTile { BoardTile(kind, span, arg) }
+        func board(_ key: String, _ name: String, _ size: BoardSize, _ tiles: [BoardTile]) -> WidgetBoard {
+            WidgetBoard(id: "\(key)-\(size.rawValue)", name: name, size: size, tiles: tiles)
         }
-        let ai = ("ai-usage", "AI usage", "AI 用量")
-        let system = ("system", "System", "系統")
-        let mix = ("everything", "Everything small", "各來一點")
+        let ai = ("ai-usage", Words.t("AI usage"))
+        let system = ("system", Words.t("System"))
+        let mix = ("everything", Words.t("Everything small"))
         return WidgetBoards(boards: [
-            board(ai.0, ai.1, ai.2, .small, [t("meter"), t("agents-summary"), t("tokens-today"), t("meter", .unit, "2")]),
-            board(system.0, system.1, system.2, .small, [t("cpu"), t("memory"), t("temperature"), t("storage")]),
-            board(mix.0, mix.1, mix.2, .small, [t("clock"), t("weather"), t("ticker"), t("battery")]),
+            board(ai.0, ai.1, .small, [tile("meter"), tile("agents-summary"), tile("tokens-today"), tile("meter", .unit, "2")]),
+            board(system.0, system.1, .small, [tile("cpu"), tile("memory"), tile("temperature"), tile("storage")]),
+            board(mix.0, mix.1, .small, [tile("clock"), tile("weather"), tile("ticker"), tile("battery")]),
 
-            board(ai.0, ai.1, ai.2, .medium, [t("meter", s(2, 1)), t("agents-summary", s(2, 1)), t("tokens-today"),
-                                               t("meter", .unit, "2"), t("tokens-heatmap", s(2, 1))]),
-            board(system.0, system.1, system.2, .medium, [t("cpu", s(2, 1)), t("memory", s(2, 1)), t("temperature"), t("gpu"),
-                                                          t("storage"), t("network")]),
-            board(mix.0, mix.1, mix.2, .medium, [t("clock", s(2, 1)), t("weather"), t("ticker"), t("meter"), t("agents-summary"),
-                                                 t("tokens-today"), t("battery")]),
+            board(ai.0, ai.1, .medium, [tile("meter", s(2, 1)), tile("agents-summary", s(2, 1)), tile("tokens-today"),
+                                        tile("meter", .unit, "2"), tile("tokens-heatmap", s(2, 1))]),
+            board(system.0, system.1, .medium, [tile("cpu", s(2, 1)), tile("memory", s(2, 1)), tile("temperature"), tile("gpu"),
+                                                tile("storage"), tile("network")]),
+            board(mix.0, mix.1, .medium, [tile("clock", s(2, 1)), tile("weather"), tile("ticker"), tile("meter"), tile("agents-summary"),
+                                          tile("tokens-today"), tile("battery")]),
 
-            board(ai.0, ai.1, ai.2, .large, [t("meter", s(2, 2)), t("agents-summary", s(2, 1)), t("tokens-today", s(2, 1)),
-                                              t("agent-list", s(4, 1)), t("tokens-heatmap", s(4, 1))]),
-            board(system.0, system.1, system.2, .large, [t("cpu", s(2, 1)), t("memory", s(2, 1)), t("temperature", s(2, 1)), t("gpu", s(2, 1)),
-                                                         t("storage", s(2, 2)), t("network"), t("battery"), t("now-playing", s(2, 1))]),
-            board(mix.0, mix.1, mix.2, .large, [t("clock", s(2, 1)), t("weather", s(2, 1)), t("meter"), t("agents-summary"),
-                                                t("tokens-today"), t("ticker"), t("cpu"), t("memory"), t("battery"), t("network"),
-                                                t("now-playing", s(4, 1))]),
+            board(ai.0, ai.1, .large, [tile("meter", s(2, 2)), tile("agents-summary", s(2, 1)), tile("tokens-today", s(2, 1)),
+                                       tile("agent-list", s(4, 1)), tile("tokens-heatmap", s(4, 1))]),
+            board(system.0, system.1, .large, [tile("cpu", s(2, 1)), tile("memory", s(2, 1)), tile("temperature", s(2, 1)), tile("gpu", s(2, 1)),
+                                               tile("storage", s(2, 2)), tile("network"), tile("battery"), tile("now-playing", s(2, 1))]),
+            board(mix.0, mix.1, .large, [tile("clock", s(2, 1)), tile("weather", s(2, 1)), tile("meter"), tile("agents-summary"),
+                                         tile("tokens-today"), tile("ticker"), tile("cpu"), tile("memory"), tile("battery"), tile("network"),
+                                         tile("now-playing", s(4, 1))]),
 
-            board(ai.0, ai.1, ai.2, .extraLarge, [t("meter", s(2, 2)), t("agent-list", s(4, 2)), t("tokens-today", s(2, 2)),
-                                                   t("meter", s(2, 1), "2"), t("meter", s(2, 1), "3"),
-                                                   t("tokens-heatmap", s(4, 2)), t("agents-summary", s(2, 1)), t("clock", s(2, 1))]),
-            board(system.0, system.1, system.2, .extraLarge, [t("cpu", s(2, 2)), t("memory", s(2, 2)), t("temperature", s(2, 2)),
-                                                              t("storage", s(2, 2)), t("now-playing", s(4, 2)), t("gpu", s(2, 1)),
-                                                              t("network", s(2, 1)), t("battery", s(2, 1)), t("clock", s(2, 1))]),
-            board(mix.0, mix.1, mix.2, .extraLarge, [t("clock", s(2, 1)), t("date"), t("weather"), t("meter"), t("meter", .unit, "2"),
-                                                     t("agents-summary"), t("tokens-today"), t("cpu"), t("memory"), t("temperature"),
-                                                     t("storage"), t("battery"), t("network"), t("ticker"), t("ticker", .unit, "ETH"),
-                                                     t("now-playing", s(4, 1)), t("tokens-heatmap", s(4, 1)), t("gpu"), t("ticker", .unit, "SOL"),
-                                                     t("photo", s(2, 1)), t("agent-list", s(4, 1))]),
+            board(ai.0, ai.1, .extraLarge, [tile("meter", s(2, 2)), tile("agent-list", s(4, 2)), tile("tokens-today", s(2, 2)),
+                                            tile("meter", s(2, 1), "2"), tile("meter", s(2, 1), "3"),
+                                            tile("tokens-heatmap", s(4, 2)), tile("agents-summary", s(2, 1)), tile("clock", s(2, 1))]),
+            board(system.0, system.1, .extraLarge, [tile("cpu", s(2, 2)), tile("memory", s(2, 2)), tile("temperature", s(2, 2)),
+                                                    tile("storage", s(2, 2)), tile("now-playing", s(4, 2)), tile("gpu", s(2, 1)),
+                                                    tile("network", s(2, 1)), tile("battery", s(2, 1)), tile("clock", s(2, 1))]),
+            board(mix.0, mix.1, .extraLarge, [tile("clock", s(2, 1)), tile("date"), tile("weather"), tile("meter"), tile("meter", .unit, "2"),
+                                              tile("agents-summary"), tile("tokens-today"), tile("cpu"), tile("memory"), tile("temperature"),
+                                              tile("storage"), tile("battery"), tile("network"), tile("ticker"), tile("ticker", .unit, "ETH"),
+                                              tile("now-playing", s(4, 1)), tile("tokens-heatmap", s(4, 1)), tile("gpu"), tile("ticker", .unit, "SOL"),
+                                              tile("photo", s(2, 1)), tile("agent-list", s(4, 1))]),
         ])
-    }()
-
-    private static var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") ?? false }
+    }
 }
 
 // MARK: meters
@@ -320,8 +316,7 @@ struct WidgetBoards: Codable, Equatable, Sendable {
 struct BoardMeter: Equatable, Sendable {
     var id: String  // "claude.5h", "claude.week", "claude.fable", "codex.week"
     var name: String  // "CLAUDE", "CHATGPT"
-    var label: String  // "5H", "WEEK", "FABLE WEEK"
-    var labelZh: String
+    var label: String  // "5H", "WEEK", "FABLE WEEK", in the chosen language
     var left: Double  // percent left, 0...100
     /// The figure to show in place of the percent left (a balance's "$12.40"), if any.
     var figure: String? = nil
@@ -338,7 +333,7 @@ struct BoardMeter: Equatable, Sendable {
                 let label = m.label ?? ""
                 // A balance or a budget shows its amount; without a limit there is no share, and the bar stays full.
                 let figure: String? = m.kind == .window ? nil : Meter.amount(m.value, unit: m.unit)
-                return BoardMeter(id: m.id, name: m.name.uppercased(), label: label, labelZh: label,
+                return BoardMeter(id: m.id, name: m.name.uppercased(), label: label,
                                   left: (reading.left ?? 1) * 100, figure: figure, resetsAt: reading.meter.resetsAt,
                                   length: m.kind == .balance ? 0 : m.windowSeconds ?? 0, updated: m.updatedAt ?? now,
                                   rolled: reading.rolled)
@@ -347,18 +342,17 @@ struct BoardMeter: Equatable, Sendable {
         var out: [BoardMeter] = []
         for l in feed?.limits ?? [] {
             let name = l.kind == "codex" ? "CHATGPT" : l.kind.uppercased()
-            func add(_ key: String, _ label: String, _ zh: String, _ w: WidgetFeed.Limits.Window?) {
+            func add(_ key: String, _ label: String, _ w: WidgetFeed.Limits.Window?) {
                 guard let w else { return }
-                out.append(BoardMeter(id: "\(l.kind).\(key)", name: name, label: label, labelZh: zh,
+                out.append(BoardMeter(id: "\(l.kind).\(key)", name: name, label: label,
                                       left: max(0, min(100, 100 - w.used)), resetsAt: w.resetsAt, length: w.length,
                                       updated: l.updated))
             }
-            add("5h", "5H", "5 小時", l.session)
-            add("week", "WEEK", "本週", l.week)
+            add("5h", Words.t("5H"), l.session)
+            add("week", Words.t("WEEK"), l.week)
             if l.kind == "claude" {
                 for m in claudeModels() {
-                    out.append(BoardMeter(id: "claude.\(m.name.lowercased())", name: name, label: "\(m.name.uppercased()) WEEK",
-                                          labelZh: "\(m.name) 本週", left: max(0, min(100, 100 - m.used)), resetsAt: m.resetsAt,
+                    out.append(BoardMeter(id: "claude.\(m.name.lowercased())", name: name, label: Words.t("%1$@ WEEK", m.name.uppercased(), m.name), left: max(0, min(100, 100 - m.used)), resetsAt: m.resetsAt,
                                           length: 7 * 86400, updated: l.updated))
                 }
             }

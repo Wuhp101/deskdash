@@ -77,7 +77,7 @@ struct TileView: View {
         case "ticker": TickerTile(market: entry.quote(tile.argument), symbol: tile.argument ?? "", shape: shape)
         case "now-playing": NowPlayingTile(track: feed.track, cover: entry.base.cover, shape: shape, size: inner)
         case "photo": PhotoTile(photo: entry.base.photo, taken: feed.photo?.taken, locale: feed.locale, shape: shape)
-        default: TileQuiet(title: tile.kind.uppercased(), message: Words.t("Unknown tile", "不認得的格子"), shape: shape)
+        default: TileQuiet(title: tile.kind.uppercased(), message: Words.t("Unknown tile"), shape: shape)
         }
     }
 }
@@ -97,7 +97,7 @@ struct TileCaption: View {
     var body: some View {
         Text(text)
             .font(.dash(size, .heavy))
-            .kerning(Words.chinese ? 0 : 0.8)
+            .kerning(Words.spacedCapitals ? 0.8 : 0)
             .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
@@ -253,7 +253,7 @@ struct DateTile: View {
                         TileCaption(text(.dateTime.weekday(.wide)).uppercased(), color: red, size: 10)
                         Text(text(.dateTime.month(.wide).year()))
                             .font(.dash(13, .semibold)).foregroundStyle(Palette.text).lineLimit(1).minimumScaleFactor(0.8)
-                        Text(Words.t("Week \(week)", "第 \(week) 週"))
+                        Text(Words.t("Week %@", week))
                             .font(.dash(11, .medium)).foregroundStyle(Palette.secondary).lineLimit(1)
                     }
                 }
@@ -326,7 +326,7 @@ struct WeatherTile: View {
             .monospacedDigit()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            TileQuiet(title: Words.t("WEATHER", "天氣"), message: Words.t("No place set", "沒有設定地點"), shape: shape)
+            TileQuiet(title: Words.t("WEATHER"), message: Words.t("No place set"), shape: shape)
         }
     }
 
@@ -379,21 +379,22 @@ extension BoardMeter {
         left < 10 ? Palette.down : left < 20 || runsOut(now) != nil ? Palette.waiting : Palette.up
     }
 
-    var title: String { Words.chinese ? labelZh : label }
+    var title: String { label }
 
     /// "Resets in 1h 42m", "Runs out Fri 14:00".
     func note(_ now: Date, short: Bool = false) -> String? {
-        if rolled { return Words.t("Reset since", "已重置") }
+        if rolled { return Words.t("Reset since") }
         let out = runsOut(now)
         guard let date = out ?? resetsAt else { return nil }
         let wait = date.timeIntervalSince(now)
-        let at = date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-        let when = wait < 86400 ? Words.duration(wait) : at
-        if Words.chinese {
-            return out != nil ? (wait < 86400 ? "約 \(when)後用完" : "約\(when)用完") : (wait < 86400 ? "\(when)後重置" : "\(when)重置")
+        let at = date.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(Words.timeLocale))
+        if wait < 86400 {
+            let span = Words.duration(wait)
+            if short { return out != nil ? Words.t("[short] Runs out in %@", span) : Words.t("[short] Resets in %@", span) }
+            return out != nil ? Words.t("Runs out in %@", span) : Words.t("Resets in %@", span)
         }
-        if short { return (out != nil ? "out " : "") + (wait < 86400 ? "in " : "") + when }
-        return (out != nil ? "Runs out " : "Resets ") + (wait < 86400 ? "in " : "") + when
+        if short { return out != nil ? Words.t("[short] Runs out %@", at) : Words.t("[short] Resets %@", at) }
+        return out != nil ? Words.t("Runs out %@", at) : Words.t("Resets %@", at)
     }
 }
 
@@ -491,7 +492,7 @@ struct MeterTile: View {
                         if let note = m.note(now) { noteText(note, m, 11, lines: 2) }
                         if let elapsed = m.elapsed(now), !m.rolled {
                             let even = Int((100 * (1 - elapsed)).rounded())
-                            Text(Words.t("Even pace: \(even)% left", "平均速度應剩 \(even)%"))
+                            Text(Words.t("Even pace: %@%% left", even))
                                 .font(.dash(10, .medium)).foregroundStyle(Palette.idle).lineLimit(1).minimumScaleFactor(0.8)
                         }
                     }
@@ -499,7 +500,7 @@ struct MeterTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            TileQuiet(title: Words.t("PLAN LIMIT", "額度"), message: Words.t("Not reported", "沒有回報"), shape: shape)
+            TileQuiet(title: Words.t("PLAN LIMIT"), message: Words.t("Not reported"), shape: shape)
         }
     }
 
@@ -526,8 +527,8 @@ struct AgentsSummaryTile: View {
         let active = counts.filter { $0.1 > 0 }
         if active.isEmpty {
             let idle = sessions.filter { $0.state == "idle" }.count
-            TileQuiet(title: Words.t("AGENTS", "代理"),
-                      message: idle > 0 ? Words.t("\(idle) idle", "\(idle) 個閒置") : Words.t("No sessions", "沒有工作"),
+            TileQuiet(title: Words.t("AGENTS"),
+                      message: idle > 0 ? Words.t("%@ idle", idle) : Words.t("[tile] No sessions"),
                       shape: shape, symbol: "moon.zzz")
         } else {
             Group {
@@ -535,7 +536,7 @@ struct AgentsSummaryTile: View {
                 case .unit:
                     let (state, n) = active[0]
                     VStack(alignment: .leading, spacing: 0) {
-                        TileCaption(Words.t("AGENTS", "代理"))
+                        TileCaption(Words.t("AGENTS"))
                         Spacer(minLength: 0)
                         Text("\(n)").font(.dash(28)).foregroundStyle(Palette.state(state)).lineLimit(1)
                         TileCaption(Words.state(state), color: Palette.state(state))
@@ -554,7 +555,7 @@ struct AgentsSummaryTile: View {
                 default:
                     let top = sessions.filter { $0.state == active[0].0 }.max { $0.since < $1.since }
                     VStack(alignment: .leading, spacing: 6) {
-                        TileCaption(Words.t("AGENTS", "代理"), size: 10)
+                        TileCaption(Words.t("AGENTS"), size: 10)
                         ForEach(counts, id: \.0) { state, n in
                             HStack(alignment: .center, spacing: 6) {
                                 RoundedRectangle(cornerRadius: 2).fill(n > 0 ? Palette.state(state) : Palette.faint)
@@ -579,9 +580,9 @@ struct AgentsSummaryTile: View {
     /// One word a state, for three columns in 140 points.
     private func short(_ state: String) -> String {
         switch state {
-        case "waiting": Words.t("YOU", "等你")
-        case "working": Words.t("WORK", "進行")
-        default: Words.t("DONE", "完成")
+        case "waiting": Words.t("YOU")
+        case "working": Words.t("WORK")
+        default: Words.t("DONE")
         }
     }
 }
@@ -598,7 +599,7 @@ struct AgentListTile: View {
         let idle = WidgetPages.read().showIdle == false ? [] : sessions.filter { $0.state == "idle" }.sorted { $0.since > $1.since }
         let all = active + idle
         if all.isEmpty {
-            TileQuiet(title: Words.t("AGENTS", "代理"), message: Words.t("No sessions", "沒有工作"), shape: shape, symbol: "moon.zzz")
+            TileQuiet(title: Words.t("AGENTS"), message: Words.t("[tile] No sessions"), shape: shape, symbol: "moon.zzz")
         } else {
             let rowHeight: CGFloat = 30, gap: CGFloat = 8
             let fit = max(1, Int((height + gap) / (rowHeight + gap)))
@@ -612,7 +613,7 @@ struct AgentListTile: View {
                         .opacity(s.state == "idle" ? 0.55 : 1)
                 }
                 if more > 0, fit > 1 {
-                    Text(Words.t("\(all.count - shown.count) more", "還有 \(all.count - shown.count) 個"))
+                    Text(Words.t("%@ more", all.count - shown.count))
                         .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                 }
             }
@@ -667,16 +668,16 @@ struct TokensTodayTile: View {
                 switch shape {
                 case .unit:
                     VStack(alignment: .leading, spacing: 0) {
-                        TileCaption(Words.t("TOKENS", "TOKEN"))
+                        TileCaption(Words.t("[tile] TOKENS"))
                         Spacer(minLength: 0)
                         Text(Words.tokens(t.today)).font(.dash(22)).foregroundStyle(Palette.text).lineLimit(1)
                             .minimumScaleFactor(0.7)
-                        TileCaption(Words.t("TODAY", "今天"), color: Palette.idle)
+                        TileCaption(Words.t("TODAY"), color: Palette.idle)
                     }
                 case .wide, .strip:
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 0) {
-                            TileCaption(Words.t("TOKENS TODAY", "今天 TOKEN"))
+                            TileCaption(Words.t("TOKENS TODAY"))
                             Spacer(minLength: 0)
                             Text(Words.tokens(t.today)).font(.dash(28)).foregroundStyle(Palette.text).lineLimit(1).fixedSize()
                         }
@@ -701,7 +702,7 @@ struct TokensTodayTile: View {
                     }
                 default:
                     VStack(alignment: .leading, spacing: 3) {
-                        TileCaption(Words.t("TOKENS TODAY", "今天 TOKEN"), size: 10)
+                        TileCaption(Words.t("TOKENS TODAY"), size: 10)
                         Text(Words.tokens(t.today)).font(.dash(38)).foregroundStyle(Palette.text).lineLimit(1)
                         ForEach(Array(agents.prefix(3)), id: \.0) { agent, n in row(agent, n, leading: true) }
                         Spacer(minLength: 4)
@@ -711,12 +712,12 @@ struct TokensTodayTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            TileQuiet(title: "TOKENS", message: Words.t("Counting", "統計中"), shape: shape)
+            TileQuiet(title: "TOKENS", message: Words.t("Counting"), shape: shape)
         }
     }
 
     private func row(_ agent: String, _ n: Int, leading: Bool = false) -> some View {
-        let name = agent == "codex" ? "CHATGPT" : agent == "week" ? Words.t("7 DAYS", "7 天") : agent.uppercased()
+        let name = agent == "codex" ? "CHATGPT" : agent == "week" ? Words.t("7 DAYS") : agent.uppercased()
         return HStack(alignment: .firstTextBaseline, spacing: 5) {
             TileCaption(name, color: Palette.idle)
             if leading { Spacer(minLength: 4) }
@@ -750,9 +751,9 @@ struct HeatmapTile: View {
             VStack(alignment: .leading, spacing: 4) {
                 if caption {
                     HStack {
-                        TileCaption(Words.t("TOKENS · \(weeks) WEEKS", "TOKEN · \(weeks) 週"), size: 10)
+                        TileCaption(Words.t("TOKENS · %lld WEEKS", weeks), size: 10)
                         Spacer(minLength: 4)
-                        Text(Words.t("streak \(t.streak) d", "連續 \(t.streak) 天"))
+                        Text(Words.t("streak %@ d", t.streak))
                             .font(.dash(10, .semibold)).foregroundStyle(Palette.secondary).lineLimit(1)
                     }
                 }
@@ -761,9 +762,9 @@ struct HeatmapTile: View {
                     HStack(alignment: .center, spacing: 12) {
                         Heatmap(tokens: t, weeks: weeks).frame(width: CGFloat(weeks) * (cell + 3))
                         VStack(alignment: .leading, spacing: 2) {
-                            TileCaption(Words.t("TOKENS · \(weeks) WEEKS", "TOKEN · \(weeks) 週"))
-                            summary(Words.t("7 DAYS", "7 天"), Words.tokens(t.week))
-                            summary(Words.t("STREAK", "連續"), Words.t("\(t.streak) d", "\(t.streak) 天"))
+                            TileCaption(Words.t("TOKENS · %lld WEEKS", weeks))
+                            summary(Words.t("7 DAYS"), Words.tokens(t.week))
+                            summary(Words.t("STREAK"), Words.t("%@ d", t.streak))
                         }
                         Spacer(minLength: 0)
                     }
@@ -772,7 +773,7 @@ struct HeatmapTile: View {
                 }
             }
         } else {
-            TileQuiet(title: "TOKENS", message: Words.t("Counting", "統計中"), shape: shape)
+            TileQuiet(title: "TOKENS", message: Words.t("Counting"), shape: shape)
         }
     }
 }
@@ -801,22 +802,22 @@ struct GaugeTile: View {
         case "cpu":
             return Reading(title: "CPU", value: s.cpu.map { "\(Int(($0 * 100).rounded()))" } ?? "–", unit: "%", level: s.cpu,
                            color: Palette.quality(s.cpu, fair: 0.6, poor: 0.85), history: s.cpuHistory, maximum: 1,
-                           note: Words.t("load", "負載") + String(format: " %.1f · ", s.load) + Words.t("\(s.cores) cores", "\(s.cores) 核"))
+                           note: Words.t("load %@", String(format: "%.1f", s.load)) + " · " + Words.t("%lld cores", s.cores))
         case "gpu":
             guard let gpu = s.gpu else { return nil }
             return Reading(title: "GPU", value: "\(Int((gpu * 100).rounded()))", unit: "%", level: gpu,
                            color: Palette.quality(gpu, fair: 0.6, poor: 0.85), history: nil, maximum: 1, note: nil)
         case "memory":
             let color = s.pressure >= 4 ? Palette.down : s.pressure >= 2 ? Palette.waiting : Palette.up
-            return Reading(title: Words.t("MEMORY", "記憶體"), value: "\(Int((s.memory * 100).rounded()))", unit: "%", level: s.memory,
+            return Reading(title: Words.t("MEMORY"), value: "\(Int((s.memory * 100).rounded()))", unit: "%", level: s.memory,
                            color: color, history: s.memoryHistory, maximum: 1,
                            note: Words.bytes(s.memoryUsed) + " / " + Words.bytes(s.memoryTotal))
         default:
             guard let t = s.temperature else { return nil }
-            let state = [Words.t("nominal", "正常"), Words.t("fair", "偏熱"), Words.t("serious", "很熱"), Words.t("critical", "過熱")]
-            return Reading(title: Words.t("TEMP", "溫度"), value: "\(Int(t.rounded()))°", unit: "", level: t / 110,
+            let state = [Words.t("nominal"), Words.t("fair"), Words.t("serious"), Words.t("critical")]
+            return Reading(title: Words.t("TEMP"), value: "\(Int(t.rounded()))°", unit: "", level: t / 110,
                            color: Palette.quality(t, fair: 70, poor: 90), history: s.temperatureHistory, maximum: 110,
-                           note: Words.t("thermal ", "散熱 ") + state[min(3, max(0, s.thermal))])
+                           note: Words.t("thermal %@", state[min(3, max(0, s.thermal))]))
         }
     }
 
@@ -862,8 +863,8 @@ struct GaugeTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            let title = ["cpu": "CPU", "gpu": "GPU", "memory": Words.t("MEMORY", "記憶體")][kind] ?? Words.t("TEMP", "溫度")
-            TileQuiet(title: title, message: Words.t("No reading", "沒有資料"), shape: shape)
+            let title = ["cpu": "CPU", "gpu": "GPU", "memory": Words.t("MEMORY")][kind] ?? Words.t("TEMP")
+            TileQuiet(title: title, message: Words.t("No reading"), shape: shape)
         }
     }
 }
@@ -879,7 +880,7 @@ struct StorageTile: View {
                 switch shape {
                 case .unit:
                     VStack(alignment: .leading, spacing: 0) {
-                        TileCaption(Words.t("STORAGE", "儲存"))
+                        TileCaption(Words.t("STORAGE"))
                         Spacer(minLength: 0)
                         Figure(value: "\(Int((main.used * 100).rounded()))", unit: "%", size: 24, color: color)
                         FillBar(value: main.used, color: color, height: 4).padding(.top, 3)
@@ -887,30 +888,29 @@ struct StorageTile: View {
                 case .wide, .strip:
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline) {
-                            TileCaption(Words.t("STORAGE", "儲存"))
+                            TileCaption(Words.t("STORAGE"))
                             Spacer(minLength: 4)
                             Figure(value: "\(Int((main.used * 100).rounded()))", unit: "%", size: 18, color: color).fixedSize()
                         }
                         Spacer(minLength: 0)
                         FillBar(value: main.used, color: color, height: 5)
-                        Text(Words.t("\(Words.bytes(main.free)) free of \(Words.bytes(main.total))",
-                                     "剩 \(Words.bytes(main.free))，共 \(Words.bytes(main.total))"))
+                        Text(Words.t("%@ free of %@", Words.bytes(main.free), Words.bytes(main.total)))
                             .font(.dash(10, .medium)).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
                     }
                 default:
                     VStack(alignment: .leading, spacing: 8) {
-                        TileCaption(Words.t("STORAGE", "儲存"), size: 10)
+                        TileCaption(Words.t("STORAGE"), size: 10)
                         ForEach(Array(s.volumes.prefix(shape == .square ? 2 : 4).enumerated()), id: \.offset) { _, v in
                             let c = Palette.quality(v.used, fair: 0.8, poor: 0.92)
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(alignment: .firstTextBaseline) {
-                                    Text(v.isInternal ? Words.t("This Mac", "這台 Mac") : v.name)
+                                    Text(v.isInternal ? Words.t("This Mac") : v.name)
                                         .font(.dash(12)).foregroundStyle(Palette.text).lineLimit(1).minimumScaleFactor(0.8)
                                     Spacer(minLength: 4)
                                     Text(Words.percent(v.used)).font(.dash(12)).monospacedDigit().foregroundStyle(c)
                                 }
                                 FillBar(value: v.used, color: c, height: 4)
-                                Text(Words.t("\(Words.bytes(v.free)) free", "剩 \(Words.bytes(v.free))"))
+                                Text(Words.t("%@ free", Words.bytes(v.free)))
                                     .font(.dash(10, .medium)).foregroundStyle(Palette.secondary).lineLimit(1)
                             }
                         }
@@ -920,7 +920,7 @@ struct StorageTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            TileQuiet(title: Words.t("STORAGE", "儲存"), message: Words.t("No reading", "沒有資料"), shape: shape)
+            TileQuiet(title: Words.t("STORAGE"), message: Words.t("No reading"), shape: shape)
         }
     }
 }
@@ -937,7 +937,7 @@ struct BatteryTile: View {
             Group {
                 if shape == .unit {
                     VStack(alignment: .leading, spacing: 0) {
-                        TileCaption(Words.t("BATTERY", "電池"))
+                        TileCaption(Words.t("BATTERY"))
                         Spacer(minLength: 0)
                         figure
                         Text(note(b)).font(.dash(10, .medium)).foregroundStyle(Palette.secondary).lineLimit(1)
@@ -946,9 +946,9 @@ struct BatteryTile: View {
                 } else {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline) {
-                            TileCaption(Words.t("BATTERY", "電池"))
+                            TileCaption(Words.t("BATTERY"))
                             Spacer(minLength: 4)
-                            if b.lowPower { TileCaption(Words.t("LOW POWER", "低耗電"), color: Palette.waiting) }
+                            if b.lowPower { TileCaption(Words.t("LOW POWER"), color: Palette.waiting) }
                         }
                         Spacer(minLength: 0)
                         HStack(alignment: .lastTextBaseline) {
@@ -963,7 +963,7 @@ struct BatteryTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            TileQuiet(title: Words.t("BATTERY", "電池"), message: Words.t("No battery", "沒有電池"), shape: shape)
+            TileQuiet(title: Words.t("BATTERY"), message: Words.t("No battery"), shape: shape)
         }
     }
 
@@ -983,14 +983,14 @@ struct NetworkTile: View {
             Group {
                 if shape == .unit {
                     VStack(alignment: .leading, spacing: 1) {
-                        TileCaption(Words.t("NETWORK", "網路"))
+                        TileCaption(Words.t("NETWORK"))
                         Spacer(minLength: 0)
                         line("↓", s.download, Palette.working, 12)
                         line("↑", s.upload, Palette.waiting, 12)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
-                        TileCaption(Words.t("NETWORK", "網路"))
+                        TileCaption(Words.t("NETWORK"))
                         Spacer(minLength: 0)
                         HStack(spacing: 10) {
                             line("↓", s.download, Palette.working, 17).frame(maxWidth: .infinity, alignment: .leading)
@@ -1001,7 +1001,7 @@ struct NetworkTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            TileQuiet(title: Words.t("NETWORK", "網路"), message: Words.t("No reading", "沒有資料"), shape: shape)
+            TileQuiet(title: Words.t("NETWORK"), message: Words.t("No reading"), shape: shape)
         }
     }
 
@@ -1075,8 +1075,8 @@ struct TickerTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            TileQuiet(title: symbol.isEmpty ? Words.t("TICKER", "報價") : symbol.uppercased(),
-                      message: Words.t("No price yet", "還沒有報價"), shape: shape)
+            TileQuiet(title: symbol.isEmpty ? Words.t("TICKER") : symbol.uppercased(),
+                      message: Words.t("No price yet"), shape: shape)
         }
     }
 }
@@ -1135,7 +1135,7 @@ struct NowPlayingTile: View {
                     HStack(alignment: .top, spacing: 12) {
                         Cover(image: cover, size: size.height)
                         VStack(alignment: .leading, spacing: 3) {
-                            TileCaption((track.playing ? "" : Words.t("PAUSED · ", "暫停 · ")) + track.player.uppercased(), size: 10)
+                            TileCaption(track.playing ? track.player.uppercased() : Words.t("PAUSED · %@", track.player.uppercased()), size: 10)
                             Text(track.title).font(.dash(18)).foregroundStyle(Palette.text).lineLimit(2).minimumScaleFactor(0.8)
                             artist(track, 14)
                             Text(track.album).font(.dash(12, .medium)).foregroundStyle(Palette.secondary).lineLimit(1)
@@ -1153,7 +1153,7 @@ struct NowPlayingTile: View {
                 Image(systemName: "music.note").font(.system(size: 22)).foregroundStyle(Palette.faint)
             }
         } else {
-            TileQuiet(title: Words.t("NOW PLAYING", "正在播放"), message: Words.t("Nothing playing", "沒有在播放"), shape: shape,
+            TileQuiet(title: Words.t("NOW PLAYING"), message: Words.t("Nothing playing"), shape: shape,
                       symbol: "music.note")
         }
     }

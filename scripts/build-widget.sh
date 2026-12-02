@@ -98,7 +98,10 @@ cp Widget/Host/Resources/*.png "$app/Contents/Resources/"
 mkdir -p "$app/Contents/Resources/hooks"
 cp hooks/claude-statusline.sh hooks/claude-usage.sh "$app/Contents/Resources/hooks/"
 cp Widget/Extension-Info.plist "$appex/Contents/Info.plist"
-cp -R Widget/zh-Hant.lproj "$appex/Contents/Resources/"  # the widget settings' words in Chinese
+# The words, in both: the app's and the widgets' (each loads its language's table itself), and the App Intents' (the
+# widget's Edit sheet, which macOS words in its own language). The feeder reads the app's (Sources/deskdash/Words.swift).
+copy_words "$app/Contents/Resources" "$app/Contents/Info.plist"
+copy_words "$appex/Contents/Resources" "$appex/Contents/Info.plist"
 # A new build number every build: macOS caches the widget list per version, and keeps offering the old widgets otherwise.
 build=$(date +%Y%m%d%H%M%S)
 plutil -replace CFBundleVersion -string "$build" "$app/Contents/Info.plist"

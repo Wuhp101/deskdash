@@ -106,30 +106,26 @@ struct FeederSection: View {
     @ObservedObject private var feeder = FeederService.shared
 
     var body: some View {
-        Section(t("Background feeder", "背景資料程式")) {
+        Section(t("Background feeder")) {
             switch feeder.state {
             case .script:
-                LabeledContent(t("Started by", "由誰啟動"), value: "scripts/build-widget.sh")
+                LabeledContent(t("Started by"), value: "scripts/build-widget.sh")
                 Note(t("This Mac runs the feeder from its LaunchAgent local.deskdash.widgets, installed from the source "
-                       + "code. `scripts/build-widget.sh --remove` takes it out; the app then starts the feeder itself.",
-                       "這台 Mac 的資料程式由原始碼安裝的 LaunchAgent（local.deskdash.widgets）啟動。"
-                       + "執行 scripts/build-widget.sh --remove 移除它之後，改由這個 App 自己啟動。"))
+                       + "code. `scripts/build-widget.sh --remove` takes it out; the app then starts the feeder itself."))
             case .missing:
-                Note(t("This copy of the app carries no LaunchAgent for the feeder; build it with scripts/release-widget.sh.",
-                       "這份 App 沒有附資料程式的 LaunchAgent，請用 scripts/release-widget.sh 建置。"))
+                Note(t("This copy of the app carries no LaunchAgent for the feeder; build it with scripts/release-widget.sh."))
             default:
-                Toggle(t("Gather data for the widgets, at login too", "為小工具收集資料（登入時也啟動）"),
+                Toggle(t("Gather data for the widgets, at login too"),
                        isOn: Binding(get: { feeder.state == .on || feeder.state == .needsApproval },
                                      set: { feeder.set(on: $0) }))
-                LabeledContent(t("Now", "目前"), value: status)
+                LabeledContent(t("Now"), value: status)
                 if feeder.state == .needsApproval {
                     HStack {
-                        Note(t("macOS asks you to allow it: System Settings → General → Login Items, turn on deskdash Widgets.",
-                               "macOS 需要你允許：系統設定 → 一般 → 登入項目，打開 deskdash Widgets。"))
-                        Button(t("Open Login Items", "打開登入項目")) { SMAppService.openSystemSettingsLoginItems() }
+                        Note(t("macOS asks you to allow it: System Settings → General → Login Items, turn on deskdash Widgets."))
+                        Button(t("Open Login Items")) { SMAppService.openSystemSettingsLoginItems() }
                     }
                 }
-                Note(t("Without it, the widgets have nothing to show but the clock.", "關掉後，小工具除了時鐘之外沒有資料可顯示。"))
+                Note(t("Without it, the widgets have nothing to show but the clock."))
             }
             if let problem = feeder.problem { Note(problem) }
         }
@@ -141,12 +137,12 @@ struct FeederSection: View {
         switch feeder.state {
         case .on:
             guard let last = feeder.lastFeed, Date().timeIntervalSince(last) < 600 else {
-                return t("On, not running yet", "已開啟，尚未執行")
+                return t("On, not running yet")
             }
             let ago = RelativeDateTimeFormatter().localizedString(for: last, relativeTo: Date())
-            return t("Running: data written \(ago)", "執行中：資料更新於\(ago)")
-        case .needsApproval: return t("Needs your approval in Login Items", "等你在「登入項目」允許")
-        default: return t("Off", "關閉")
+            return t("Running: data written %@", ago)
+        case .needsApproval: return t("Needs your approval in Login Items")
+        default: return t("Off")
         }
     }
 }

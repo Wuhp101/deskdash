@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- English plurals: the counts' "one" and "other" forms. A language with other forms (few, many...) lists them;
+     one with a single form (Chinese, Japanese) needs no .stringsdict: its Localizable.strings has the key. -->
+<plist version="1.0">
+<dict>
+    <key>%lld days</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld day</string>
+            <key>other</key><string>%lld days</string>
+        </dict>
+    </dict>
+    <key>%lld cores</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld core</string>
+            <key>other</key><string>%lld cores</string>
+        </dict>
+    </dict>
+    <key>TOKENS · %lld WEEKS</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>TOKENS · %lld WEEK</string>
+            <key>other</key><string>TOKENS · %lld WEEKS</string>
+        </dict>
+    </dict>
+    <key>%@ · %lld tiles</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%1$@ · %2$#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%2$lld tile</string>
+            <key>other</key><string>%2$lld tiles</string>
+        </dict>
+    </dict>
+</dict>
+</plist>

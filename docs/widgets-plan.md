@@ -240,6 +240,38 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
 
 ## State
 
+- 2026-12-02, phase 6 (Words), branch `widget-words` from `desktop-widget`:
+  - Changed: one lookup for the widgets, the app, the feeder and the shared files, `Sources/deskdash/Words.swift`
+    (English text as keys, `[context]` keys where one English text needs two translations, English fallback,
+    positional format arguments, plurals from `.stringsdict`; each process loads its language's `.lproj` by path, so it
+    works in the sandboxed extension, the feeder helper and the snapshot tools). Tables in `Widget/Words/`: `en` (and
+    its plurals), `zh-Hant` (every Chinese text as it was), `ja` (machine-drafted, marked so, waiting for a native
+    speaker). `feed.json` carries `language`, with `chinese` still written beside it for widget builds from before;
+    the app follows config `language` or macOS; the General tab offers every table. Glued phrases became sentence
+    templates ("High %@°", "Runs out %@"); dates and numbers format in the chosen language's locale (the system's own
+    when it is the same language, so the owner's 12/24-hour and region choices stay). The build scripts copy every
+    table into the app and the extension (`copy_words` in `scripts/widget-sources.sh`; `CFBundleLocalizations` set
+    from the folders); `scripts/build.sh` puts them in `deskdash.app` for the dock dashboard's feeder.
+    `docs/translating.md` says how to add a language. A fix on the way: English limits notes showed a Chinese weekday
+    when macOS ran in Chinese ("Runs out 週五 07:14"); now "Runs out Fri 07:14".
+  - Verified: `swift build -c release`; `swift test` (38 tests; `WordsTests` fails on a key in code missing from a
+    table, a table key no code uses, placeholders that do not match, and checks lookup, plurals, language matching
+    and old/new feeds); `deskdash config --config config.example.json` prints an empty object; both swiftc targets
+    built as `build-widget.sh` does and the app laid out in `.build/widget-check/` (not signed, not installed): the
+    tables are in the app's and the extension's Resources, and the same `Words.swift` run from the app, the extension
+    and the feeder helper's places finds them and answers in all three languages. Snapshots, with the clock pinned,
+    of every page and board, the Macs page (0, 3 offline, 4), no feed, empty, stale, the welcome's steps and every
+    tab, in each language: the Chinese renders are byte-identical to the renders from before the change, except where
+    the old tool read the real clock or the real limits file (empty states, the no-feed limits widget) and the Photos
+    tab's "access is off" note (this binary's Photos permission); English differs only in the date notes above.
+    Japanese: nothing clipped beyond what English already does; the tab names were shortened to fit
+    (`ページ`, `時計・天気`, `エージェント・上限`); `welcome-widgets-ja.png` added.
+  - Not verified: the widgets installed on the desktop (no `build-widget.sh` run); the Edit sheet's words, which macOS
+    picks by its own language; the Japanese wording (needs a native speaker); `release-widget.sh` (only `sh -n`).
+  - Found, not fixed (before this phase too): the settings window's tab row is wider than its 620-point window in
+    English (the first and last tabs are cut in renders); the AI-usage board's large meter tile shows "$12...." in
+    every language.
+
 - 2026-12-02, third integration: `desktop-widget` now also holds phase 3 (`widget-first-run`: the welcome, detection,
   deep links, empty states) and phase 7 (`widget-macs`: `RemoteStatus`, `Config.share`, publishing from the feeder and
   the dock dashboard, the Macs page, widget and tab, `deskdash share`). Verified on the merged tree: `swift build -c
@@ -253,7 +285,8 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
   it needs this branch pushed, then `git switch desktop-widget`, `scripts/build.sh`, a restart of `local.deskdash`, and
   `share` in its `config.json`), so reading another Mac's real file, iCloud placeholders and sync delay are untried;
   the welcome and the new tabs clicked in the installed app; deep links from a widget on the desktop;
-  `SMAppService` registration. Running: phase 6 (`widget-words`). Not pushed: everything after `f4a6104`.
+  `SMAppService` registration. Running: phase 6 (`widget-words`, done: see above). Not pushed: everything after
+  `f4a6104`.
 
 - 2026-12-02, second integration: `desktop-widget` (`184db5f`) now also holds phase 2 (`widget-meters-app`: the
   Meters tab, `examples/meters/`, `tokens.prices`, the stale-report note) and phase 4 (`widget-board`: the Board

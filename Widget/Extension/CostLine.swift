@@ -38,11 +38,11 @@ struct CostLine: View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             if caption {
                 let covered = cost.agents.map { $0 == "codex" ? "CHATGPT" : $0.uppercased() }.joined(separator: "+")
-                Caption(Words.t("EST. COST", "估計花費") + (partial ? " · " + covered : ""), size: size * 0.65)
+                Caption(Words.t("EST. COST") + (partial ? " · " + covered : ""), size: size * 0.65)
             }
             Text("≈" + Self.usd(cost.today)).font(.dash(size)).foregroundStyle(Palette.text)
-            Text(words ? Words.t("today · \(Self.usd(cost.month)) this month", "今天・本月 \(Self.usd(cost.month))")
-                 : Words.t("· \(Self.usd(cost.month)) mo", "・本月 \(Self.usd(cost.month))"))
+            Text(words ? Words.t("today · %@ this month", Self.usd(cost.month))
+                 : Words.t("· %@ mo", Self.usd(cost.month)))
                 .font(.dash(size * 0.85, .semibold)).foregroundStyle(Palette.secondary)
         }
         .fixedSize()

@@ -14,7 +14,8 @@ extension WidgetFamily {
 
 extension WidgetFeed {
     var zone: TimeZone { timeZone.flatMap(TimeZone.init(identifier:)) ?? .current }
-    var locale: Locale { Locale(identifier: chinese ? "zh-Hant-TW" : "en-GB") }
+    /// Dates and numbers in the words' language (its table's "@locale"), not the Mac's.
+    var locale: Locale { Words.locale }
 }
 
 // MARK: clock
@@ -205,9 +206,9 @@ struct WeatherRange: View {
     var stacked = false
 
     var body: some View {
-        let range = [weather.high.map { Words.t("High ", "最高 ") + "\(Int($0.rounded()))°" },
-                     weather.low.map { Words.t("Low ", "最低 ") + "\(Int($0.rounded()))°" }].compactMap { $0 }
-        let rain = weather.rainChance.map { Words.t("Rain ", "降雨 ") + "\(Int($0.rounded()))%" }
+        let range = [weather.high.map { Words.t("High %@°", Int($0.rounded())) },
+                     weather.low.map { Words.t("Low %@°", Int($0.rounded())) }].compactMap { $0 }
+        let rain = weather.rainChance.map { Words.t("Rain %@%%", Int($0.rounded())) }
         Group {
             if stacked {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -240,16 +241,16 @@ struct StatsStrip: View {
                 stat("GPU", Words.percent(gpu), Palette.quality(gpu, fair: 0.6, poor: 0.85), gpu, fig)
             }
             if let t = system.temperature {
-                stat(Words.t("TEMP", "溫度"), "\(Int(t.rounded()))°", Palette.quality(t, fair: 70, poor: 90), t / 110, fig)
+                stat(Words.t("TEMP"), "\(Int(t.rounded()))°", Palette.quality(t, fair: 70, poor: 90), t / 110, fig)
             }
-            stat(Words.t("RAM", "記憶體"), Words.percent(system.memory),
+            stat(Words.t("RAM"), Words.percent(system.memory),
                  system.pressure >= 4 ? Palette.down : system.pressure >= 2 ? Palette.waiting : Palette.up, system.memory, fig)
             if let v = system.volumes.first(where: { $0.isInternal }) ?? system.volumes.first {
-                stat(Words.t("DISK", "儲存"), Words.percent(v.used), Palette.quality(v.used, fair: 0.8, poor: 0.92), v.used, fig)
+                stat(Words.t("DISK"), Words.percent(v.used), Palette.quality(v.used, fair: 0.8, poor: 0.92), v.used, fig)
             }
             if big {
                 VStack(alignment: .leading, spacing: 3) {
-                    Caption(Words.t("NETWORK", "網路"), size: 10)
+                    Caption(Words.t("NETWORK"), size: 10)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("↓ " + Words.rate(system.download))
                         Text("↑ " + Words.rate(system.upload))
@@ -302,10 +303,10 @@ enum BatteryStyle {
 
     /// "Charging", "On power", or "3 h 20 min left".
     static func note(_ b: WidgetFeed.Battery) -> String {
-        if b.charging { return Words.t("charging", "充電中") }
-        if b.onPower { return Words.t("on power", "接上電源") }
-        if let m = b.minutesLeft { return Words.t("\(Words.duration(Double(m) * 60)) left", "剩 \(Words.duration(Double(m) * 60))") }
-        return Words.t("on battery", "使用電池")
+        if b.charging { return Words.t("charging") }
+        if b.onPower { return Words.t("on power") }
+        if let m = b.minutesLeft { return Words.t("%@ left", Words.duration(Double(m) * 60)) }
+        return Words.t("on battery")
     }
 }
 
@@ -400,7 +401,7 @@ struct MusicPage: View {
                 layout {
                     Cover(image: entry.cover, size: cover)
                     VStack(alignment: .leading, spacing: 4) {
-                        Caption((track.playing ? "" : Words.t("PAUSED · ", "暫停 · ")) + track.player.uppercased())
+                        Caption(track.playing ? track.player.uppercased() : Words.t("PAUSED · %@", track.player.uppercased()))
                         Text(track.title)
                             .font(.dash(family == .systemExtraLarge ? 34 : 20))
                             .foregroundStyle(Palette.text)
@@ -420,8 +421,8 @@ struct MusicPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         } else {
-            Quiet(title: Words.t("NOW PLAYING", "正在播放"), message: Words.t("Nothing playing", "沒有在播放"),
-                  symbol: "music.note", hint: Words.t("Play something in Music or Spotify.", "在 Music 或 Spotify 播放音樂就會出現。"))
+            Quiet(title: Words.t("NOW PLAYING"), message: Words.t("Nothing playing"),
+                  symbol: "music.note", hint: Words.t("Play something in Music or Spotify."))
         }
     }
 }
@@ -463,10 +464,9 @@ struct AgentsPage: View {
             .sorted { (Self.order[$0.state] ?? 9, $1.since) < (Self.order[$1.state] ?? 9, $0.since) }
         let idle = feed.sessions.count - active.count
         if active.isEmpty {
-            Quiet(title: Words.t("AGENTS", "代理"),
-                  message: idle > 0 ? Words.t("\(idle) idle", "\(idle) 個閒置") : Words.t("No sessions", "沒有工作階段"),
-                  symbol: "moon.zzz", hint: Words.t("Claude Code and Codex sessions show here as they run.",
-                                                    "Claude Code 和 Codex 的工作執行時會列在這裡。"))
+            Quiet(title: Words.t("AGENTS"),
+                  message: idle > 0 ? Words.t("%@ idle", idle) : Words.t("No sessions"),
+                  symbol: "moon.zzz", hint: Words.t("Claude Code and Codex sessions show here as they run."))
         } else if family.isSmall {
             small(active, idle: idle)
         } else {
@@ -493,8 +493,8 @@ struct AgentsPage: View {
                 Spacer(minLength: 0)
                 if hidden > 0 {
                     let hiddenIdle = idleOnes.count - shown.filter { $0.state == "idle" }.count
-                    Text(hiddenIdle == hidden ? Words.t("\(hidden) more idle", "還有 \(hidden) 個閒置")
-                         : Words.t("\(hidden) more, \(hiddenIdle) of them idle", "還有 \(hidden) 個，其中 \(hiddenIdle) 個閒置"))
+                    Text(hiddenIdle == hidden ? Words.t("%@ more idle", hidden)
+                         : Words.t("%@ more, %@ of them idle", hidden, hiddenIdle))
                         .font(.dash(11, .medium))
                         .foregroundStyle(Palette.secondary)
                 }
@@ -507,7 +507,7 @@ struct AgentsPage: View {
         let top = active[0]
         let same = active.filter { $0.state == top.state }.count
         return VStack(alignment: .leading, spacing: 3) {
-            Caption(Words.t("AGENTS", "代理"))
+            Caption(Words.t("AGENTS"))
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(same)").font(.dash(44)).foregroundStyle(Palette.state(top.state))
@@ -516,7 +516,7 @@ struct AgentsPage: View {
             Text(top.name).font(.dash(13)).foregroundStyle(Palette.text).lineLimit(2)
             let others = active.count - same
             if others > 0 {
-                Text(Words.t("+\(others) more", "另有 \(others) 個"))
+                Text(Words.t("+%@ more", others))
                     .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
             }
         }
@@ -566,27 +566,27 @@ struct TokensPage: View {
                 switch family {
                 case .systemSmall:
                     VStack(alignment: .leading, spacing: 2) {
-                        Caption(Words.t("TODAY", "今天"))
+                        Caption(Words.t("TODAY"))
                         Figure(value: Words.tokens(t.today), size: 42)
                         if let cost = t.cost { CostLine(tokens: t, cost: cost, size: 12, compact: true) }
                         Spacer(minLength: 0)
-                        summary(Words.t("7 DAYS", "7 天"), Words.tokens(t.week), 13)
-                        summary(Words.t("STREAK", "連續"), Words.t("\(t.streak) days", "\(t.streak) 天"), 13)
+                        summary(Words.t("7 DAYS"), Words.tokens(t.week), 13)
+                        summary(Words.t("STREAK"), Words.t("%lld days", t.streak), 13)
                     }
                 default:
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Caption(Words.t("TODAY", "今天"))
+                            Caption(Words.t("TODAY"))
                             Figure(value: Words.tokens(t.today), size: family == .systemExtraLarge ? 76 : 54)
                             AgentTokens(tokens: t)
                             if let cost = t.cost { CostLine(tokens: t, cost: cost).padding(.top, 4) }
                         }
                         Spacer(minLength: 8)
                         VStack(alignment: .trailing, spacing: 3) {
-                            summary(Words.t("7 DAYS", "7 天"), Words.tokens(t.week), 15)
-                            summary(Words.t("30 DAYS", "30 天"), Words.tokens(t.month), 15)
-                            summary(Words.t("ALL TIME", "全部"), Words.tokens(t.allTime), 15)
-                            summary(Words.t("STREAK", "連續"), Words.t("\(t.streak) days", "\(t.streak) 天"), 15)
+                            summary(Words.t("7 DAYS"), Words.tokens(t.week), 15)
+                            summary(Words.t("30 DAYS"), Words.tokens(t.month), 15)
+                            summary(Words.t("ALL TIME"), Words.tokens(t.allTime), 15)
+                            summary(Words.t("STREAK"), Words.t("%lld days", t.streak), 15)
                         }
                         .fixedSize()
                     }
@@ -601,8 +601,8 @@ struct TokensPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            Quiet(title: Words.t("TOKENS", "Token"), message: Words.t("Counting…", "正在統計…"),
-                  symbol: "chart.bar", hint: Words.t("The first count takes about half a minute.", "第一次統計約需半分鐘。"))
+            Quiet(title: Words.t("TOKENS"), message: Words.t("Counting…"),
+                  symbol: "chart.bar", hint: Words.t("The first count takes about half a minute."))
         }
     }
 
@@ -721,8 +721,8 @@ struct SystemPage: View {
                 }
             }
         } else {
-            Quiet(title: Words.t("SYSTEM", "系統"), message: Words.t("No readings yet", "還沒有資料"), symbol: "cpu",
-                  hint: Words.t("The first readings come within seconds.", "幾秒內就會有第一筆資料。"))
+            Quiet(title: Words.t("SYSTEM"), message: Words.t("No readings yet"), symbol: "cpu",
+                  hint: Words.t("The first readings come within seconds."))
         }
     }
 
@@ -747,18 +747,18 @@ struct SystemPage: View {
 
     private func temp(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
         let c = Palette.quality(s.temperature, fair: 70, poor: 90)
-        return block(Words.t("TEMP", "溫度"), s.temperature.map { "\(Int($0.rounded()))°" } ?? "–", "", c,
+        return block(Words.t("TEMP"), s.temperature.map { "\(Int($0.rounded()))°" } ?? "–", "", c,
                      s.temperature.map { $0 / 110 }, size)
     }
 
     private func memory(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
-        block(Words.t("MEMORY", "記憶體"), "\(Int((s.memory * 100).rounded()))", "%", memoryColor(s), s.memory, size)
+        block(Words.t("MEMORY"), "\(Int((s.memory * 100).rounded()))", "%", memoryColor(s), s.memory, size)
     }
 
     private func disk(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
         let v = s.volumes.first { $0.isInternal } ?? s.volumes.first
         let used = v?.used
-        return block(Words.t("STORAGE", "儲存"), used.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%",
+        return block(Words.t("STORAGE"), used.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%",
                      Palette.quality(used, fair: 0.8, poor: 0.92), used, size)
     }
 
@@ -766,7 +766,7 @@ struct SystemPage: View {
     @ViewBuilder
     private func diskOrBattery(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
         if let b = feed.battery {
-            block(Words.t("BATTERY", "電池"), "\(Int((b.level * 100).rounded()))", b.charging ? "%⚡" : "%",
+            block(Words.t("BATTERY"), "\(Int((b.level * 100).rounded()))", b.charging ? "%⚡" : "%",
                   BatteryStyle.color(b), b.level, size)
         } else {
             disk(s, size)
@@ -790,15 +790,15 @@ struct SystemPage: View {
             ForEach(Array(s.volumes.prefix(3).enumerated()), id: \.offset) { _, v in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(v.isInternal ? Words.t("This Mac", "這台 Mac") : v.name)
+                        Text(v.isInternal ? Words.t("This Mac") : v.name)
                             .font(.dash(12)).foregroundStyle(Palette.text)
                         Spacer(minLength: 4)
-                        Text(Words.t("\(Words.bytes(v.free)) free", "剩 \(Words.bytes(v.free))"))
+                        Text(Words.t("%@ free", Words.bytes(v.free)))
                             .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                     }
                     FillBar(value: v.used, color: Palette.quality(v.used, fair: 0.8, poor: 0.92), height: 4)
                     // The panel is narrow at every size: the space used, not the volumes' names.
-                    Text(Words.t("used ", "已用 ") + Words.bytes(v.total - v.free) + " / " + Words.bytes(v.total))
+                    Text(Words.t("used %@ / %@", Words.bytes(v.total - v.free), Words.bytes(v.total)))
                         .font(.dash(10, .medium)).foregroundStyle(Palette.secondary)
                         .minimumScaleFactor(0.7)
                 }
@@ -816,8 +816,8 @@ struct SystemPage: View {
             }
             if s.diskRead != nil || s.diskWrite != nil {
                 HStack(spacing: 10) {
-                    Text(Words.t("Read ", "讀 ") + Words.rate(s.diskRead)).foregroundStyle(Palette.working)
-                    Text(Words.t("Write ", "寫 ") + Words.rate(s.diskWrite)).foregroundStyle(Palette.waiting)
+                    Text(Words.t("Read %@", Words.rate(s.diskRead))).foregroundStyle(Palette.working)
+                    Text(Words.t("Write %@", Words.rate(s.diskWrite))).foregroundStyle(Palette.waiting)
                 }
                 .font(.dash(11, .semibold))
                 .lineLimit(1)
@@ -828,14 +828,14 @@ struct SystemPage: View {
 
     /// The battery, the load and the network; in the tall sizes the busiest processes on a line of their own.
     private func footer(_ s: WidgetFeed.System) -> some View {
-        let power = feed.battery.map { [Words.t("battery", "電池") + " \(Words.percent($0.level)) " + BatteryStyle.note($0)] } ?? []
-        let first = power + [Words.t("load", "負載") + String(format: " %.1f", s.load),
+        let power = feed.battery.map { [Words.t("battery %@ %@", Words.percent($0.level), BatteryStyle.note($0))] } ?? []
+        let first = power + [Words.t("load %@", String(format: "%.1f", s.load)),
                              "↓ " + Words.rate(s.download), "↑ " + Words.rate(s.upload)]
         let top = s.top.prefix(3).map { "\($0.name) \(Int(($0.cpu * 100).rounded()))%" }
         return VStack(alignment: .leading, spacing: 2) {
             Text(first.joined(separator: " · "))
             if family.isTall, !top.isEmpty {
-                Text(Words.t("Busiest: ", "最忙：") + top.joined(separator: " · "))
+                Text(Words.t("Busiest: %@", top.joined(separator: " · ")))
             }
         }
         .font(.dash(11, .medium))
@@ -857,8 +857,8 @@ struct MarketsPage: View {
 
     var body: some View {
         if markets.isEmpty {
-            Quiet(title: Words.t("MARKETS", "市場"), message: Words.t("No prices yet", "還沒有報價"), symbol: "chart.line.uptrend.xyaxis",
-                  hint: Words.t("Click to choose symbols in deskdash Widgets.", "點一下，到 deskdash Widgets 選代號。"),
+            Quiet(title: Words.t("MARKETS"), message: Words.t("No prices yet"), symbol: "chart.line.uptrend.xyaxis",
+                  hint: Words.t("Click to choose symbols in deskdash Widgets."),
                   link: .settings(tab: "markets"))
         } else if family.isSmall {
             let m = markets[0]
@@ -920,8 +920,8 @@ struct PhotoPage: View {
 
     var body: some View {
         if entry.photo == nil {
-            Quiet(title: Words.t("PHOTOS", "照片"), message: Words.t("No photos", "沒有照片"), symbol: "photo",
-                  hint: Words.t("Click to choose an album or a folder.", "點一下，選一個相簿或資料夾。"),
+            Quiet(title: Words.t("PHOTOS"), message: Words.t("No photos"), symbol: "photo",
+                  hint: Words.t("Click to choose an album or a folder."),
                   link: .settings(tab: "photos"))
         } else {
             VStack {
