@@ -240,6 +240,21 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
 
 ## State
 
+- 2026-12-02, fourth integration: `desktop-widget` holds phase 6 (`widget-words`, fast-forwarded: strings tables in
+  `Widget/Words/`, the widgets follow `feed.language`, Japanese as a machine-drafted third language,
+  `docs/translating.md`). All seven phases are now on `desktop-widget`. Verified on the merged tree: `swift build -c
+  release`, `swift test` (38 tests), the example-config check, the snapshot tool built from the merged sources;
+  `--real` renders of limits, agents, system and tokens compared by eye with renders made just before the merge: the
+  Chinese words are unchanged. Installed with `scripts/build-widget.sh`: the three `.lproj` tables are in the
+  extension, the feed says `language: zh-Hant`, the rotating widget reloads successfully. During the install's first
+  seconds chronod refused two reloads ("Bundle version did not match") and scheduled a retry an hour on; the reload
+  the script asks for at its end, and every one after, succeeded. Worth fixing: end the old widget process before the
+  new bundle is copied in. Not verified: the Japanese wording (needs a native reader); the language picker and the
+  other new tabs clicked in the installed app; a second Mac for phase 7 (the Mac mini still has to switch to this
+  branch); `scripts/release-widget.sh` rerun since the merges; `SMAppService` registration. Pushed to `origin` up to
+  `5a24ba4`; this merge and note are not pushed. The phase worktrees under
+  `/Volumes/WUHP/Developer/Worktrees/deskdash/` are merged and can be removed.
+
 - 2026-12-02, phase 6 (Words), branch `widget-words` from `desktop-widget`:
   - Changed: one lookup for the widgets, the app, the feeder and the shared files, `Sources/deskdash/Words.swift`
     (English text as keys, `[context]` keys where one English text needs two translations, English fallback,
