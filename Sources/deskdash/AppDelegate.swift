@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private let tokens: TokensService
     private let limits: LimitsService
     private let photos: PhotosService
+    /// This Mac's status for the other Macs, only with `share.folder` set (Share.swift).
+    private let share: SharePublisher
     private let displays = DisplayManager()
     /// The dock screen's panel as deskdash last set it over DDC (`display.powerOff`).
     private var panelOff = false
@@ -54,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         tokens = TokensService(dash: dash)
         limits = LimitsService(dash: dash)
         photos = PhotosService(dash: dash)
+        share = SharePublisher(dash: dash)
         super.init()
     }
 
@@ -103,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             tokens.tick()
             limits.tick()
             photos.tick()
+            share.tick()
             if n % 5 == 0 {
                 if !options.windowed { displays.check() }
                 let silent = dash.config.alerts.sound && SystemAudio.isSilent

@@ -98,6 +98,18 @@ enum DeskDash {
             }
             RunLoop.main.add(Timer(timeInterval: 86_400, repeats: true) { _ in }, forMode: .default)
             RunLoop.main.run()
+        case .share:
+            MainActor.assumeIsolated {
+                let loaded = ConfigStore(path: options.configPath).load()
+                if let error = loaded.error { fputs("\(error)\n", stderr) }
+                L10n.apply((loaded.config ?? Config()).language)
+                _ = Task {
+                    print(await ShareReport.report(loaded.config ?? Config()))
+                    exit(0)
+                }
+            }
+            RunLoop.main.add(Timer(timeInterval: 86_400, repeats: true) { _ in }, forMode: .default)
+            RunLoop.main.run()
         case .dyson(let words):
             MainActor.assumeIsolated {
                 _ = Task { exit(await DysonSetup.main(words)) }
@@ -129,7 +141,7 @@ enum DeskDash {
 }
 
 struct Options: Sendable {
-    enum Command: Equatable, Sendable { case run, snapshot, widgets, ctl([String]), windows, displays, music, tokens, limits, meters, dyson([String]), config, help }
+    enum Command: Equatable, Sendable { case run, snapshot, widgets, ctl([String]), windows, displays, music, tokens, limits, meters, share, dyson([String]), config, help }
 
     var command = Command.run
     var configPath: String?
@@ -185,6 +197,10 @@ struct Options: Sendable {
       deskdash meters [--config FILE] [--dir DIR]
           Print every meter the limits widget would show (Claude's and Codex's windows, then each file in
           ~/.local/state/deskdash/meters/, or in DIR), and what is wrong with any file there (docs/meters.md).
+      deskdash share [--config FILE]
+          Print the status this Mac would publish into share.folder for the other Macs, and what the folder holds:
+          each other Mac, online or when last heard from, and any file that cannot be read (docs/other-macs.md).
+          Writes nothing. DESKDASH_STATE=DIR moves deskdash's state folder (the machine id, the widgets' feed).
       deskdash dyson setup | test [--host HOST]
           Connect the Dyson purifier in Terminal, as Settings → Purifier does (run it yourself: it asks for a
           password), or read its sensors once.
@@ -223,6 +239,9 @@ struct Options: Sendable {
             rest = rest.dropFirst()
         case "meters":
             o.command = .meters
+            rest = rest.dropFirst()
+        case "share":
+            o.command = .share
             rest = rest.dropFirst()
         case "dyson":
             o.command = .dyson(Array(rest.dropFirst()))

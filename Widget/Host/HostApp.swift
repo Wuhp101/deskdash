@@ -265,6 +265,7 @@ struct SettingsView: View {
         ("photos", t("Photos", "照片")), ("markets", t("Markets", "市場")), ("agents", t("Agents & Limits", "代理與額度")),
         ("meters", t("Meters", "額度項目")),
         ("boards", t("Boards", "看板")),
+        ("macs", t("Macs", "其他 Mac")),
     ]
 
     var body: some View {
@@ -284,6 +285,7 @@ struct SettingsView: View {
                 case "agents": AgentsTab(model: model)
                 case "meters": MetersTab()
                 case "boards": BoardsTab()
+                case "macs": MacsTab(model: model)
                 default: PagesTab(model: model)
                 }
             }

@@ -1,0 +1,75 @@
+# Other Macs
+
+See your other Macs on this one's desktop: whether each is online, its CPU, GPU, temperature, memory and storage, the
+agents that need you or are working there, and the tokens used there today. There is no server and no account: every
+Mac writes a small status file into a folder they all see, and reads the others' files there. Use a folder your own
+sync already shares between your Macs: iCloud Drive, Dropbox, Syncthing, or a share on your NAS.
+
+What the file holds, and where it goes, is in [privacy.md](privacy.md#other-macs-the-shared-folder).
+
+## Two Macs with deskdash Widgets
+
+On each Mac:
+
+1. Open deskdash Widgets → **Macs**.
+2. Press **Use iCloud Drive** (it makes `iCloud Drive › deskdash`), or **Choose…** a folder another sync shares.
+   Choose the same folder on every Mac. The first time, macOS asks whether deskdash Widgets may use iCloud Drive, and
+   a little later whether deskdash Feeder may: allow both, on that Mac.
+3. Give the Mac a name if its computer name is not the one you want to see. Leave **Include session names** off
+   unless you want the other Macs to see what each session is called.
+
+Within a minute each Mac writes its file, and within another the other Mac lists it under **Macs found**. Then add the
+**Other Macs** widget (right-click the desktop → Edit Widgets → deskdash). The rotating widget turns to an "Other Macs"
+page too, whenever there is another Mac in the folder; untick it in the Pages tab to leave it out.
+
+A Mac shows as offline, with when it was last heard from, once its file is more than 5 minutes old (7 for a Mac
+that says it writes only every 5 minutes: one on battery, or that nobody is looking at). A Mac whose file is over 30
+days old is left off the widgets; delete its file to forget it for good.
+
+## A Mac that runs the dock dashboard
+
+The dock screen's app (`deskdash`, without `widgets`) writes the same file but shows no other Macs. It has no Macs tab:
+set the folder in its config (`config.json` in the deskdash checkout, or the file its login service names):
+
+```json
+"share": {
+  "folder": "~/Library/Mobile Documents/com~apple~CloudDocs/deskdash",
+  "name": "Mac mini"
+}
+```
+
+It picks the change up within two seconds and writes its status once a minute while anything changes. Being a
+program started by launchd, it may be the one macOS asks about iCloud Drive: answer it at that Mac (or over Screen
+Sharing). If the folder is not there yet, it says so once in its log (`~/Library/Logs/deskdash.log`) and keeps trying;
+make the folder in Finder, or set the same folder on a Mac with deskdash Widgets first and let iCloud bring it over.
+
+## Checking it
+
+`deskdash share [--config FILE]` prints what this Mac would write and what the folder holds: each other Mac with when it
+last wrote, files still coming down from iCloud, and any file that cannot be read. It writes nothing.
+
+## Settings
+
+| Key | Default | |
+|---|---|---|
+| `share.folder` | `""` | The shared folder. `""` writes and reads nothing |
+| `share.name` | `""` | What the other Macs call this one; `""` is the computer's name |
+| `share.publish` | `true` | Write this Mac's status (reading the others' needs only the folder) |
+| `share.sessionNames` | `false` | Also send each session's name and project, not only how many are in each state |
+
+## How it works
+
+- `<folder>/<machine id>.json` is a `RemoteStatus` (`Sources/deskdash/RemoteStatus.swift`), version 1. Everything but
+  `name` and `written` is optional when read, so Macs running different versions of deskdash still see each other.
+  The machine id is derived from the Mac's hardware and kept in `~/.local/state/deskdash/machine-id`, so renaming the
+  Mac keeps its file.
+- Writing (`SharePublisher`, `Sources/deskdash/Share.swift`): atomically, only when something changed or the last write
+  is 3 minutes old, at most once a minute, once in 5 minutes on battery. While nobody looks at a laptop (its displays
+  asleep, or locked) the feeder's own work stops, but it keeps writing every 5 minutes: a Mac nobody looks at is the
+  one watched from afar. A Mac that sleeps writes nothing until it wakes.
+- Reading (`ShareReader`): the folder is listed once a minute; this Mac's own file is skipped; a file iCloud keeps only
+  as a placeholder (`.<id>.json.icloud`, or a file not downloaded yet) is asked for and read on a later pass; a file
+  that cannot be read is logged once and skipped. A sync's conflict copy ("<id> 2.json") counts once, the newer.
+- Meters across Macs: a plan is the same whichever Mac uses it, so for a meter with the same id the newest report among
+  this Mac's and the others' is shown, in this Mac's words. Another Mac's meters that this Mac does not have are not
+  added.

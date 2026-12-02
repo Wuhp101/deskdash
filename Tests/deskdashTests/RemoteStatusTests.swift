@@ -1,0 +1,285 @@
+import Foundation
+import XCTest
+
+@testable import deskdash
+
+// Table-driven cases for other Macs (Sources/deskdash/RemoteStatus.swift; docs/other-macs.md): decoding a status file
+// of every vintage, the offline rule, the names a synced folder holds, one pass over a folder, and meters across Macs.
+// Every Mac, number and name here is made up.
+
+private let now = Date(timeIntervalSince1970: 1_800_000_000)
+private let ms = 1_800_000_000_000  // `now` as the files write it
+
+private func mac(_ id: String, _ name: String = "Mac", age: TimeInterval = 0, every: Double? = nil, meters: [Meter]? = nil)
+    -> RemoteStatus {
+    RemoteStatus(id: id, name: name, written: now - age, every: every, meters: meters)
+}
+
+private func window(_ id: String, _ used: Double, updated: TimeInterval?, plan: String? = nil, label: String? = nil,
+                    kind: Meter.Kind = .window) -> Meter {
+    Meter(id: id, name: "Claude", label: label, kind: kind, value: used, limit: nil, unit: "%", resetsAt: now + 3600,
+          windowSeconds: 604800, updatedAt: updated.map { now + $0 }, group: "claude", plan: plan, warnBelow: nil,
+          critBelow: nil)
+}
+
+final class RemoteStatusDecodingTests: XCTestCase {
+    struct Case {
+        let name: String
+        let json: String
+        /// nil: the file is not a status at all.
+        let decodes: Bool
+        var check: ((RemoteStatus) -> Void)? = nil
+    }
+
+    func testDecoding() {
+        let system = #""system":{"cpu":0.31,"cores":10,"load":2.1,"temperature":48,"thermal":0,"memoryUsed":9e9,"memoryTotal":16e9,"pressure":1,"swapUsed":0,"volumes":[{"name":"Macintosh HD","isInternal":true,"total":5e11,"free":2e11}],"cpuHistory":[0.1,null,0.3],"memoryHistory":[],"temperatureHistory":[],"top":[]}"#
+        let cases: [Case] = [
+            Case(name: "everything, version 1",
+                 json: #"{"version":1,"id":"a1","name":"Studio Mac","written":\#(ms),"every":60,\#(system),"battery":{"level":0.5,"charging":true,"onPower":true,"lowPower":false},"agents":{"waiting":1,"working":2,"done":0,"idle":3},"sessions":[{"kind":"claude","name":"Fix it","project":"web","state":"waiting","since":\#(ms)}],"tokens":{"today":1200,"week":9000,"byAgent":{"claude":1200},"weekByAgent":{"claude":8000,"codex":1000}},"meters":[{"id":"claude-week","name":"Claude","kind":"window","value":40,"updatedAt":\#(ms)}]}"#,
+                 decodes: true) { m in
+                XCTAssertEqual(m.id, "a1")
+                XCTAssertEqual(m.name, "Studio Mac")
+                XCTAssertEqual(m.written, now)
+                XCTAssertEqual(m.every, 60)
+                XCTAssertEqual(m.system?.cpu, 0.31)
+                XCTAssertEqual(m.system?.cpuHistory, [0.1, nil, 0.3])
+                XCTAssertEqual(m.battery?.charging, true)
+                XCTAssertEqual(m.agents, RemoteStatus.Agents(waiting: 1, working: 2, done: 0, idle: 3))
+                XCTAssertEqual(m.sessions?.first?.name, "Fix it")
+                XCTAssertEqual(m.tokens?.weekByAgent["codex"], 1000)
+                XCTAssertEqual(m.meters?.all.first?.updatedAt, now)
+            },
+            Case(name: "only what is required", json: #"{"name":"Mac mini","written":\#(ms)}"#, decodes: true) { m in
+                XCTAssertEqual(m.version, 1)
+                XCTAssertEqual(m.id, "")  // the folder's reader takes it from the file's name
+                XCTAssertNil(m.system)
+                XCTAssertNil(m.agents)
+                XCTAssertNil(m.tokens)
+                XCTAssertNil(m.meters)
+                XCTAssertNil(m.every)
+            },
+            Case(name: "a newer deskdash's file: unknown parts ignored",
+                 json: #"{"version":3,"id":"b2","name":"Office iMac","written":\#(ms),"gpuCores":40,"agents":{"waiting":2,"blocked":5},"tokens":{"today":5,"cost":1.2}}"#,
+                 decodes: true) { m in
+                XCTAssertEqual(m.version, 3)
+                XCTAssertEqual(m.agents?.waiting, 2)
+                XCTAssertEqual(m.agents?.working, 0)
+                XCTAssertEqual(m.tokens?.today, 5)
+                XCTAssertEqual(m.tokens?.week, 0)
+            },
+            Case(name: "a part of another shape is left out, not the file",
+                 json: #"{"name":"Mac","written":\#(ms),"system":{"cpu":"high"},"battery":[1],"agents":{"waiting":2}}"#,
+                 decodes: true) { m in
+                XCTAssertNil(m.system)
+                XCTAssertNil(m.battery)
+                XCTAssertEqual(m.agents?.waiting, 2)
+            },
+            Case(name: "a meter this build cannot read is skipped",
+                 json: #"{"name":"Mac","written":\#(ms),"meters":[{"id":"x","kind":"gauge"},{"id":"or","name":"OpenRouter","kind":"balance","value":3}]}"#,
+                 decodes: true) { m in
+                XCTAssertEqual(m.meters?.all.map(\.id), ["or"])
+            },
+            Case(name: "no name", json: #"{"id":"c","written":\#(ms)}"#, decodes: false),
+            Case(name: "no time", json: #"{"id":"c","name":"Mac"}"#, decodes: false),
+            Case(name: "time as text", json: #"{"name":"Mac","written":"yesterday"}"#, decodes: false),
+            Case(name: "an array", json: #"[{"name":"Mac","written":\#(ms)}]"#, decodes: false),
+            Case(name: "not JSON", json: "Mac", decodes: false),
+        ]
+        let decoder = RemoteStatus.coder().1
+        for c in cases {
+            let decoded = try? decoder.decode(RemoteStatus.self, from: Data(c.json.utf8))
+            XCTAssertEqual(decoded != nil, c.decodes, c.name)
+            if let decoded { c.check?(decoded) }
+        }
+    }
+
+    func testRoundTrip() throws {
+        var status = mac("a1", "Studio Mac", every: 300, meters: [window("claude-week", 40, updated: -60)])
+        status.agents = .init(waiting: 1, working: 2)
+        status.tokens = .init(today: 10, week: 70, byAgent: ["claude": 10], weekByAgent: ["claude": 70])
+        let (encoder, decoder) = RemoteStatus.coder()
+        XCTAssertEqual(try decoder.decode(RemoteStatus.self, from: encoder.encode(status)), status)
+        // Two writes of the same numbers are the same status, whenever they were written.
+        var later = status
+        later.written += 60
+        XCTAssertTrue(later.sameAs(status))
+        later.agents?.waiting = 0
+        XCTAssertFalse(later.sameAs(status))
+    }
+
+    func testFeedWithRemotes() throws {
+        // A feed from before other Macs decodes with none; one with them reads back alike, and older widget builds
+        // simply do not know the key.
+        let old = #"{"version":1,"written":\#(ms),"chinese":false,"use24h":true,"pages":[],"sessions":[],"markets":[],"limits":[]}"#
+        let (encoder, decoder) = WidgetFeed.coder()
+        XCTAssertNil(try decoder.decode(WidgetFeed.self, from: Data(old.utf8)).remotes)
+        var feed = WidgetFeed()
+        feed.written = now
+        feed.remotes = [mac("a1", "Studio Mac"), mac("b2", "Office iMac", age: 600)]
+        XCTAssertEqual(try decoder.decode(WidgetFeed.self, from: encoder.encode(feed)), feed)
+    }
+
+    func testConfig() throws {
+        let decoder = JSONDecoder()
+        decoder.allowsJSON5 = true
+        let none = try decoder.decode(Config.self, from: Data("{}".utf8)).share
+        XCTAssertEqual(none, Config.Share())
+        XCTAssertEqual(none.folder, "")  // off until a folder is set
+        XCTAssertTrue(none.publish)
+        XCTAssertFalse(none.sessionNames)
+        let some = try decoder.decode(Config.self, from: Data(#"{"share":{"folder":"~/Sync/deskdash"}}"#.utf8)).share
+        XCTAssertEqual(some.folder, "~/Sync/deskdash")
+        XCTAssertTrue(some.publish)
+        XCTAssertEqual(some.name, "")
+    }
+}
+
+final class RemoteFolderTests: XCTestCase {
+    func testOffline() {
+        // (how long ago it was written, the interval its writer gave, offline?)
+        let cases: [(TimeInterval, Double?, Bool)] = [
+            (0, nil, false),
+            (299, nil, false),
+            (300, nil, false),  // older than five minutes is offline; five exactly is not yet
+            (301, nil, true),
+            (360, 60, true),  // six minutes
+            (301, 60, true),
+            (400, 300, false),  // a Mac on battery writes every 5 minutes: 2 more minutes of grace
+            (420, 300, false),
+            (421, 300, true),
+            (-120, nil, false),  // its clock runs ahead of this one
+            (40 * 86400, nil, true),
+        ]
+        for (age, every, offline) in cases {
+            XCTAssertEqual(mac("x", age: age, every: every).offline(at: now), offline, "\(age) s old, every \(every ?? 0)")
+        }
+    }
+
+    func testNames() {
+        let cases: [(String, RemoteFolder.Entry?)] = [
+            ("a2bc6a4831162ec8.json", .status("a2bc6a4831162ec8")),
+            (".a2bc6a4831162ec8.json.icloud", .placeholder("a2bc6a4831162ec8")),
+            ("a2bc 2.json", .status("a2bc 2")),  // a sync's conflict copy: the id inside decides
+            ("studio.json", .status("studio")),
+            (".DS_Store", nil),
+            (".json", nil),
+            (".json.icloud", nil),
+            ("..x.json.icloud", nil),
+            (".x.json", nil),  // hidden: a writer's own temporary file
+            ("x.json.tmp", nil),
+            ("x.json.sb-12ab-XyZ", nil),  // what an atomic write leaves for a moment
+            ("x.txt", nil),
+            ("x", nil),
+            (".x.txt.icloud", nil),
+        ]
+        for (name, entry) in cases { XCTAssertEqual(RemoteFolder.entry(name), entry, name) }
+    }
+
+    func testScan() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deskdash-remotes-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let encoder = RemoteStatus.coder().0
+        func put(_ name: String, _ status: RemoteStatus) throws {
+            try encoder.encode(status).write(to: dir.appendingPathComponent(name))
+        }
+        try put("mine.json", mac("mine", "This Mac"))
+        try put("studio.json", mac("studio", "Studio Mac", age: 30))
+        try put("studio 2.json", mac("studio", "Studio Mac", age: 400))  // an older conflict copy: the newer wins
+        try put("old.json", mac("", "Old Mac", age: 6 * 60))  // no id inside: the file's name
+        try put("mine 2.json", mac("mine", "This Mac", age: 10))  // this Mac's own, under another name
+        try Data("{".utf8).write(to: dir.appendingPathComponent("broken.json"))
+        try Data().write(to: dir.appendingPathComponent("empty.json"))
+        try Data(repeating: 32, count: RemoteFolder.maxBytes + 1).write(to: dir.appendingPathComponent("huge.json"))
+        try Data("x".utf8).write(to: dir.appendingPathComponent(".laptop.json.icloud"))
+        try Data("x".utf8).write(to: dir.appendingPathComponent(".mine.json.icloud"))
+        try Data("x".utf8).write(to: dir.appendingPathComponent("notes.txt"))
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("folder.json"), withIntermediateDirectories: true)
+
+        let scan = RemoteFolder.scan(dir, ownID: "mine", download: false)
+        XCTAssertTrue(scan.listed)
+        XCTAssertEqual(Set(scan.macs.map(\.id)), ["studio", "old"])
+        XCTAssertEqual(scan.macs.first { $0.id == "studio" }?.written, now - 30)
+        XCTAssertEqual(scan.downloading, ["laptop.json"])
+        XCTAssertEqual(Set(scan.problems.keys), ["broken.json", "empty.json", "huge.json"])
+
+        let shown = RemoteFolder.shown(scan.macs, at: now)
+        XCTAssertEqual(shown.map(\.name), ["Studio Mac", "Old Mac"])  // online first
+        XCTAssertEqual(shown.map { $0.offline(at: now) }, [false, true])
+
+        XCTAssertFalse(RemoteFolder.scan(dir.appendingPathComponent("missing"), ownID: nil).listed)
+    }
+
+    func testShown() {
+        let macs = [mac("d", "Desk", age: 31 * 86400), mac("c", "attic", age: 600), mac("b", "Basement"),
+                    mac("a", "Annex", age: 20), mac("e", "Basement")]
+        // Over 30 days: left out. Online ones first, each part by name as Finder sorts it, then by id.
+        XCTAssertEqual(RemoteFolder.shown(macs, at: now).map(\.id), ["a", "b", "e", "c"])
+    }
+}
+
+final class MetersAcrossMacsTests: XCTestCase {
+    func testMerge() {
+        struct Case {
+            let name: String
+            let local: [Meter]
+            let remotes: [RemoteStatus]
+            /// Each local meter's value and updatedAt (seconds from now) after merging, in order.
+            let expect: [(Double, TimeInterval?)]
+            var check: (([Meter]) -> Void)? = nil
+        }
+        let cases: [Case] = [
+            Case(name: "no other Macs", local: [window("claude-week", 40, updated: -60)], remotes: [], expect: [(40, -60)]),
+            Case(name: "a newer reading elsewhere wins",
+                 local: [window("claude-week", 40, updated: -600)],
+                 remotes: [mac("s", meters: [window("claude-week", 55, updated: -60)])], expect: [(55, -60)]),
+            Case(name: "an older reading elsewhere loses",
+                 local: [window("claude-week", 40, updated: -60)],
+                 remotes: [mac("s", meters: [window("claude-week", 55, updated: -600)])], expect: [(40, -60)]),
+            Case(name: "a tie keeps this Mac's",
+                 local: [window("claude-week", 40, updated: -60)],
+                 remotes: [mac("s", meters: [window("claude-week", 55, updated: -60)])], expect: [(40, -60)]),
+            Case(name: "the newest of several Macs",
+                 local: [window("claude-week", 40, updated: -900)],
+                 remotes: [mac("s", meters: [window("claude-week", 50, updated: -300)]),
+                           mac("t", meters: [window("claude-week", 60, updated: -30)]),
+                           mac("u", meters: [window("claude-week", 45, updated: -600)])], expect: [(60, -30)]),
+            Case(name: "no time here: any reading with one wins",
+                 local: [window("claude-week", 40, updated: nil)],
+                 remotes: [mac("s", meters: [window("claude-week", 55, updated: -86400)])], expect: [(55, -86400)]),
+            Case(name: "no time there: never wins",
+                 local: [window("claude-week", 40, updated: nil)],
+                 remotes: [mac("s", meters: [window("claude-week", 55, updated: nil)])], expect: [(40, nil)]),
+            Case(name: "only the same id",
+                 local: [window("claude-week", 40, updated: -600), window("claude-session", 10, updated: -600)],
+                 remotes: [mac("s", meters: [window("claude-session", 70, updated: -5)])], expect: [(40, -600), (70, -5)]),
+            Case(name: "another Mac's own meters are not added",
+                 local: [window("claude-week", 40, updated: -60)],
+                 remotes: [mac("s", meters: [window("chatgpt-week", 20, updated: -5)])], expect: [(40, -60)]) { m in
+                XCTAssertEqual(m.map(\.id), ["claude-week"])
+            },
+            Case(name: "a reading of another kind is not the same meter",
+                 local: [window("credits", 40, updated: -600, kind: .balance)],
+                 remotes: [mac("s", meters: [window("credits", 55, updated: -5)])], expect: [(40, -600)]),
+            Case(name: "this Mac's words stay; the newer plan comes along",
+                 local: [window("claude-week", 40, updated: -600, plan: "max", label: "本週剩餘")],
+                 remotes: [mac("s", meters: [window("claude-week", 55, updated: -60, plan: "ultra", label: "LEFT WEEK")])],
+                 expect: [(55, -60)]) { m in
+                XCTAssertEqual(m[0].label, "本週剩餘")
+                XCTAssertEqual(m[0].plan, "ultra")
+            },
+            Case(name: "an offline Mac's newer reading still counts",
+                 local: [window("claude-week", 40, updated: -3600)],
+                 remotes: [mac("s", age: 1800, meters: [window("claude-week", 52, updated: -1800)])], expect: [(52, -1800)]),
+        ]
+        for c in cases {
+            let merged = RemoteStatus.merge(c.local, c.remotes)
+            XCTAssertEqual(merged.count, c.expect.count, c.name)
+            for (m, e) in zip(merged, c.expect) {
+                XCTAssertEqual(m.value, e.0, c.name)
+                XCTAssertEqual(m.updatedAt, e.1.map { now + $0 }, c.name)
+            }
+            c.check?(merged)
+        }
+    }
+}

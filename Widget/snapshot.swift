@@ -1,9 +1,9 @@
 // Draws every widget page in every size to PNGs without installing anything, as deskdash's own `snapshot` does for
 // its pages:
 //     swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift \
-//         Sources/deskdash/Meter.swift Sources/deskdash/WidgetBoards.swift Sources/deskdash/FirstRun.swift \
+//         Sources/deskdash/Meter.swift Sources/deskdash/WidgetBoards.swift Sources/deskdash/FirstRun.swift Sources/deskdash/RemoteStatus.swift \
 //         Widget/snapshot.swift -o /tmp/widget-snapshot
-//     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--prefs DIR] [--cost] [--no-track] [PAGE...] [boards]
+//     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--prefs DIR] [--cost] [--no-track] [--macs N] [--offline] [--english] [PAGE...] [boards]
 //     /tmp/widget-snapshot OUTDIR --no-feed | --empty | --stale    (the empty states: see below)
 //     /tmp/widget-snapshot --welcome-picture FILE                  (the welcome's picture of widgets on a desktop)
 // Sample numbers by default; --real reads this Mac's feed (~/.local/state/deskdash/widgets). --meters FILE puts the
@@ -16,7 +16,9 @@
 // DESKDASH_BOARDS_DIR=DIR reads DIR/boards.json instead) come out as OUTDIR/board-NAME.png, the boards of one name in
 // every size they exist in. The empty states (Widget/Extension/EmptyStates.swift): --no-feed draws every page as it
 // is with no feed at all (the feeder not running), --empty with a feed that has nothing in it yet (a first minute),
-// --stale with the sample feed written three hours ago. `-AppleLanguages '(zh-Hant)'` draws them in Chinese.
+// --stale with the sample feed written three hours ago. `-AppleLanguages '(zh-Hant)'` draws them in Chinese. --macs N draws the
+// Macs page with N of the sample Macs (0 to 4; 2 by default), --offline as if none had been heard from for a while,
+// and --english draws the sample in English.
 import AppKit
 import SwiftUI
 import WidgetKit
@@ -28,7 +30,7 @@ enum Snapshot {
         (.systemSmall, CGSize(width: 164, height: 164)), (.systemMedium, CGSize(width: 344, height: 164)),
         (.systemLarge, CGSize(width: 344, height: 344)), (.systemExtraLarge, CGSize(width: 704, height: 344)),
     ]
-    static let pages = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets"]
+    static let pages = ["clock", "music", "photos", "agents", "limits", "tokens", "system", "markets", "macs"]
 
     @MainActor static func main() {
         var args = Array(CommandLine.arguments.dropFirst())
@@ -46,6 +48,12 @@ enum Snapshot {
         } else if !args.contains("--real") {
             MeterPrefs.directory = URL(fileURLWithPath: "/nonexistent")  // sample numbers: none of this Mac's choices
         }
+        var macs: Int?
+        if let i = args.firstIndex(of: "--macs"), i + 1 < args.count {
+            macs = Int(args[i + 1])
+            args.removeSubrange(i...(i + 1))
+        }
+        if args.contains("--english") { Words.chinese = false }  // the sample feed's words in English, whatever macOS's are
         let names = args.filter { !$0.hasPrefix("--") }
         let out = URL(fileURLWithPath: names.first ?? ".")
         let only = Set(names.dropFirst())
@@ -69,6 +77,18 @@ enum Snapshot {
         if args.contains("--cost"), var feed = entry.feed, feed.tokens != nil {
             let agents = Set(feed.tokens!.byAgent.keys).subtracting(["gemini"]).sorted()  // one agent left unpriced
             feed.tokens!.cost = .init(today: 38.62, month: 412.5, agents: agents)
+            entry = FeedEntry(date: now, feed: feed, cover: entry.cover, photo: entry.photo)
+        }
+        if let macs, var feed = entry.feed {
+            feed.remotes = Array(WidgetFeed.demoMacs(now).prefix(max(0, macs)))
+            entry = FeedEntry(date: now, feed: feed, cover: entry.cover, photo: entry.photo)
+        }
+        if args.contains("--offline"), var feed = entry.feed {  // every Mac last heard from a while ago
+            feed.remotes = feed.remotes?.enumerated().map { i, mac in
+                var m = mac
+                m.written = now - Double(7 + 30 * i) * 60
+                return m
+            }
             entry = FeedEntry(date: now, feed: feed, cover: entry.cover, photo: entry.photo)
         }
         if let meters, var feed = entry.feed {

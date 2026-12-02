@@ -14,6 +14,8 @@ import IOKit.ps
 ///    minute for a session that needs you).
 ///  - Low Power Mode: as on battery, and the live market prices are dropped until it is off.
 /// The battery's level, charging, and time left go to the widgets as well.
+/// With `share.folder` set it also publishes this Mac's status for the other Macs (Share.swift), every 5 minutes on
+/// battery or while nobody looks, and reads theirs for the Macs page.
 @MainActor
 final class WidgetFeeder {
     private let store: ConfigStore
@@ -27,6 +29,8 @@ final class WidgetFeeder {
     private let limits: LimitsService
     private let photos: PhotosService
     private let exporter: WidgetExporter
+    private let share: SharePublisher
+    private let remotes: ShareReader
 
     private var displaysAsleep = false
     private var locked = false
@@ -50,6 +54,9 @@ final class WidgetFeeder {
         limits = LimitsService(dash: dash)
         photos = PhotosService(dash: dash)
         exporter = WidgetExporter(dash: dash)
+        share = SharePublisher(dash: dash)
+        remotes = ShareReader(dash: dash)
+        remotes.changed = { [exporter] in exporter.remotes = $0 }
     }
 
     func start() {
@@ -84,7 +91,17 @@ final class WidgetFeeder {
             if n % 2 == 0, store.changed { reload() }
             // The first token scan reads every log; once it is surely done, hand back what it freed.
             if n == 180 || n == 600 { malloc_zone_pressure_relief(nil, 0) }
-            guard !away else { continue }
+            share.slow = thrifty || away
+            guard !away else {
+                // Nobody here, but someone may be watching from another Mac (share.folder): its status, every 5 minutes.
+                if share.due() {
+                    tokens.tick()
+                    limits.tick()
+                    stats.sample()
+                    share.publish()
+                }
+                continue
+            }
             dash.now = Date()
             markets.flush()
             music.flush()
@@ -94,7 +111,9 @@ final class WidgetFeeder {
             // A new picture every `photos.widgetMinutes`, as if its page had come and gone.
             if n % max(30, Int(dash.config.photos.widgetMinutes * 60)) == 0 { photos.shown() }
             photos.tick()
+            remotes.tick()
             exporter.tick()
+            share.tick()
         }
     }
 
@@ -150,6 +169,7 @@ final class WidgetFeeder {
         let found = Self.battery(lowPower: low)
         battery = found
         exporter.battery = found
+        share.battery = found
         let saving = low || found.map { !$0.onPower } ?? false
         if saving != thrifty {
             thrifty = saving

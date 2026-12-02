@@ -1,0 +1,307 @@
+import Foundation
+
+// Other Macs (docs/widgets-plan.md, design decision 8; docs/other-macs.md). Each Mac writes a small status file into a
+// folder the owner's own sync already shares between their Macs (iCloud Drive, Dropbox, Syncthing, a NAS share), and
+// reads the others' files there. No ports, no accounts: the folder is the whole protocol.
+//
+//   <folder>/<machine id>.json    a RemoteStatus, written atomically by `deskdash widgets` or the dock dashboard
+//
+// This file is compiled into the package, the widget extension and its host app, so it uses Foundation only. Writing
+// is the package's (Share.swift); reading the folder is here, so the host app's Macs tab lists it the same way.
+
+/// What one Mac tells the others. Versioned; everything after `written` is optional when decoding, so a file from a
+/// newer or older deskdash still reads, as far as it goes. Dates are milliseconds since 1970, as in the widgets' feed.
+struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
+    static let version = 1
+    /// A Mac whose file is older than this shows as offline, with when it was last heard from. A Mac that says it writes
+    /// less often (`every`, on battery or while nobody looks at it) gets two minutes past its own interval.
+    static let offlineAfter: TimeInterval = 5 * 60
+    /// A Mac not heard from in this long is left out of the widgets (its file stays, and the app's Macs tab lists it).
+    static let forgetAfter: TimeInterval = 30 * 86400
+
+    var version = RemoteStatus.version
+    /// The machine id: the file's name, stable across renames of the Mac (Share.swift's `MachineID`).
+    var id: String
+    /// What it calls itself: `share.name`, or the computer's name.
+    var name: String
+    var written: Date
+    /// Seconds between writes at its current pace: 60, or 300 on battery or while nobody looks at it.
+    var every: Double?
+    /// CPU, GPU, temperature, memory, storage and the 10-minute histories, as its own system page has them (without
+    /// the busiest processes' names).
+    var system: WidgetFeed.System?
+    var battery: WidgetFeed.Battery?
+    var agents: Agents?
+    /// The sessions themselves (name, project, state), only with `share.sessionNames`.
+    var sessions: [WidgetFeed.Session]?
+    var tokens: Tokens?
+    /// Its meters (Claude's and Codex's windows, its meter files), each with the `updatedAt` its source gave.
+    var meters: MeterList?
+
+    /// How many sessions are in each state.
+    struct Agents: Codable, Equatable, Sendable {
+        var waiting = 0
+        var working = 0
+        var done = 0
+        var idle = 0
+
+        init(waiting: Int = 0, working: Int = 0, done: Int = 0, idle: Int = 0) {
+            (self.waiting, self.working, self.done, self.idle) = (waiting, working, done, idle)
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            waiting = (try? c.decodeIfPresent(Int.self, forKey: .waiting)) ?? 0
+            working = (try? c.decodeIfPresent(Int.self, forKey: .working)) ?? 0
+            done = (try? c.decodeIfPresent(Int.self, forKey: .done)) ?? 0
+            idle = (try? c.decodeIfPresent(Int.self, forKey: .idle)) ?? 0
+        }
+    }
+
+    struct Tokens: Codable, Equatable, Sendable {
+        var today = 0
+        /// The last 7 days, today included.
+        var week = 0
+        /// Today's by agent (claude, codex, gemini, muse), and the 7 days'.
+        var byAgent: [String: Int] = [:]
+        var weekByAgent: [String: Int] = [:]
+
+        init(today: Int, week: Int, byAgent: [String: Int], weekByAgent: [String: Int]) {
+            (self.today, self.week, self.byAgent, self.weekByAgent) = (today, week, byAgent, weekByAgent)
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            today = (try? c.decodeIfPresent(Int.self, forKey: .today)) ?? 0
+            week = (try? c.decodeIfPresent(Int.self, forKey: .week)) ?? 0
+            byAgent = (try? c.decodeIfPresent([String: Int].self, forKey: .byAgent)) ?? [:]
+            weekByAgent = (try? c.decodeIfPresent([String: Int].self, forKey: .weekByAgent)) ?? [:]
+        }
+    }
+
+    init(id: String, name: String, written: Date, every: Double? = nil, system: WidgetFeed.System? = nil,
+         battery: WidgetFeed.Battery? = nil, agents: Agents? = nil, sessions: [WidgetFeed.Session]? = nil,
+         tokens: Tokens? = nil, meters: [Meter]? = nil) {
+        self.id = id
+        self.name = name
+        self.written = written
+        self.every = every
+        self.system = system
+        self.battery = battery
+        self.agents = agents
+        self.sessions = sessions
+        self.tokens = tokens
+        self.meters = meters.map(MeterList.init)
+    }
+
+    /// `name` and `written` are required; a part that is missing or of another shape is left out, not the whole file.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = (try? c.decodeIfPresent(Int.self, forKey: .version)) ?? 1
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? ""
+        name = try c.decode(String.self, forKey: .name)
+        written = try c.decode(Date.self, forKey: .written)
+        every = try? c.decodeIfPresent(Double.self, forKey: .every)
+        system = try? c.decodeIfPresent(WidgetFeed.System.self, forKey: .system)
+        battery = try? c.decodeIfPresent(WidgetFeed.Battery.self, forKey: .battery)
+        agents = try? c.decodeIfPresent(Agents.self, forKey: .agents)
+        sessions = try? c.decodeIfPresent([WidgetFeed.Session].self, forKey: .sessions)
+        tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
+        meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)
+    }
+
+    /// How old a file may be before its Mac shows as offline.
+    var offlineAfter: TimeInterval { max(Self.offlineAfter, (every ?? 60) + 120) }
+
+    func offline(at now: Date) -> Bool { now.timeIntervalSince(written) > offlineAfter }
+
+    /// The same, but for when it was written: two writes a minute apart with the same numbers are the same status.
+    func sameAs(_ other: RemoteStatus) -> Bool {
+        var a = self, b = other
+        a.written = .distantPast
+        b.written = .distantPast
+        return a == b
+    }
+
+    static func coder() -> (JSONEncoder, JSONDecoder) {
+        let (encoder, decoder) = WidgetFeed.coder()
+        encoder.outputFormatting = [.sortedKeys]
+        return (encoder, decoder)
+    }
+}
+
+// MARK: meters across Macs
+
+extension RemoteStatus {
+    /// The same plan is used from every Mac, so for a meter with the same `id` the newest `updatedAt` among this Mac's
+    /// and the others' wins. Only this Mac's meters are shown (another Mac's own meters are its business), in this
+    /// Mac's order and words (its name, label and group): a newer reading brings its numbers and its plan. A meter
+    /// without `updatedAt` counts as oldest; on a tie this Mac's stays; a reading of another kind is not the same meter.
+    static func merge(_ local: [Meter], _ remotes: [RemoteStatus]) -> [Meter] {
+        var newest: [String: Meter] = [:]
+        for mac in remotes {
+            for m in mac.meters?.all ?? [] {
+                if let kept = newest[m.id], (kept.updatedAt ?? .distantPast) >= (m.updatedAt ?? .distantPast) { continue }
+                newest[m.id] = m
+            }
+        }
+        return local.map { mine in
+            guard let other = newest[mine.id], other.kind == mine.kind,
+                  (other.updatedAt ?? .distantPast) > (mine.updatedAt ?? .distantPast) else { return mine }
+            var m = mine
+            m.value = other.value
+            m.limit = other.limit
+            m.resetsAt = other.resetsAt
+            m.windowSeconds = other.windowSeconds
+            m.updatedAt = other.updatedAt
+            m.plan = other.plan ?? mine.plan
+            return m
+        }
+    }
+}
+
+// MARK: the folder
+
+/// Reading the shared folder: what each name in it is, and one pass over it.
+enum RemoteFolder {
+    /// The folder the app's "Use iCloud Drive" button sets (created only when pressed).
+    static let iCloudDrive = "~/Library/Mobile Documents/com~apple~CloudDocs/deskdash"
+    /// A status is a few KB; anything much larger is not one.
+    static let maxBytes = 256 * 1024
+
+    enum Entry: Equatable, Sendable {
+        /// `<id>.json`: a Mac's status (or a sync's conflict copy of one, "<id> 2.json": the id inside decides).
+        case status(String)
+        /// `.<id>.json.icloud`: iCloud Drive keeps only a placeholder until the file is asked for.
+        case placeholder(String)
+    }
+
+    /// What a name in the folder is; nil for anything else (hidden files, a writer's temporary file, other files).
+    static func entry(_ name: String) -> Entry? {
+        let placeholder = ".json.icloud"
+        if name.hasPrefix("."), name.hasSuffix(placeholder), name.count > 1 + placeholder.count {
+            let id = String(name.dropFirst().dropLast(placeholder.count))
+            return id.hasPrefix(".") ? nil : .placeholder(id)
+        }
+        guard !name.hasPrefix("."), name.hasSuffix(".json"), name.count > 5 else { return nil }
+        return .status(String(name.dropLast(5)))
+    }
+
+    static func fileName(_ id: String) -> String { id + ".json" }
+
+    /// One pass over the folder.
+    struct Scan: Sendable {
+        /// Every status read, this Mac's own left out, one per Mac (the newest, where a conflict copy repeats one).
+        var macs: [RemoteStatus] = []
+        /// Files not here yet: placeholders, whose download was asked for, to be read on a later pass.
+        var downloading: [String] = []
+        /// A file that could not be read, by name, and why.
+        var problems: [String: String] = [:]
+        /// Whether the folder could be listed at all.
+        var listed = false
+    }
+
+    /// Lists `folder`, skips `ownID`'s file, asks iCloud for any file that is only a placeholder, and decodes the rest.
+    /// Never throws: a bad file is a problem, not a stop. It may wait on iCloud to bring a file down, so call it off the
+    /// main thread.
+    static func scan(_ folder: URL, ownID: String?, download: Bool = true) -> Scan {
+        var scan = Scan()
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: folder.path) else { return scan }
+        scan.listed = true
+        var byID: [String: RemoteStatus] = [:]
+        for name in names.sorted() {
+            switch entry(name) {
+            case nil:
+                continue
+            case .placeholder(let id):
+                guard id != ownID else { continue }
+                if download { requestDownload(folder.appendingPathComponent(fileName(id)), placeholder: folder.appendingPathComponent(name)) }
+                scan.downloading.append(fileName(id))
+            case .status(let id):
+                guard id != ownID else { continue }
+                let url = folder.appendingPathComponent(name)
+                // A file iCloud has not brought down yet (macOS 14 and later keep it in place, without its data).
+                let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey, .fileSizeKey, .isDirectoryKey])
+                if values?.isDirectory == true { continue }
+                if let status = values?.ubiquitousItemDownloadingStatus, status == .notDownloaded {
+                    if download { requestDownload(url, placeholder: nil) }
+                    scan.downloading.append(name)
+                    continue
+                }
+                if let size = values?.fileSize, size > maxBytes {
+                    scan.problems[name] = "larger than \(maxBytes / 1024) KB: not read"
+                    continue
+                }
+                guard let data = try? Data(contentsOf: url), !data.isEmpty else {
+                    scan.problems[name] = "could not be read"
+                    continue
+                }
+                do {
+                    var mac = try coder().decode(RemoteStatus.self, from: data)
+                    if mac.id.isEmpty { mac.id = id }
+                    guard mac.id != ownID else { continue }
+                    if let kept = byID[mac.id], kept.written >= mac.written { continue }
+                    byID[mac.id] = mac
+                } catch {
+                    scan.problems[name] = "not a status file: " + describe(error)
+                }
+            }
+        }
+        scan.macs = Array(byID.values)
+        return scan
+    }
+
+    /// The Macs to show at `now`: none older than `RemoteStatus.forgetAfter`, the ones online first, then by name.
+    static func shown(_ macs: [RemoteStatus], at now: Date) -> [RemoteStatus] {
+        macs.filter { now.timeIntervalSince($0.written) <= RemoteStatus.forgetAfter }
+            .sorted { a, b in
+                let (ao, bo) = (a.offline(at: now), b.offline(at: now))
+                if ao != bo { return !ao }
+                if a.name != b.name { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
+                return a.id < b.id
+            }
+    }
+
+    static func coder() -> JSONDecoder { RemoteStatus.coder().1 }
+
+    private static func requestDownload(_ url: URL, placeholder: URL?) {
+        do {
+            try FileManager.default.startDownloadingUbiquitousItem(at: url)
+        } catch {
+            if let placeholder { try? FileManager.default.startDownloadingUbiquitousItem(at: placeholder) }
+        }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        switch error {
+        case DecodingError.keyNotFound(let key, _): "no \"\(key.stringValue)\""
+        case DecodingError.typeMismatch(_, let ctx), DecodingError.valueNotFound(_, let ctx):
+            ctx.codingPath.map(\.stringValue).joined(separator: ".") + ": " + ctx.debugDescription
+        case DecodingError.dataCorrupted: "not JSON"
+        default: error.localizedDescription
+        }
+    }
+
+    /// This Mac's machine id as deskdash keeps it (`<state>/machine-id`), without making one: for the app, which only
+    /// reads. `DESKDASH_STATE` moves the state folder (for trying things on scratch folders).
+    static func ownID() -> String? {
+        let path = stateFolder + "/machine-id"
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
+        let id = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return id.isEmpty ? nil : id
+    }
+
+    /// deskdash's state folder: `~/.local/state/deskdash`, or `DESKDASH_STATE` when set.
+    static var stateFolder: String {
+        if let dir = ProcessInfo.processInfo.environment["DESKDASH_STATE"], !dir.isEmpty {
+            return (dir as NSString).expandingTildeInPath
+        }
+        return WidgetFeed.home + "/.local/state/deskdash"
+    }
+
+    /// A path from the config, with `~` as the real home folder.
+    static func expand(_ path: String) -> String {
+        path.hasPrefix("~") ? WidgetFeed.home + path.dropFirst() : path
+    }
+}

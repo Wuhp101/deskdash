@@ -17,6 +17,9 @@ from the code. Each entry names the file and function that does it, so you can c
   except the few things each network call below names (a city, coordinates, market symbols, a song's artist and
   title).
 - **It listens on no port** and runs no server.
+- **Other Macs are off until you choose a folder.** With `share.folder` set, each Mac writes a small status file into
+  that folder and reads the others'; it goes only where your own sync (iCloud Drive, Dropbox, a NAS) takes that
+  folder. See "Other Macs" below.
 
 ## Network: what is sent, to whom, when, and how to turn it off
 
@@ -92,6 +95,8 @@ Everything here is read, not changed, unless it says "writes".
 
 - Reads and writes `~/.config/deskdash/config.json` (`ConfigFile`) and `~/.local/state/deskdash/widgets/pages.json`
   (`WidgetPages`, in `Sources/deskdash/WidgetFeed.swift`).
+- Lists the shared folder and reads the status files in it, while the Macs tab shows, and makes iCloud Drive's
+  `deskdash` folder only when you press "Use iCloud Drive" (`Widget/Host/MacsTab.swift`).
 - Lists the names of your Photos albums, after asking permission, when you open the Photos tab
   (`SettingsModel.loadAlbums`); a folder only when you choose one (`chooseFolder`).
 - Registers the feeder as a login item, and checks whether `~/Library/LaunchAgents/local.deskdash.widgets.plist` (a
@@ -100,6 +105,38 @@ Everything here is read, not changed, unless it says "writes".
 **The widgets** (`Widget/Extension/`), sandboxed by macOS (`Widget/Extension.entitlements`): may read only
 `~/.local/state/deskdash/` (the feed, its pictures, `pages.json`, and `limits/claude.json`) and the network (Yahoo
 Finance, above). They keep a minute's market prices and which page each widget shows in their own container.
+
+## Other Macs: the shared folder
+
+Off until `share.folder` is set (in the app's Macs tab, or the config); deskdash itself sends nothing over the network
+for it. Each Mac writes `<folder>/<machine id>.json` and reads the other `.json` files there. Where the folder's
+contents go is up to whatever syncs it: iCloud Drive keeps it in your iCloud account, Dropbox in yours, a NAS share on
+your network. Anyone who can read that folder can read these files.
+
+The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, built by `SharePublisher.build` in
+`Sources/deskdash/Share.swift`; `deskdash share` prints exactly what this Mac would write):
+
+- the machine id: 16 hex digits of a SHA-256 over the Mac's hardware UUID, kept in `~/.local/state/deskdash/machine-id`
+  (never the serial number or the UUID itself);
+- the Mac's name: `share.name`, or the computer's name as Sharing settings give it;
+- when it was written, and how often it writes;
+- CPU, GPU, temperature, memory, swap, network and disk rates, the load, the volumes' names, sizes and free space,
+  and the last 10 minutes of CPU, memory, temperature and disk rates. **Not** the busiest processes' names;
+- the battery's level and state, on a laptop;
+- how many agent sessions need you, are working, are done and are idle. Their names and projects only with
+  `share.sessionNames` (off by default: a session's title can say what you are working on);
+- tokens counted today and in the last 7 days, by agent (counts only);
+- the meters this Mac shows (Claude's and Codex's plan windows, and your meter files' values), with when each was
+  reported.
+
+What it reads: the other `.json` files in the folder, each at most 256 KB; a file that is only an iCloud placeholder is
+asked for with `FileManager.startDownloadingUbiquitousItem` (`RemoteFolder.scan`). The feeder puts the other Macs into
+`feed.json` for the Macs widget, and for a meter with the same id the newest report wins (`RemoteStatus.merge`). The
+dock screen's app writes the same file when `share.folder` is set, and reads nothing.
+
+macOS asks once before a program may read iCloud Drive: the settings app and the feeder each ask for themselves.
+
+Turn it off: "Stop sharing" in the Macs tab, or `"share": { "folder": "" }`; then delete this Mac's file from the folder.
 
 ## Removing every trace
 

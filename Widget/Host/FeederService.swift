@@ -17,7 +17,7 @@ import SwiftUI
 final class FeederService: ObservableObject {
     static let shared = FeederService()
 
-    static let plistName = "local.deskdash.widgets.agent.plist"
+    nonisolated static let plistName = "local.deskdash.widgets.agent.plist"
     /// The agent `scripts/build-widget.sh` installs.
     nonisolated static let scriptAgent = URL(fileURLWithPath: WidgetFeed.home + "/Library/LaunchAgents/local.deskdash.widgets.plist")
     /// Set once the feeder was switched off here, so a later start of the app does not switch it back on.
