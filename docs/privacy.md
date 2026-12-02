@@ -1,0 +1,107 @@
+# deskdash Widgets and your privacy
+
+deskdash Widgets is three programs in one app: the **widgets** (a WidgetKit extension, sandboxed), the **settings
+app** (deskdash Widgets.app), and the **feeder** (`deskdash widgets`, a background program that gathers what the
+widgets show). This page lists everything they send over the network and everything they read on your Mac, taken
+from the code. Each entry names the file and function that does it, so you can check.
+
+## In short
+
+- **No analytics, no telemetry, no crash reports, no accounts, no ads.** deskdash has no dependencies beyond the macOS
+  SDK (`Package.swift`), and the only places it connects to are those in the table below (Hyperliquid, Open-Meteo, Yahoo
+  Finance, Apple's iTunes Search and Spotify, and the cover images those last two point to).
+- **It never reads a credential.** No passwords, API keys, tokens or cookies: it does not open `~/.codex/auth.json`
+  or Claude Code's session keys (`~/.claude/sessions/*.key`), and asks nothing to sign in.
+- **What it reads stays on the Mac.** Your agents' logs, your photos, your system's numbers and the music you play
+  are read locally and written only to files in your home folder for the widgets. None of it is sent anywhere,
+  except the few things each network call below names (a city, coordinates, market symbols, a song's artist and
+  title).
+- **It listens on no port** and runs no server.
+
+## Network: what is sent, to whom, when, and how to turn it off
+
+| Who | Sent | When | Turn it off |
+|---|---|---|---|
+| **Hyperliquid** (`wss://api.hyperliquid.xyz/ws`, `https://api.hyperliquid.xyz/info`) | The market symbols in `markets.symbols`: by default `BTC`, `ETH`, `SOL` | The feeder holds a WebSocket open while it runs, one subscription per symbol, and asks for 24 hours of 15-minute candles every 10 minutes. Paused in Low Power Mode | `"markets": { "symbols": [] }` in `~/.config/deskdash/config.json` |
+| **Open-Meteo forecast** (`https://api.open-meteo.com/v1/forecast`) | The latitude and longitude of the place you chose, and °C or °F | Every 15 minutes (2 after a failure), only once a place is chosen. No place is set until you choose one | Choose no place, or `"weather": { "enabled": false }` |
+| **Open-Meteo city search** (`https://geocoding-api.open-meteo.com/v1/search`) | The city name you typed, and English or Chinese | Only when you press Search in the app's Clock & Weather tab | Don't search |
+| **Yahoo Finance** (`https://query1.finance.yahoo.com/v8/finance/chart/<symbol>`) | One market symbol per request, with a generic `Mozilla/5.0 (Macintosh)` User-Agent | Only for symbols you typed (a widget's Edit sheet, or the app's Markets tab), while a markets page shows; at most once a minute per symbol, at most 8 symbols | Leave the symbols empty (the widgets then show Hyperliquid's prices from the feeder) |
+| **Apple iTunes Search** (`https://itunes.apple.com/search`), then the cover image it names | The artist and title of the song playing in Music | Once per album, when Music announces a track without a cover | `"music": { "artwork": false }` |
+| **Spotify oEmbed** (`https://open.spotify.com/oembed`), then the cover image it names | The Spotify track or episode ID playing | Once per album, when Spotify announces a track without a cover | `"music": { "artwork": false }` |
+
+Where each is in the code:
+
+- Hyperliquid: `Sources/deskdash/Markets.swift`, `MarketsService` (`wsURL`, `infoURL`, `stream`, `refreshSparks`,
+  `post`); `apply(symbols:)` opens nothing for an empty list. Default symbols: `Config.Markets.symbols` in
+  `Sources/deskdash/Config.swift`. Low Power Mode: `WidgetFeeder.apply` and `readPower` in
+  `Sources/deskdash/WidgetFeeder.swift`.
+- Open-Meteo forecast: `Sources/deskdash/Weather.swift`, `WeatherService.apply` and `refresh`; nothing without
+  `Config.Weather.coordinates` (enabled and a latitude and longitude), and `place` is empty by default.
+- Open-Meteo city search: `Widget/Host/HostApp.swift`, `SettingsModel.search`.
+- Yahoo Finance: `Widget/Extension/Quotes.swift`, `Quotes.download` (the request), `fetch` (8 symbols), `quote` (a
+  minute's cache); called from `Widget/Extension/Widgets.swift` only with a non-empty symbol list.
+- Covers: `Sources/deskdash/NowPlaying.swift`, `CoverLookup` and `NowPlayingService.lookUpCover`, which returns at
+  once when `music.artwork` is off (`Config.Music.artwork`, on by default).
+
+Not in the widgets: the dock screen's app (`deskdash` without `widgets`) can also watch public Telegram channels
+(`t.me`) and connect a Dyson purifier (Dyson's cloud once, then the purifier on your network). Those services are
+created only by the dock app (`Sources/deskdash/AppDelegate.swift`); the feeder creates its own short list
+(`WidgetFeeder.init`: markets, weather, agents, system, music, tokens, limits, photos) and none of them.
+
+## On your Mac: what is read
+
+Everything here is read, not changed, unless it says "writes".
+
+**The feeder** (`deskdash widgets`, `Sources/deskdash/WidgetFeeder.swift`):
+
+- **Its settings**: `~/.config/deskdash/config.json`, made with no settings in it on its first run
+  (`Sources/deskdash/WidgetHome.swift`).
+- **Claude Code sessions**: `~/.claude/sessions/<pid>.json` only, never the `.key` files beside them
+  (`Sources/deskdash/Agents.swift`, `claudeSessions`); whether each session's process is alive and running a shell, from
+  the process table (`Proc.isAlive`, `Proc.hasChildShell`). The files hooks write per session, in
+  `~/.local/state/deskdash/agents/` (`agents.stateDir`), if you installed the hooks.
+- **Plan limits**: `~/.local/state/deskdash/limits/claude.json`, written by deskdash's own Claude Code status line
+  or `hooks/claude-usage.sh` if you installed one (`limits.claude`); the newest of Codex's session logs of the last
+  month under `~/.codex/sessions/` and `~/.codex-*/sessions/` (`limits.codex`) (`Sources/deskdash/Limits.swift`,
+  `LimitsReader`, `CodexHomes`).
+- **Token counts**: Claude Code's transcripts (`~/.claude/projects/`), Codex's logs (`~/.codex/sessions/`,
+  `archived_sessions/`), Gemini CLI's (`~/.gemini/tmp/*/chats/`) and Muse Code's (`~/.local/share/muse/sessions/`)
+  (`tokens.*`). These logs hold whole conversations: only the lines that carry token counts are decoded, and only
+  the counts and their times are kept (`Sources/deskdash/Tokens.swift`, `TokenScanner`). Writes each day's totals to
+  `~/.local/state/deskdash/tokens.json` (`tokens.history`).
+- **Compressed Codex logs** (`.jsonl.zst`): decompressed by running Homebrew's `zstd -dcq` on them, if it is
+  installed; otherwise skipped (`Sources/deskdash/Limits.swift`, `Zstd`). That is the only other program the feeder
+  runs, besides the app's own `deskdash-widgets reload` (`Sources/deskdash/WidgetExporter.swift`, `reload`), which asks
+  macOS to redraw the widgets.
+- **Music**: what Music and Spotify announce to every app as they play (title, artist, album, position), through
+  their own distributed notifications (`Sources/deskdash/NowPlaying.swift`, `NowPlayingService.start`). No
+  AppleScript, nothing asked of the players.
+- **Photos**, only if you chose them: the pictures of `photos.folder`, or of the album named in `photos.album`
+  through PhotoKit, which asks your permission first (`Sources/deskdash/Photos.swift`,
+  `Sources/deskdash/PhotoLibrary.swift`). Both are empty by default.
+- **The system's numbers**, from macOS's public interfaces: CPU and memory (Mach host statistics, `sysctl`), each
+  process's CPU time and name (libproc), network bytes in and out of the Ethernet and Wi-Fi interfaces, the mounted
+  volumes' size and free space, disk reads and writes (IOKit), the CPU's temperature from the SMC (read only, never
+  written), the GPU's load, and the battery (IOKit power sources) (`Sources/deskdash/SystemStats.swift`,
+  `WidgetFeeder.battery`).
+- **Writes** what the widgets show to `~/.local/state/deskdash/widgets/`: `feed.json`, and `cover.jpg` and
+  `photo.jpg` scaled down (`Sources/deskdash/WidgetExporter.swift`). Its log goes to
+  `~/Library/Logs/deskdash-widgets.log`.
+
+**The settings app** (`Widget/Host/`):
+
+- Reads and writes `~/.config/deskdash/config.json` (`ConfigFile`) and `~/.local/state/deskdash/widgets/pages.json`
+  (`WidgetPages`, in `Sources/deskdash/WidgetFeed.swift`).
+- Lists the names of your Photos albums, after asking permission, when you open the Photos tab
+  (`SettingsModel.loadAlbums`); a folder only when you choose one (`chooseFolder`).
+- Registers the feeder as a login item, and checks whether `~/Library/LaunchAgents/local.deskdash.widgets.plist` (a
+  from-source install) exists and when `feed.json` last changed (`Widget/Host/FeederService.swift`).
+
+**The widgets** (`Widget/Extension/`), sandboxed by macOS (`Widget/Extension.entitlements`): may read only
+`~/.local/state/deskdash/` (the feed, its pictures, `pages.json`, and `limits/claude.json`) and the network (Yahoo
+Finance, above). They keep a minute's market prices and which page each widget shows in their own container.
+
+## Removing every trace
+
+See "Uninstall completely" in [README.md](../README.md#deskdash-widgets-for-your-desktop): the app, its login item, and the
+folders above.

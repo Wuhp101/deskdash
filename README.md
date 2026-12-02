@@ -8,6 +8,65 @@ One native Swift binary, no dependencies, about 1 KB/s of network, nothing liste
 |---|---|---|---|---|---|---|---|---|
 | ![clock](docs/clock.png) | ![now playing](docs/music.png) | ![photos](docs/photos.png) | ![climate](docs/climate.png) | ![markets](docs/markets.png) | ![agents](docs/agents.png) | ![limits](docs/limits.png) | ![tokens](docs/tokens.png) | ![system](docs/system.png) |
 
+## deskdash Widgets for your desktop
+
+No dock screen needed: the same pages as macOS desktop widgets, on any Mac. Your AI plan's limits (Claude, ChatGPT
+through Codex), the agent sessions that need you, tokens used, the clock and weather, the system's load, the music
+playing, market prices and your photos, each in the sizes that suit it, plus one widget that turns through them all.
+
+| Clock | Limits | Agents | System |
+|---|---|---|---|
+| ![clock widgets](docs/widgets/widget-clock.png) | ![limits widgets](docs/widgets/widget-limits.png) | ![agents widgets](docs/widgets/widget-agents.png) | ![system widgets](docs/widgets/widget-system.png) |
+
+The pictures are drawn from made-up sample numbers.
+
+**Requirements.** macOS 14 Sonoma or later, on an Apple silicon or Intel Mac (the app is built for both). No Xcode,
+no account. Optional: [Homebrew](https://brew.sh)'s `zstd` (`brew install zstd`), so the token and limit counts include
+Codex's older logs, which Codex compresses.
+
+**Install from a release.** Releases are published on this repository's [Releases page](../../releases), as
+`deskdash-Widgets-<version>.zip`, signed with a Developer ID and notarized by Apple, beside its `.sha256`. If that page
+lists none yet, there is no download yet; build from source instead (see [On the Mac's desktop](#on-the-macs-desktop)).
+
+1. Unzip it and move **deskdash Widgets** to Applications.
+2. Open it. On its first run it starts its background feeder, which gathers what the widgets show, and adds it to
+   your login items; macOS says so in a notification ("Background Items Added"). The app's General tab shows whether
+   the feeder is running, and turns it off and on. If it says it needs approval: System Settings → General → Login
+   Items, turn on deskdash Widgets.
+3. Right-click the desktop → Edit Widgets, search for "deskdash", and drag the ones you want onto the desktop.
+4. In the app: choose your city in Clock & Weather (until then there is no weather), the pages the turning widget
+   shows, and, if you like, an album or folder of photos and market symbols. A widget's own settings (right-click it
+   → Edit) choose its pages' pace and its market symbols.
+
+What it shows comes from what is already on your Mac: Codex's limits and every agent's tokens are read from their
+logs. Claude Code's limits need its status line to write them down: from a copy of this repository,
+`scripts/install-claude-statusline.sh` (it keeps a status line you already have). Your settings are in
+`~/.config/deskdash/config.json` (`config.example.json` lists every key).
+
+**Privacy.** No analytics, no account, no credentials read. It contacts Open-Meteo (weather, for the place you chose),
+Hyperliquid (default crypto prices), Yahoo Finance (only symbols you type), and Apple or Spotify (a playing song's
+cover); everything else stays on the Mac. [docs/privacy.md](docs/privacy.md) lists every call and every file read, and
+how to turn each off.
+
+**Uninstall completely.**
+
+1. In the app's General tab, turn the feeder off (or System Settings → General → Login Items). Do this before
+   deleting the app, so macOS forgets the login item.
+2. Remove the widgets from the desktop, quit the app, and move it to the Trash.
+3. Delete what it kept in your home folder:
+
+   ```bash
+   rm -rf ~/.config/deskdash ~/.local/state/deskdash ~/Library/Logs/deskdash-widgets.log ~/Library/Containers/local.deskdash.widgets.extension
+   ```
+
+   ```bash
+   defaults delete local.deskdash.widgets
+   ```
+
+   `~/.local/state/deskdash` also holds what deskdash's Claude and Codex hooks write, and the dock screen's token
+   history if you run the dock screen's deskdash on the same Mac: keep it in that case. If you installed from
+   source, `scripts/build-widget.sh --remove` takes out its app and LaunchAgent.
+
 ## Pages
 
 The pages rotate every 12 s (the clock gets 15 s). Click the dashboard for the next page. Clicks do not take focus from the app you are working in.
@@ -240,6 +299,7 @@ deskdash has no account of its own and no server. It only talks to:
 - **Hyperliquid**: your symbols, over one WebSocket.
 - **Telegram**: the names of the public channels you watch, every 20 s.
 - **Spotify or Apple**: the playing track, once per album, while covers are on.
+- **Yahoo Finance**: the desktop widgets only, the market symbols you give them. [docs/privacy.md](docs/privacy.md) lists the widgets' calls and reads.
 - **Dyson**: your account email, the emailed code, and your password, once, and only if you connect the purifier through your account. After that, deskdash talks to the purifier on your own network only.
 
 ## When the dock screen is the main display
