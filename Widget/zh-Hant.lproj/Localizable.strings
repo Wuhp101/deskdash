@@ -21,3 +21,7 @@
 "deskdash markets" = "deskdash 市場";
 "Symbols as Yahoo Finance writes them, separated by commas." = "照 Yahoo 財經的寫法，用逗號分隔。";
 "Pages and their order: open the deskdash Widgets app." = "要播哪些頁、順序：打開 deskdash Widgets App 設定。";
+"deskdash board" = "deskdash 看板";
+"Arrange boards in the deskdash Widgets app." = "看板的格子在 deskdash Widgets App 裡排列。";
+"Board" = "看板";
+"%@ · %lld tiles" = "%@ · %lld 格";

@@ -23,6 +23,7 @@
 # Without them it stops before building, and says which is missing and how to set it up.
 set -eu
 cd "$(dirname "$0")/.."
+. scripts/widget-sources.sh
 
 unsigned=false
 check_only=false
@@ -119,17 +120,17 @@ for arch in $archs; do
   cp "$($spm --show-bin-path)/deskdash" "$w/deskdash"  # where it lands differs between SwiftPM's build systems
   [ "$(lipo -archs "$w/deskdash")" = "$arch" ] || { echo "the feeder built for $arch is $(lipo -archs "$w/deskdash")" >&2; exit 1; }
   xcrun swiftc -O -parse-as-library -target "$target" -sdk "$sdk" \
-    Widget/Host/*.swift Sources/deskdash/WidgetFeed.swift -o "$w/deskdash-widgets"
+    Widget/Host/*.swift $WIDGET_SHARED -o "$w/deskdash-widgets"
   # The extension and its App Intent metadata (TurnPage): see scripts/build-widget.sh.
   printf '%s' '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutsProvider","DynamicOptionsProvider"]' \
     > "$w/intents/protocols.json"
-  for f in Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift; do echo "$PWD/$f"; done > "$w/intents/sources.txt"
+  for f in Widget/Extension/*.swift $WIDGET_SHARED; do echo "$PWD/$f"; done > "$w/intents/sources.txt"
   echo "$PWD/$w/intents/DeskDashWidgets.swiftconstvalues" > "$w/intents/consts.txt"
   xcrun swiftc -O -wmo -parse-as-library -application-extension -target "$target" -sdk "$sdk" -module-name DeskDashWidgets \
     -Xlinker -e -Xlinker _NSExtensionMain \
     -emit-const-values-path "$w/intents/DeskDashWidgets.swiftconstvalues" \
     -Xfrontend -const-gather-protocols-file -Xfrontend "$w/intents/protocols.json" \
-    Widget/Extension/*.swift Sources/deskdash/WidgetFeed.swift -o "$w/DeskDashWidgets"
+    Widget/Extension/*.swift $WIDGET_SHARED -o "$w/DeskDashWidgets"
   mkdir -p "$w/metadata"
   xcrun appintentsmetadataprocessor --output "$w/metadata" \
     --toolchain-dir "$toolchain" --module-name DeskDashWidgets \

@@ -1,0 +1,382 @@
+import Foundation
+
+// The Board widget's boards: named grids of tiles the user arranges in deskdash Widgets.app (the Boards tab), drawn by
+// the Board widget (Widget/Extension/Board.swift). Kept as boards.json beside pages.json, the one folder the widget's
+// sandbox reads. Compiled into the app, the extension and deskdash itself, so it uses Foundation only.
+//
+// A board is an ordered list of tiles, each with a span in grid cells. They are placed in order, each at the first free
+// place it fits, row by row (as a CSS grid's dense auto-flow), so reordering the list is all the editing a layout needs,
+// and an `empty` tile holds a gap. The grid's cell is about the same size in every widget size (70 to 80 points), so a
+// tile looks the same on a small widget as on an extra large one:
+//
+//     small 164x164        2x2     cells 69x69     (one 2x2 tile is "one large")
+//     medium 344x164       4x2     cells 76x69
+//     large 344x344        4x4     cells 76x76
+//     extra large 704x344  8x4     cells 80x76
+//
+// (The widget draws edge to edge with its own 10 pt margin and 6 pt gaps, rather than the system's 16 pt margins: with
+// those, a small widget's cells were 62 points and a figure in one had to shrink below what reads at arm's length.)
+
+/// A widget size, as boards.json names it.
+enum BoardSize: String, Codable, CaseIterable, Sendable {
+    case small, medium, large, extraLarge
+
+    /// The grid's columns and rows.
+    var grid: (columns: Int, rows: Int) {
+        switch self {
+        case .small: (2, 2)
+        case .medium: (4, 2)
+        case .large: (4, 4)
+        case .extraLarge: (8, 4)
+        }
+    }
+
+    /// The widget's size in points on macOS (as chronod reports it).
+    var points: (width: Double, height: Double) {
+        switch self {
+        case .small: (164, 164)
+        case .medium: (344, 164)
+        case .large: (344, 344)
+        case .extraLarge: (704, 344)
+        }
+    }
+
+    func name(chinese: Bool) -> String {
+        switch self {
+        case .small: chinese ? "小" : "Small"
+        case .medium: chinese ? "中" : "Medium"
+        case .large: chinese ? "大" : "Large"
+        case .extraLarge: chinese ? "特大" : "Extra Large"
+        }
+    }
+}
+
+/// How many cells a tile covers, across and down.
+struct BoardSpan: Codable, Hashable, Sendable, CustomStringConvertible {
+    var columns: Int
+    var rows: Int
+
+    init(_ columns: Int, _ rows: Int) { (self.columns, self.rows) = (columns, rows) }
+
+    static let unit = BoardSpan(1, 1)
+    var area: Int { columns * rows }
+    var description: String { "\(columns)×\(rows)" }
+
+    // "2x1" in boards.json: short, and readable by whoever edits it by hand.
+    init(from decoder: Decoder) throws {
+        let text = try decoder.singleValueContainer().decode(String.self)
+        let parts = text.lowercased().split(separator: "x").compactMap { Int($0) }
+        guard parts.count == 2, parts[0] > 0, parts[1] > 0 else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "span \(text)"))
+        }
+        self.init(parts[0], parts[1])
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode("\(columns)x\(rows)")
+    }
+}
+
+/// One tile: what it shows, how big, and for a ticker or a meter, which one.
+struct BoardTile: Codable, Equatable, Sendable {
+    var kind: String
+    var span: BoardSpan
+    /// A ticker's symbol ("AAPL", "2039.HK", "BTC"), or a meter's id ("claude.week"). Empty: the feed's first ticker, or
+    /// the meter closest to running out; a meter's "2", "3": the second, third closest (what the defaults use, since
+    /// which meters a Mac has differs).
+    var argument: String? = nil
+
+    init(_ kind: String, _ span: BoardSpan = .unit, _ argument: String? = nil) {
+        (self.kind, self.span, self.argument) = (kind, span, argument)
+    }
+
+    /// "ticker(AAPL)", "meter(claude.week)", "clock": the plan's names.
+    var title: String { argument.map { $0.isEmpty ? kind : "\(kind)(\($0))" } ?? kind }
+}
+
+/// What kinds of tile there are: their names and the spans each one can draw itself at.
+struct BoardTileKind: Sendable {
+    let id: String
+    let en: String
+    let zh: String
+    let symbol: String  // an SF Symbol, for the app's grid
+    let spans: [BoardSpan]
+    /// What its argument is, if it takes one.
+    let argument: Argument?
+
+    enum Argument: Sendable { case symbol, meter }
+
+    func name(chinese: Bool) -> String { chinese ? zh : en }
+
+    static let all: [BoardTileKind] = {
+        func s(_ c: Int, _ r: Int) -> BoardSpan { BoardSpan(c, r) }
+        return [
+            .init(id: "clock", en: "Clock", zh: "時鐘", symbol: "clock", spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 1), s(4, 2)], argument: nil),
+            .init(id: "date", en: "Date", zh: "日期", symbol: "calendar", spans: [s(1, 1), s(2, 1)], argument: nil),
+            .init(id: "weather", en: "Weather", zh: "天氣", symbol: "cloud.sun", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "meter", en: "Plan limit", zh: "額度", symbol: "gauge.with.dots.needle.33percent",
+                  spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 1)], argument: .meter),
+            .init(id: "agents-summary", en: "Agents at a glance", zh: "代理概況", symbol: "person.2",
+                  spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "agent-list", en: "Agent sessions", zh: "代理清單", symbol: "list.bullet.rectangle",
+                  spans: [s(2, 2), s(4, 1), s(4, 2), s(4, 4)], argument: nil),
+            .init(id: "tokens-today", en: "Tokens today", zh: "今日 Token", symbol: "number", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "tokens-heatmap", en: "Token heatmap", zh: "Token 熱度圖", symbol: "square.grid.3x3.fill",
+                  spans: [s(2, 1), s(2, 2), s(4, 1), s(4, 2)], argument: nil),
+            .init(id: "cpu", en: "CPU", zh: "CPU", symbol: "cpu", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "gpu", en: "GPU", zh: "GPU", symbol: "square.stack.3d.up", spans: [s(1, 1), s(2, 1)], argument: nil),
+            .init(id: "memory", en: "Memory", zh: "記憶體", symbol: "memorychip", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "storage", en: "Storage", zh: "儲存空間", symbol: "internaldrive", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "battery", en: "Battery", zh: "電池", symbol: "battery.75percent", spans: [s(1, 1), s(2, 1)], argument: nil),
+            .init(id: "network", en: "Network", zh: "網路", symbol: "arrow.up.arrow.down", spans: [s(1, 1), s(2, 1)], argument: nil),
+            .init(id: "temperature", en: "Temperature", zh: "溫度", symbol: "thermometer.medium",
+                  spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+            .init(id: "ticker", en: "Ticker", zh: "報價", symbol: "chart.line.uptrend.xyaxis",
+                  spans: [s(1, 1), s(2, 1), s(2, 2)], argument: .symbol),
+            .init(id: "now-playing", en: "Now playing", zh: "正在播放", symbol: "music.note",
+                  spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 1), s(4, 2)], argument: nil),
+            .init(id: "photo", en: "Photo", zh: "照片", symbol: "photo", spans: [s(1, 1), s(2, 1), s(2, 2), s(4, 2), s(4, 4)], argument: nil),
+            .init(id: "empty", en: "Empty", zh: "空白", symbol: "square.dashed", spans: [s(1, 1), s(2, 1), s(2, 2)], argument: nil),
+        ]
+    }()
+
+    static func named(_ id: String) -> BoardTileKind? { all.first { $0.id == id } }
+
+    /// The spans it can take in a grid of this size, smallest first.
+    func spans(in size: BoardSize) -> [BoardSpan] {
+        let (c, r) = size.grid
+        return spans.filter { $0.columns <= c && $0.rows <= r }
+    }
+
+    /// The span it gets for `wanted` in a grid of this size: that one if it is supported and fits, or else the largest
+    /// supported one that fits inside it, or the smallest it has.
+    func span(_ wanted: BoardSpan, in size: BoardSize) -> BoardSpan? {
+        let fits = spans(in: size)
+        if fits.contains(wanted) { return wanted }
+        return fits.filter { $0.columns <= wanted.columns && $0.rows <= wanted.rows }.max { $0.area < $1.area } ?? fits.first
+    }
+}
+
+/// A board: its name, the widget size it was arranged for, and its tiles in order.
+struct WidgetBoard: Codable, Equatable, Sendable, Identifiable {
+    var id: String
+    var name: String
+    var size: BoardSize
+    var tiles: [BoardTile]
+
+    init(id: String = UUID().uuidString, name: String, size: BoardSize, tiles: [BoardTile]) {
+        (self.id, self.name, self.size, self.tiles) = (id, name, size, tiles)
+    }
+
+    /// Where each tile goes in a grid of `size` (the board's own, unless a widget of another size shows it).
+    func layout(in size: BoardSize? = nil) -> BoardLayout { BoardLayout(tiles: tiles, size: size ?? self.size) }
+}
+
+/// The tiles placed: each one's index in the board, its cell and span; and the ones that did not fit.
+struct BoardLayout: Equatable, Sendable {
+    struct Placed: Equatable, Sendable {
+        let index: Int
+        let column: Int
+        let row: Int
+        let span: BoardSpan
+    }
+
+    let size: BoardSize
+    private(set) var placed: [Placed] = []
+    /// Tiles that found no room (or are of a kind this build does not know), by index.
+    private(set) var left: [Int] = []
+
+    init(tiles: [BoardTile], size: BoardSize) {
+        self.size = size
+        let (columns, rows) = size.grid
+        var taken = Array(repeating: Array(repeating: false, count: columns), count: rows)
+        func free(_ c: Int, _ r: Int, _ s: BoardSpan) -> Bool {
+            guard c + s.columns <= columns, r + s.rows <= rows else { return false }
+            for y in r..<(r + s.rows) { for x in c..<(c + s.columns) where taken[y][x] { return false } }
+            return true
+        }
+        for (i, tile) in tiles.enumerated() {
+            guard let span = BoardTileKind.named(tile.kind)?.span(tile.span, in: size) else { left.append(i); continue }
+            var spot: (Int, Int)?
+            search: for r in 0..<rows { for c in 0..<columns where free(c, r, span) { spot = (c, r); break search } }
+            guard let (c, r) = spot else { left.append(i); continue }
+            for y in r..<(r + span.rows) { for x in c..<(c + span.columns) { taken[y][x] = true } }
+            placed.append(.init(index: i, column: c, row: r, span: span))
+        }
+    }
+
+    /// The cells no tile covers, row by row.
+    var emptyCells: [(column: Int, row: Int)] {
+        let (columns, rows) = size.grid
+        var out: [(Int, Int)] = []
+        for r in 0..<rows {
+            for c in 0..<columns where !placed.contains(where: {
+                c >= $0.column && c < $0.column + $0.span.columns && r >= $0.row && r < $0.row + $0.span.rows
+            }) { out.append((c, r)) }
+        }
+        return out
+    }
+}
+
+/// Every board, in the order the app lists them.
+struct WidgetBoards: Codable, Equatable, Sendable {
+    static let fileName = "boards.json"
+
+    var boards: [WidgetBoard]
+
+    /// The board a widget of `size` shows: the one chosen in its Edit sheet if it still exists, or else the first board
+    /// made for that size, or else the first default for it.
+    func board(_ id: String?, for size: BoardSize) -> WidgetBoard {
+        if let id, let chosen = boards.first(where: { $0.id == id }) { return chosen }
+        return boards.first { $0.size == size } ?? Self.defaults.boards.first { $0.size == size }!
+    }
+
+    /// The folder boards.json lives in: the feed's. The snapshot tool and its harnesses may point it elsewhere with
+    /// DESKDASH_BOARDS_DIR, so a test never touches the real one; a normal build has no such switch.
+    static var directory: URL {
+        #if SNAPSHOT
+        if let dir = ProcessInfo.processInfo.environment["DESKDASH_BOARDS_DIR"], !dir.isEmpty {
+            return URL(fileURLWithPath: dir, isDirectory: true)
+        }
+        #endif
+        return WidgetFeed.directory
+    }
+
+    static var url: URL { directory.appendingPathComponent(fileName) }
+
+    /// The file's boards, or the defaults while there is none (or it cannot be read). A board with no tiles is kept: the
+    /// widget then says it is empty.
+    static func read() -> WidgetBoards {
+        guard let data = try? Data(contentsOf: url), let boards = try? JSONDecoder().decode(WidgetBoards.self, from: data),
+              !boards.boards.isEmpty
+        else { return defaults }
+        return boards
+    }
+
+    func write() throws {
+        try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(self).write(to: Self.url, options: .atomic)
+    }
+
+    // MARK: defaults
+
+    /// Three boards a size, so a new Board widget is never empty: AI usage, the Mac, and a bit of everything. Stable ids
+    /// ("ai-usage-medium"), so a widget that chose one keeps it once the user starts editing.
+    static let defaults: WidgetBoards = {
+        func s(_ c: Int, _ r: Int) -> BoardSpan { BoardSpan(c, r) }
+        func t(_ kind: String, _ span: BoardSpan = .unit, _ arg: String? = nil) -> BoardTile { BoardTile(kind, span, arg) }
+        func board(_ key: String, _ en: String, _ zh: String, _ size: BoardSize, _ tiles: [BoardTile]) -> WidgetBoard {
+            WidgetBoard(id: "\(key)-\(size.rawValue)", name: chinese ? zh : en, size: size, tiles: tiles)
+        }
+        let ai = ("ai-usage", "AI usage", "AI 用量")
+        let system = ("system", "System", "系統")
+        let mix = ("everything", "Everything small", "各來一點")
+        return WidgetBoards(boards: [
+            board(ai.0, ai.1, ai.2, .small, [t("meter"), t("agents-summary"), t("tokens-today"), t("meter", .unit, "2")]),
+            board(system.0, system.1, system.2, .small, [t("cpu"), t("memory"), t("temperature"), t("storage")]),
+            board(mix.0, mix.1, mix.2, .small, [t("clock"), t("weather"), t("ticker"), t("battery")]),
+
+            board(ai.0, ai.1, ai.2, .medium, [t("meter", s(2, 1)), t("agents-summary", s(2, 1)), t("tokens-today"),
+                                               t("meter", .unit, "2"), t("tokens-heatmap", s(2, 1))]),
+            board(system.0, system.1, system.2, .medium, [t("cpu", s(2, 1)), t("memory", s(2, 1)), t("temperature"), t("gpu"),
+                                                          t("storage"), t("network")]),
+            board(mix.0, mix.1, mix.2, .medium, [t("clock", s(2, 1)), t("weather"), t("ticker"), t("meter"), t("agents-summary"),
+                                                 t("tokens-today"), t("battery")]),
+
+            board(ai.0, ai.1, ai.2, .large, [t("meter", s(2, 2)), t("agents-summary", s(2, 1)), t("tokens-today", s(2, 1)),
+                                              t("agent-list", s(4, 1)), t("tokens-heatmap", s(4, 1))]),
+            board(system.0, system.1, system.2, .large, [t("cpu", s(2, 1)), t("memory", s(2, 1)), t("temperature", s(2, 1)), t("gpu", s(2, 1)),
+                                                         t("storage", s(2, 2)), t("network"), t("battery"), t("now-playing", s(2, 1))]),
+            board(mix.0, mix.1, mix.2, .large, [t("clock", s(2, 1)), t("weather", s(2, 1)), t("meter"), t("agents-summary"),
+                                                t("tokens-today"), t("ticker"), t("cpu"), t("memory"), t("battery"), t("network"),
+                                                t("now-playing", s(4, 1))]),
+
+            board(ai.0, ai.1, ai.2, .extraLarge, [t("meter", s(2, 2)), t("agent-list", s(4, 2)), t("tokens-today", s(2, 2)),
+                                                   t("meter", s(2, 1), "2"), t("meter", s(2, 1), "3"),
+                                                   t("tokens-heatmap", s(4, 2)), t("agents-summary", s(2, 1)), t("clock", s(2, 1))]),
+            board(system.0, system.1, system.2, .extraLarge, [t("cpu", s(2, 2)), t("memory", s(2, 2)), t("temperature", s(2, 2)),
+                                                              t("storage", s(2, 2)), t("now-playing", s(4, 2)), t("gpu", s(2, 1)),
+                                                              t("network", s(2, 1)), t("battery", s(2, 1)), t("clock", s(2, 1))]),
+            board(mix.0, mix.1, mix.2, .extraLarge, [t("clock", s(2, 1)), t("date"), t("weather"), t("meter"), t("meter", .unit, "2"),
+                                                     t("agents-summary"), t("tokens-today"), t("cpu"), t("memory"), t("temperature"),
+                                                     t("storage"), t("battery"), t("network"), t("ticker"), t("ticker", .unit, "ETH"),
+                                                     t("now-playing", s(4, 1)), t("tokens-heatmap", s(4, 1)), t("gpu"), t("ticker", .unit, "SOL"),
+                                                     t("photo", s(2, 1)), t("agent-list", s(4, 1))]),
+        ])
+    }()
+
+    private static var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") ?? false }
+}
+
+// MARK: meters
+
+/// One meter as a tile draws it: a share of something left, and when it resets.
+///
+/// PHASE 1 ADAPTER. Phase 1 (branch widget-meters) replaces `WidgetFeed.limits` with `WidgetFeed.meters`. Until that is
+/// merged, `BoardMeter.all(_:)` below makes meters out of the limits; it is the only place the board reads them (the
+/// widget's meter tile and the app's meter picker both call it). At the merge, only its body changes: map each
+/// `WidgetFeed.meters` entry (id, name, label, share left, unit, resetsAt, windowSeconds, updatedAt) to a `BoardMeter`,
+/// and drop `claudeModels`.
+struct BoardMeter: Equatable, Sendable {
+    var id: String  // "claude.5h", "claude.week", "claude.fable", "codex.week"
+    var name: String  // "CLAUDE", "CHATGPT"
+    var label: String  // "5H", "WEEK", "FABLE WEEK"
+    var labelZh: String
+    var left: Double  // percent left, 0...100
+    /// The figure to show in place of the percent left (a balance's "$12.40"), if any.
+    var figure: String? = nil
+    var resetsAt: Date?
+    var length: TimeInterval  // the window's length, seconds; 0 when it has none
+    var updated: Date
+    /// It has reset since it was reported: what is left is assumed, not reported.
+    var rolled = false
+
+    static func all(_ feed: WidgetFeed?) -> [BoardMeter] {
+        var out: [BoardMeter] = []
+        for l in feed?.limits ?? [] {
+            let name = l.kind == "codex" ? "CHATGPT" : l.kind.uppercased()
+            func add(_ key: String, _ label: String, _ zh: String, _ w: WidgetFeed.Limits.Window?) {
+                guard let w else { return }
+                out.append(BoardMeter(id: "\(l.kind).\(key)", name: name, label: label, labelZh: zh,
+                                      left: max(0, min(100, 100 - w.used)), resetsAt: w.resetsAt, length: w.length,
+                                      updated: l.updated))
+            }
+            add("5h", "5H", "5 小時", l.session)
+            add("week", "WEEK", "本週", l.week)
+            if l.kind == "claude" {
+                for m in claudeModels() {
+                    out.append(BoardMeter(id: "claude.\(m.name.lowercased())", name: name, label: "\(m.name.uppercased()) WEEK",
+                                          labelZh: "\(m.name) 本週", left: max(0, min(100, 100 - m.used)), resetsAt: m.resetsAt,
+                                          length: 7 * 86400, updated: l.updated))
+                }
+            }
+        }
+        return out
+    }
+
+    /// Claude's per-model weeks ("weekly_models", which hooks/claude-usage.sh writes), left out of the feed's limits.
+    private static func claudeModels() -> [(name: String, used: Double, resetsAt: Date?)] {
+        let url = URL(fileURLWithPath: WidgetFeed.home + "/.local/state/deskdash/limits/claude.json")
+        guard let data = try? Data(contentsOf: url),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = root["weekly_models"] as? [[String: Any]]
+        else { return [] }
+        return list.compactMap { m in
+            guard let name = m["name"] as? String, !name.isEmpty,
+                  let used = (m["used_percentage"] as? NSNumber)?.doubleValue ?? (m["used_percentage"] as? String).flatMap(Double.init)
+            else { return nil }
+            var reset: Date?
+            if let n = (m["resets_at"] as? NSNumber)?.doubleValue {
+                reset = Date(timeIntervalSince1970: n > 1e12 ? n / 1000 : n)
+            } else if let text = m["resets_at"] as? String {
+                let iso = ISO8601DateFormatter()
+                iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                reset = iso.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+            }
+            return (name, used, reset)
+        }
+    }
+}
