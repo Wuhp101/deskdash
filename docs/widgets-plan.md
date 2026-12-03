@@ -249,10 +249,20 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
     not clicked in the installed app.
   - A Mac's name is truncated in the middle (two "MacBook Pro …" differ at the end). Rendered with the real status
     files under the owner's names (the longest, 30 characters, fits every size).
-  - Open: before the reinstall the running feeder logged "could not be read" for both other Macs' files and kept
-    failing for at least six minutes, while `deskdash share` from a shell read them; a fresh feeder read them at
-    once. Cause not found. `RemoteFolder.unreadable` now logs the error (and names macOS's privacy refusal), so the
-    log will say next time. If it recurs: a read that fails in a long-running feeder must not need a restart.
+  - Open: the feeder, as the background login job, reads the other Macs' files only now and then. Seen on the M5 Max
+    (12:43, 13:41, and 14:05 local, the last one 8 minutes after a fresh start: NSCocoaErrorDomain 256, "couldn't be
+    opened") and on the M1 Pro (13:58), while a shell, and the feeder opened as an app (`open -a`), read the same
+    files every time; the files are plain (not placeholders), and it is not macOS's privacy refusal. Cause not found.
+    `9551bfc` reads them more carefully (`RemoteFolder.contents`: the thread may fetch a file without its data, then
+    a coordinated read, 20 s at most), logs the errno, and keeps a Mac's last status when one read fails. With it
+    the M5 Max's feeder ran 17 minutes with the screen locked, read both Macs every pass and logged no problem:
+    longer than the old build lasted, but not proof. Not seen yet: the first read after "back: catching the widgets
+    up". If "share: … could not be read" shows in `~/Library/Logs/deskdash-widgets.log` again, the errno is there.
+  - `scripts/build-widget.sh` now reopens the app if it was open: one left open kept running the old build, which
+    is why the owner still saw the old tab row after an install.
+  - The other Macs were reached through their own Claude sessions (SendMessage to the Remote Control sessions): the
+    M1 Pro's did the update and the rename; the Mac mini's did not answer (most likely its approval prompt waits at
+    the mini). This Mac has no SSH connection to either.
   - Names are each Mac's own setting (`share.name`): changed here on the M5 Max; the M1 Pro's and the mini's wait
     for the owner at those Macs.
 - 2026-12-02, fourth integration: `desktop-widget` holds phase 6 (`widget-words`, fast-forwarded: strings tables in
