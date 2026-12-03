@@ -235,7 +235,7 @@ enum RemoteFolder {
                 }
                 let data: Data
                 do {
-                    data = try Data(contentsOf: url)
+                    data = try contents(url)
                 } catch {
                     scan.problems[name] = unreadable(error)
                     continue
@@ -269,7 +269,57 @@ enum RemoteFolder {
         if e.code == NSFileReadNoPermissionError || posix == Int(EPERM) || posix == Int(EACCES) {
             return "macOS has not let deskdash read it: allow it in System Settings › Privacy & Security › Files & Folders"
         }
-        return "could not be read: \(e.localizedDescription) (\(e.domain) \(e.code))"
+        let errno = posix.map { ", errno \($0)" } ?? ""
+        return "could not be read: \(e.localizedDescription) (\(e.domain) \(e.code)\(errno))"
+    }
+
+    /// A status file's bytes. The other Macs' files are ones a sync keeps replacing, once a minute each, and a login
+    /// job that runs in the background read them only now and then (a shell, and the same program opened as an app,
+    /// read them every time): so the read is made the way a synced file is meant to be read. This thread may fetch a
+    /// file whose data is not on this Mac at the moment, and when the plain read still fails, a coordinated read has
+    /// the sync finish the version it is bringing down first. `wait` seconds at most, so that a sync that is stuck
+    /// costs one pass, not the reader.
+    static func contents(_ url: URL, wait: TimeInterval = 20) throws -> Data {
+        let first: Error
+        do {
+            return try materializing { try Data(contentsOf: url) }
+        } catch {
+            first = error
+        }
+        final class Box: @unchecked Sendable {
+            var data: Data?
+            var error: Error?
+        }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        DispatchQueue.global(qos: .utility).async {
+            var coordination: NSError?
+            coordinator.coordinate(readingItemAt: url, options: [], error: &coordination) { at in
+                do {
+                    box.data = try materializing { try Data(contentsOf: at) }
+                } catch {
+                    box.error = error
+                }
+            }
+            if box.data == nil, box.error == nil { box.error = coordination }
+            done.signal()
+        }
+        guard done.wait(timeout: .now() + wait) == .success else {
+            coordinator.cancel()
+            throw first
+        }
+        if let data = box.data { return data }
+        throw box.error ?? first
+    }
+
+    /// Runs `body` with this thread allowed to bring down a file the sync holds without its data, whatever the
+    /// process was started as, and puts the thread's setting back.
+    private static func materializing<T>(_ body: () throws -> T) rethrows -> T {
+        let was = getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD)
+        setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD, IOPOL_MATERIALIZE_DATALESS_FILES_ON)
+        defer { if was >= 0 { setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD, was) } }
+        return try body()
     }
 
     /// The Macs to show at `now`: none older than `RemoteStatus.forgetAfter`, the ones online first, then by name.

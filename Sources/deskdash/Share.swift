@@ -187,8 +187,18 @@ final class ShareReader {
             reading = false
             guard folderFor == folder else { return }  // the setting changed while it read
             note(scan, url)
-            if scan.macs != macs || !scan.listed {
-                macs = scan.listed ? scan.macs : []
+            // A Mac whose file could not be read on this pass keeps what it last said: one failed read must not take
+            // it off the widgets (it turns to offline by itself, by its age, if the reads keep failing).
+            var next = scan.macs
+            for file in scan.problems.keys {
+                guard case .status(let id)? = RemoteFolder.entry(file), !next.contains(where: { $0.id == id }),
+                      let kept = macs.first(where: { $0.id == id }) else { continue }
+                next.append(kept)
+            }
+            next.sort { $0.id < $1.id }
+            if !scan.listed { next = [] }
+            if next != macs {
+                macs = next
                 changed?(macs)
             }
         }
