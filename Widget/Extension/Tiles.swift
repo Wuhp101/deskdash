@@ -62,7 +62,8 @@ struct TileView: View {
     private func content(_ feed: WidgetFeed, _ shape: TileShape, _ inner: CGSize) -> some View {
         let date = entry.date
         switch tile.kind {
-        case "clock": ClockTile(date: date, feed: feed, shape: shape)
+        case "clock": ClockTile(date: date, feed: feed, shape: shape,
+                                 timeOnly: entry.board.tiles.contains { $0.kind == "date" })
         case "date": DateTile(date: date, feed: feed, shape: shape)
         case "weather": WeatherTile(weather: feed.weather, shape: shape)
         case "meter": MeterTile(meter: entry.meter(tile.argument), now: date, shape: shape)
@@ -160,42 +161,52 @@ struct ClockTile: View {
     let date: Date
     let feed: WidgetFeed
     let shape: TileShape
+    /// The board has a date tile too: the day is said there, so here the time takes its room.
+    var timeOnly = false
 
     var body: some View {
         Group {
             switch shape {
             case .unit:
                 VStack(alignment: .leading, spacing: 0) {
-                    time(24)
-                    Spacer(minLength: 0)
-                    day(11)
+                    if timeOnly {
+                        time(30).frame(maxHeight: .infinity)
+                    } else {
+                        time(24)
+                        Spacer(minLength: 0)
+                        day(11)
+                    }
                 }
             case .wide:
                 VStack(alignment: .leading, spacing: 0) {
-                    time(36)
-                    Spacer(minLength: 0)
-                    day(13)
+                    if timeOnly {
+                        time(46).frame(maxHeight: .infinity)
+                    } else {
+                        time(36)
+                        Spacer(minLength: 0)
+                        day(13)
+                    }
                 }
             case .strip:
                 HStack(alignment: .center) {
-                    time(40)
+                    time(timeOnly ? 46 : 40)
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 3) {
-                        day(15)
-                        WeatherLine(weather: feed.weather, size: 15)
+                        if !timeOnly { day(15) }
+                        WeatherLine(weather: feed.weather, size: timeOnly ? 17 : 15)
                     }
                 }
             case .square:
                 VStack(alignment: .leading, spacing: 2) {
-                    time(44)
-                    day(15)
+                    time(timeOnly ? 52 : 44)
+                    if !timeOnly { day(15) }
                     Spacer(minLength: 0)
                     WeatherLine(weather: feed.weather, size: 16)
                 }
             default:
                 VStack(alignment: .leading, spacing: 4) {
-                    time(68)
-                    day(19)
+                    time(timeOnly ? 80 : 68)
+                    if !timeOnly { day(19) }
                     Spacer(minLength: 0)
                     HStack(alignment: .lastTextBaseline) {
                         WeatherLine(weather: feed.weather, size: 19)
@@ -242,24 +253,41 @@ struct DateTile: View {
             if shape == .unit {
                 VStack(alignment: .leading, spacing: 0) {
                     TileCaption(text(.dateTime.weekday(.wide)).uppercased(), color: red)
-                    Text(text(.dateTime.day())).font(.dash(30)).foregroundStyle(Palette.text).lineLimit(1)
+                    dayNumber(30, small: 12)
                     Spacer(minLength: 0)
                     TileCaption(text(.dateTime.month(.abbreviated)).uppercased())
                 }
             } else {
-                HStack(alignment: .center, spacing: 10) {
-                    Text(text(.dateTime.day())).font(.dash(40)).foregroundStyle(Palette.text).lineLimit(1).fixedSize()
+                // The words on the left, where every tile starts its text; the day's number at the right edge, whole:
+                // on a two-digit day it is the month that gives way.
+                HStack(alignment: .center, spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
                         TileCaption(text(.dateTime.weekday(.wide)).uppercased(), color: red, size: 10)
                         Text(text(.dateTime.month(.wide).year()))
-                            .font(.dash(13, .semibold)).foregroundStyle(Palette.text).lineLimit(1).minimumScaleFactor(0.8)
+                            .font(.dash(13, .semibold)).foregroundStyle(Palette.text).lineLimit(1).minimumScaleFactor(0.7)
                         Text(Words.t("Week %@", week))
                             .font(.dash(11, .medium)).foregroundStyle(Palette.secondary).lineLimit(1)
                     }
+                    Spacer(minLength: 0)
+                    dayNumber(40, small: 15).fixedSize().layoutPriority(1)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// The day's number large, and what the language puts after it ("日") small beside it: at the number's size it
+    /// took a two-digit day's room, and the number was cut off.
+    private func dayNumber(_ size: CGFloat, small: CGFloat) -> some View {
+        let day = text(.dateTime.day())
+        let number = String(day.prefix { $0.isNumber })
+        let rest = day.dropFirst(number.count).trimmingCharacters(in: .whitespaces)
+        return HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text(number.isEmpty ? day : number).font(.dash(size)).monospacedDigit()
+            if !number.isEmpty, !rest.isEmpty { Text(rest).font(.dash(small, .semibold)) }
+        }
+        .foregroundStyle(Palette.text)
+        .lineLimit(1)
     }
 
     private var week: Int {

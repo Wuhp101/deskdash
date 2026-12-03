@@ -373,8 +373,10 @@ struct TileInspector: View {
 
     /// The feed's meters, and the chosen one even when the feed does not have it now.
     private func choices(_ current: String?) -> [(String, String)] {
+        // A name in capitals ("CLAUDE") is put in ordinary case; one that has its own ("ChatGPT · Codex") is left alone.
         let names = ["CLAUDE": "Claude", "CHATGPT": "ChatGPT"]
-        var out = model.meters.map { ($0.id, (names[$0.name] ?? $0.name.capitalized) + " · " + (Words.spacedCapitals ? $0.label.capitalized : $0.label)) }
+        func name(_ n: String) -> String { names[n] ?? (n == n.uppercased() && n != n.lowercased() ? n.capitalized : n) }
+        var out = model.meters.map { ($0.id, name($0.name) + " · " + (Words.spacedCapitals ? $0.label.capitalized : $0.label)) }
         if let current, !current.isEmpty, Int(current) == nil, !out.contains(where: { $0.0 == current }) {
             out.append((current, current))
         }

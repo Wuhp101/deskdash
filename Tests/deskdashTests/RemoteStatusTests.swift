@@ -253,11 +253,22 @@ final class MetersAcrossMacsTests: XCTestCase {
             Case(name: "only the same id",
                  local: [window("claude-week", 40, updated: -600), window("claude-session", 10, updated: -600)],
                  remotes: [mac("s", meters: [window("claude-session", 70, updated: -5)])], expect: [(40, -600), (70, -5)]),
-            Case(name: "another Mac's own meters are not added",
+            Case(name: "a meter only another Mac has comes after this Mac's",
                  local: [window("claude-week", 40, updated: -60)],
-                 remotes: [mac("s", meters: [window("chatgpt-week", 20, updated: -5)])], expect: [(40, -60)]) { m in
-                XCTAssertEqual(m.map(\.id), ["claude-week"])
+                 remotes: [mac("s", meters: [window("chatgpt-week", 20, updated: -5)])],
+                 expect: [(40, -60), (20, -5)]) { m in
+                XCTAssertEqual(m.map(\.id), ["claude-week", "chatgpt-week"])
             },
+            Case(name: "this Mac has none: the other Macs' meters, the newest of each, in the order met",
+                 local: [],
+                 remotes: [mac("s", meters: [window("claude-week", 50, updated: -300), window("claude-week-fable", 7, updated: -300)]),
+                           mac("t", meters: [window("claude-week", 60, updated: -30)])],
+                 expect: [(60, -30), (7, -300)]) { m in
+                XCTAssertEqual(m.map(\.id), ["claude-week", "claude-week-fable"])
+            },
+            Case(name: "another Mac's meter that says no time is left out",
+                 local: [window("claude-week", 40, updated: -60)],
+                 remotes: [mac("s", meters: [window("chatgpt-week", 20, updated: nil)])], expect: [(40, -60)]),
             Case(name: "a reading of another kind is not the same meter",
                  local: [window("credits", 40, updated: -600, kind: .balance)],
                  remotes: [mac("s", meters: [window("credits", 55, updated: -5)])], expect: [(40, -600)]),

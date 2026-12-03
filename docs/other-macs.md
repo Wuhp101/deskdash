@@ -71,5 +71,7 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
   as a placeholder (`.<id>.json.icloud`, or a file not downloaded yet) is asked for and read on a later pass; a file
   that cannot be read is logged once and skipped. A sync's conflict copy ("<id> 2.json") counts once, the newer.
 - Meters across Macs: a plan is the same whichever Mac uses it, so for a meter with the same id the newest report among
-  this Mac's and the others' is shown, in this Mac's words. Another Mac's meters that this Mac does not have are not
-  added.
+  this Mac's and the others' is shown, in this Mac's words. A meter only another Mac has is shown too, after this
+  Mac's own and as that Mac words it: a Mac where an agent is never run still shows what is left of the plan, read
+  by the Mac at home. Hide one in the app's Meters tab like any other. A Mac publishes only the meters it reads
+  itself, never the ones it got from another Mac.

@@ -134,17 +134,27 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 
 extension RemoteStatus {
     /// The same plan is used from every Mac, so for a meter with the same `id` the newest `updatedAt` among this Mac's
-    /// and the others' wins. Only this Mac's meters are shown (another Mac's own meters are its business), in this
-    /// Mac's order and words (its name, label and group): a newer reading brings its numbers and its plan. A meter
-    /// without `updatedAt` counts as oldest; on a tie this Mac's stays; a reading of another kind is not the same meter.
+    /// and the others' wins. This Mac's meters come first, in this Mac's order and words (its name, label and group):
+    /// a newer reading brings its numbers and its plan. A meter without `updatedAt` counts as oldest; on a tie this
+    /// Mac's stays; a reading of another kind is not the same meter.
+    ///
+    /// Then the meters only another Mac has, as that Mac words them, in the order they are met: the plan is the
+    /// person's, not the Mac's, so a Mac where an agent is never run (a laptop taken to work) still shows what is
+    /// left of it, read by the Mac at home. One without `updatedAt` is left out, since nothing says how old it is.
+    /// (What a Mac publishes is its own meters only, never these, so a meter cannot go round between Macs after
+    /// the one that read it has dropped it.)
     static func merge(_ local: [Meter], _ remotes: [RemoteStatus]) -> [Meter] {
         var newest: [String: Meter] = [:]
+        var met: [String] = []
         for mac in remotes {
             for m in mac.meters?.all ?? [] {
+                if newest[m.id] == nil { met.append(m.id) }
                 if let kept = newest[m.id], (kept.updatedAt ?? .distantPast) >= (m.updatedAt ?? .distantPast) { continue }
                 newest[m.id] = m
             }
         }
+        let mine = Set(local.map(\.id))
+        let theirs = met.filter { !mine.contains($0) }.compactMap { newest[$0] }.filter { $0.updatedAt != nil }
         return local.map { mine in
             guard let other = newest[mine.id], other.kind == mine.kind,
                   (other.updatedAt ?? .distantPast) > (mine.updatedAt ?? .distantPast) else { return mine }
@@ -156,7 +166,7 @@ extension RemoteStatus {
             m.updatedAt = other.updatedAt
             m.plan = other.plan ?? mine.plan
             return m
-        }
+        } + theirs
     }
 }
 
