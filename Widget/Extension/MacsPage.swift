@@ -276,6 +276,7 @@ struct MacName: View {
                 .foregroundStyle(offline ? Palette.secondary : Palette.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .truncationMode(.middle)  // "MacBook Pro (M1)" and "MacBook Pro (M5)" differ at the end
                 .layoutPriority(1)
             if state {
                 Spacer(minLength: 4)

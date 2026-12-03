@@ -240,6 +240,21 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
 
 ## State
 
+- 2026-12-03, three Macs in the folder: the owner installed the widgets on an M1 Pro MacBook and updated the Mac
+  mini; both write into `iCloud Drive › deskdash`, and after this day's reinstall the M5 Max's feed lists both
+  (first time one Mac read another's file).
+  - Fixed: the app's tab row was a segmented Picker that, on the M1 Pro, sometimes gave all nine segments the widest
+    one's width and ran off both sides of the window; it is now `TabBar` (`Widget/Host/HostApp.swift`), which picks
+    the largest type at which the row fits. Rendered in Chinese, English and Japanese with `welcome-snapshot --tabs`;
+    not clicked in the installed app.
+  - A Mac's name is truncated in the middle (two "MacBook Pro …" differ at the end). Rendered with the real status
+    files under the owner's names (the longest, 30 characters, fits every size).
+  - Open: before the reinstall the running feeder logged "could not be read" for both other Macs' files and kept
+    failing for at least six minutes, while `deskdash share` from a shell read them; a fresh feeder read them at
+    once. Cause not found. `RemoteFolder.unreadable` now logs the error (and names macOS's privacy refusal), so the
+    log will say next time. If it recurs: a read that fails in a long-running feeder must not need a restart.
+  - Names are each Mac's own setting (`share.name`): changed here on the M5 Max; the M1 Pro's and the mini's wait
+    for the owner at those Macs.
 - 2026-12-02, fourth integration: `desktop-widget` holds phase 6 (`widget-words`, fast-forwarded: strings tables in
   `Widget/Words/`, the widgets follow `feed.language`, Japanese as a machine-drafted third language,
   `docs/translating.md`). All seven phases are now on `desktop-widget`. Verified on the merged tree: `swift build -c

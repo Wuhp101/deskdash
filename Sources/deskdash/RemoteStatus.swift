@@ -233,8 +233,15 @@ enum RemoteFolder {
                     scan.problems[name] = "larger than \(maxBytes / 1024) KB: not read"
                     continue
                 }
-                guard let data = try? Data(contentsOf: url), !data.isEmpty else {
-                    scan.problems[name] = "could not be read"
+                let data: Data
+                do {
+                    data = try Data(contentsOf: url)
+                } catch {
+                    scan.problems[name] = unreadable(error)
+                    continue
+                }
+                guard !data.isEmpty else {
+                    scan.problems[name] = "empty: still being written, or still coming from the sync"
                     continue
                 }
                 do {
@@ -250,6 +257,19 @@ enum RemoteFolder {
         }
         scan.macs = Array(byID.values)
         return scan
+    }
+
+    /// Why a file's bytes could not be had. macOS's own refusal is named: the folder lists and this Mac's own file
+    /// reads (a program may read what it wrote), while the other Macs' files stay shut until the person at this Mac
+    /// allows the folder's place (iCloud Drive, Documents, a network volume) to this program, in System Settings.
+    static func unreadable(_ error: Error) -> String {
+        let e = error as NSError
+        let under = e.userInfo[NSUnderlyingErrorKey] as? NSError
+        let posix = e.domain == NSPOSIXErrorDomain ? e.code : (under?.domain == NSPOSIXErrorDomain ? under?.code : nil)
+        if e.code == NSFileReadNoPermissionError || posix == Int(EPERM) || posix == Int(EACCES) {
+            return "macOS has not let deskdash read it: allow it in System Settings › Privacy & Security › Files & Folders"
+        }
+        return "could not be read: \(e.localizedDescription) (\(e.domain) \(e.code))"
     }
 
     /// The Macs to show at `now`: none older than `RemoteStatus.forgetAfter`, the ones online first, then by name.

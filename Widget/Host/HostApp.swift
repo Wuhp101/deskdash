@@ -279,11 +279,7 @@ struct SettingsView: View {
     var body: some View {
         // A row of segments rather than a TabView: in a window's toolbar, macOS folds a TabView's tabs out of sight.
         VStack(spacing: 14) {
-            Picker("", selection: $model.tab) {
-                ForEach(Self.tabs, id: \.id) { Text($0.title).tag($0.id) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            TabBar(tabs: Self.tabs, selection: $model.tab)
             Group {
                 switch model.tab {
                 case "general": GeneralTab(model: model)
@@ -301,6 +297,51 @@ struct SettingsView: View {
         }
         .padding(18)
         .frame(width: 620, height: 560)
+    }
+}
+
+/// The window's tabs: a row of segments, each as wide as its title, that always fits the window. The first size of
+/// type at which the whole row fits is the one drawn, so a language with longer titles gets smaller ones, all alike.
+/// (It was a segmented Picker, which sizes itself: with nine tabs it sometimes gave every segment the widest one's
+/// width, and the row ran off both sides of the window, the first and last tabs out of reach.)
+struct TabBar: View {
+    let tabs: [(id: String, title: String)]
+    @Binding var selection: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(13)
+            row(12)
+            row(11)
+            row(10)
+            row(10, squeeze: true)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func row(_ size: CGFloat, squeeze: Bool = false) -> some View {
+        HStack(spacing: 2) {
+            ForEach(tabs, id: \.id) { tab in
+                let on = tab.id == selection
+                Button { selection = tab.id } label: {
+                    Text(tab.title)
+                        .font(.system(size: size, weight: .medium))
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(squeeze ? 0.6 : 1)
+                        .padding(.horizontal, squeeze ? 4 : size * 0.7)
+                        .frame(height: 24)
+                        .background(on ? Color.accentColor : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize(horizontal: !squeeze, vertical: true)
     }
 }
 
