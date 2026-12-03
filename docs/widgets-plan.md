@@ -258,6 +258,13 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
     the M5 Max's feeder ran 17 minutes with the screen locked, read both Macs every pass and logged no problem:
     longer than the old build lasted, but not proof. Not seen yet: the first read after "back: catching the widgets
     up". If "share: … could not be read" shows in `~/Library/Logs/deskdash-widgets.log` again, the errno is there.
+  - Later the same day (`bdebfc2`, pushed, installed on the M5 Max and, by its own session, on the M1 Pro): a meter
+    only another Mac has is shown (decision 8 said it was not; the owner's M1 Pro, where no Claude is run, had no
+    Claude meter to pick for a board), the board's date tile has the day's number on the right with a small "日",
+    and a clock tile beside a date tile shows the time alone. On the M1 Pro the feed then listed Claude's meters and
+    both other Macs, with no "share:" line in the first two minutes; its old feeder had logged three more failed
+    reads (07:15Z to 07:23Z) before the install. The Mac mini publishes "MacMini(M6)"; which commit it runs was
+    asked of its session and not yet answered. English board tiles were not rendered.
   - `scripts/build-widget.sh` now reopens the app if it was open: one left open kept running the old build, which
     is why the owner still saw the old tab row after an install.
   - The other Macs were reached through their own Claude sessions (SendMessage to the Remote Control sessions): the
