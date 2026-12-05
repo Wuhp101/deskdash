@@ -695,7 +695,14 @@ struct SystemPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             case .systemMedium:
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top, spacing: 14) { cpu(s, 28); temp(s, 28); memory(s, 28); diskOrBattery(s, 28) }
+                    // Five figures, the ones the Other Macs page shows for a Mac. The battery is in the line under
+                    // the chart, so it has a place here only on a Mac that reports no GPU.
+                    HStack(alignment: .top, spacing: 10) {
+                        cpu(s, 26)
+                        if let g = s.gpu { gpu(g, 26) }
+                        temp(s, 26); memory(s, 26); disk(s, 26)
+                        if s.gpu == nil, let b = feed.battery { battery(b, 26) }
+                    }
                     AreaChart(values: s.cpuHistory, maximum: 1, color: Palette.quality(s.cpu, fair: 0.6, poor: 0.85))
                     footer(s)
                 }
@@ -733,7 +740,7 @@ struct SystemPage: View {
     private func block(_ name: String, _ value: String, _ unit: String, _ color: Color, _ level: Double?, _ size: CGFloat)
         -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Caption(name, size: 10)
+            Caption(name, size: 10).minimumScaleFactor(0.7)  // five in a row: "STORAGE" is a little wider than its place
             Figure(value: value, unit: unit, size: size, color: color)
             if let level { FillBar(value: level, color: color, height: 4) }
         }
@@ -743,6 +750,10 @@ struct SystemPage: View {
     private func cpu(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
         let c = Palette.quality(s.cpu, fair: 0.6, poor: 0.85)
         return block("CPU", s.cpu.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%", c, s.cpu, size)
+    }
+
+    private func gpu(_ gpu: Double, _ size: CGFloat) -> some View {
+        block("GPU", "\(Int((gpu * 100).rounded()))", "%", Palette.quality(gpu, fair: 0.6, poor: 0.85), gpu, size)
     }
 
     private func temp(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
@@ -765,12 +776,12 @@ struct SystemPage: View {
     /// A laptop's battery in the disk's place, where there is room for only one of them.
     @ViewBuilder
     private func diskOrBattery(_ s: WidgetFeed.System, _ size: CGFloat) -> some View {
-        if let b = feed.battery {
-            block(Words.t("BATTERY"), "\(Int((b.level * 100).rounded()))", b.charging ? "%⚡" : "%",
-                  BatteryStyle.color(b), b.level, size)
-        } else {
-            disk(s, size)
-        }
+        if let b = feed.battery { battery(b, size) } else { disk(s, size) }
+    }
+
+    private func battery(_ b: WidgetFeed.Battery, _ size: CGFloat) -> some View {
+        block(Words.t("BATTERY"), "\(Int((b.level * 100).rounded()))", b.charging ? "%⚡" : "%",
+              BatteryStyle.color(b), b.level, size)
     }
 
     private func panel<Head: View, Chart: View>(@ViewBuilder _ head: () -> Head, @ViewBuilder chart: () -> Chart) -> some View {

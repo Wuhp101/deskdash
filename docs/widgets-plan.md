@@ -272,6 +272,15 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
     the mini). This Mac has no SSH connection to either.
   - Names are each Mac's own setting (`share.name`): changed here on the M5 Max; the M1 Pro's and the mini's wait
     for the owner at those Macs.
+- 2026-12-05: the system page's medium size shows five figures in its row, the ones the Other Macs page shows for a
+  Mac (CPU, GPU, temperature, memory, storage), where it had four with the battery in storage's place (the owner
+  asked for five as on the remote Macs). The battery stays in the line under the chart, and takes the fifth place
+  only on a Mac that reports no GPU. Rendered in Chinese, English and Japanese with sample numbers and with this
+  Mac's feed; the no-GPU row was not rendered; installed on the M5 Max, not looked at on a desktop. Seen in passing:
+  with a stale feed the "… ago" badge covers the row's last captions (it covered the fourth before too). Also seen:
+  the M1 Pro's status file in the folder was last written 2026-12-04 16:37 local while the mini's and this Mac's are
+  current, and the M1 Pro showed the mini as offline since about the same time: its iCloud Drive has passed nothing
+  either way since then. Not looked into.
 - 2026-12-02, fourth integration: `desktop-widget` holds phase 6 (`widget-words`, fast-forwarded: strings tables in
   `Widget/Words/`, the widgets follow `feed.language`, Japanese as a machine-drafted third language,
   `docs/translating.md`). All seven phases are now on `desktop-widget`. Verified on the merged tree: `swift build -c
