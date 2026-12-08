@@ -13,6 +13,7 @@ final class WidgetExporter {
     private var last: WidgetFeed?
     private var reloadedAt = Date.distantPast
     private var reloadPending = false
+    private var urgentPending = false
     private var coverFor: String?
     private var photoFor: String?
     var writeEvery = 10
@@ -44,7 +45,8 @@ final class WidgetExporter {
         }
         guard installed else { return }
         if n % max(1, writeEvery) == 0 { write() }
-        if reloadPending, Date().timeIntervalSince(reloadedAt) >= reloadEvery { reload() }
+        // An urgent change that came too soon after the last redraw waits for `urgentEvery`, not for `reloadEvery`.
+        if reloadPending, Date().timeIntervalSince(reloadedAt) >= (urgentPending ? urgentEvery : reloadEvery) { reload() }
     }
 
     /// Writes now and redraws at once: after the Mac wakes, when the widgets have missed everything.
@@ -64,17 +66,26 @@ final class WidgetExporter {
         compare.written = last?.written ?? feed.written
         guard compare != last else { return }
         let urgent = last.map { $0.sessions != feed.sessions || $0.track?.title != feed.track?.title
-            || $0.track?.playing != feed.track?.playing || $0.limits != feed.limits || $0.meters != feed.meters } ?? true
+            || $0.track?.playing != feed.track?.playing || $0.limits != feed.limits || $0.meters != feed.meters
+            || Self.presence($0) != Self.presence(feed) } ?? true
         guard let data = try? WidgetFeed.coder().0.encode(feed),
               (try? data.write(to: dir.appendingPathComponent(WidgetFeed.fileName), options: .atomic)) != nil
         else { return log("widgets: could not write \(dir.path)") }
         last = feed
         reloadPending = true
+        if urgent { urgentPending = true }
         if urgent, Date().timeIntervalSince(reloadedAt) >= urgentEvery { reload() }
+    }
+
+    /// Which other Macs there are and which of them are offline: a change here is worth a prompt redraw, their
+    /// numbers alone (new every minute) are not.
+    private static func presence(_ feed: WidgetFeed) -> [String] {
+        (feed.remotes ?? []).map { "\($0.id) \($0.offline(at: feed.written))" }
     }
 
     private func reload() {
         reloadPending = false
+        urgentPending = false
         reloadedAt = Date()
         // A feed in a scratch state folder (DESKDASH_STATE) is not the one the installed widgets read.
         guard ProcessInfo.processInfo.environment["DESKDASH_STATE"] == nil else { return }

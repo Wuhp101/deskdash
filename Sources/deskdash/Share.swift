@@ -158,6 +158,9 @@ final class ShareReader {
     private var folderFor = ""
     private var reported: [String: String] = [:]
     private var unlisted: String?
+    private var unlistedSince: Date?
+    private var waiting: [String] = []
+    private var seen: [String]?
     /// Called on the main actor after each pass.
     var changed: (([RemoteStatus]) -> Void)?
 
@@ -171,12 +174,16 @@ final class ShareReader {
         refresh()
     }
 
-    func refresh() {
+    /// Reads now. `then` runs on the main actor once this pass is over (at once when there is nothing to read, and
+    /// not at all when a pass is already under way): the feeder, back from a pause, redraws with what it found.
+    func refresh(then: (() -> Void)? = nil) {
+        guard !reading else { return }
         let folder = dash.config.share.folder
         readAt = Date()
         folderFor = folder
         guard !folder.isEmpty else {
             if !macs.isEmpty { macs = []; changed?(macs) }
+            then?()
             return
         }
         reading = true
@@ -186,22 +193,39 @@ final class ShareReader {
             let scan = await Task.detached(priority: .utility) { RemoteFolder.scan(url, ownID: own) }.value
             reading = false
             guard folderFor == folder else { return }  // the setting changed while it read
+            let now = Date()
+            unlistedSince = scan.listed ? nil : unlistedSince ?? now
             note(scan, url)
-            // A Mac whose file could not be read on this pass keeps what it last said: one failed read must not take
-            // it off the widgets (it turns to offline by itself, by its age, if the reads keep failing).
-            var next = scan.macs
-            for file in scan.problems.keys {
-                guard case .status(let id)? = RemoteFolder.entry(file), !next.contains(where: { $0.id == id }),
-                      let kept = macs.first(where: { $0.id == id }) else { continue }
-                next.append(kept)
+            let next = Self.merge(macs, scan, unlistedFor: unlistedSince.map { now.timeIntervalSince($0) } ?? 0)
+            if seen != next.map(\.id) {
+                seen = next.map(\.id)
+                log(next.isEmpty ? "share: no other Mac's status to show" : "share: showing \(next.map(\.name).joined(separator: ", "))")
             }
-            next.sort { $0.id < $1.id }
-            if !scan.listed { next = [] }
             if next != macs {
                 macs = next
                 changed?(macs)
             }
+            then?()
         }
+    }
+
+    /// How long a folder that cannot be listed keeps the Macs last read from it.
+    nonisolated static let keepUnlisted: TimeInterval = 600
+
+    /// The Macs to show after a pass. A Mac whose file could not be read on this pass, or is only on its way down
+    /// from iCloud (a Mac just woken finds the others' files replaced), keeps what it last said: one bad pass must
+    /// not take it off the widgets. So does every Mac while the folder cannot be listed, for `keepUnlisted`. A Mac
+    /// kept this way turns to offline by itself, by its age, if the passes keep failing.
+    nonisolated static func merge(_ previous: [RemoteStatus], _ scan: RemoteFolder.Scan, unlistedFor: TimeInterval = 0)
+        -> [RemoteStatus] {
+        guard scan.listed else { return unlistedFor < keepUnlisted ? previous : [] }
+        var next = scan.macs
+        for file in Array(scan.problems.keys) + scan.downloading {
+            guard case .status(let id)? = RemoteFolder.entry(file), !next.contains(where: { $0.id == id }),
+                  let kept = previous.first(where: { $0.id == id }) else { continue }
+            next.append(kept)
+        }
+        return next.sorted { $0.id < $1.id }
     }
 
     private func note(_ scan: RemoteFolder.Scan, _ url: URL) {
@@ -216,6 +240,10 @@ final class ShareReader {
             log("share: \(file): \(problem)")
         }
         reported = scan.problems
+        for file in scan.downloading where !waiting.contains(file) {
+            log("share: \(file): only in iCloud so far; asked for it")
+        }
+        waiting = scan.downloading
     }
 }
 

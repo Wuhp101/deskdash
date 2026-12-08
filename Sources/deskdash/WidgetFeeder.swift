@@ -160,6 +160,8 @@ final class WidgetFeeder {
             dash.now = Date()
             stats.sample()
             exporter.flush()
+            // The other Macs were not read while nobody looked: read them now, and redraw again with what they say.
+            remotes.refresh { [exporter] in exporter.flush() }
         }
     }
 

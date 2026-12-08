@@ -272,6 +272,18 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
     the mini). This Mac has no SSH connection to either.
   - Names are each Mac's own setting (`share.name`): changed here on the M5 Max; the M1 Pro's and the mini's wait
     for the owner at those Macs.
+- 2026-12-08: the owner, back at the M5 Max after about two hours away, saw "No other Macs" on the widget for a
+  minute or two, then both Macs. The log had no "share:" line, so which pass emptied the list is not known. What
+  could, and is changed: a Mac whose file was "only in iCloud so far" on a pass was dropped (only unreadable files
+  kept their last status), and a folder that could not be listed once emptied the list; both now keep what was last
+  read (`ShareReader.merge`, table cases in `testMergeAfterAPass`; an unlisted folder for 10 minutes). What made it
+  slow to come back: on return the feed was written and redrawn before the folder was read, and the list that came
+  a second later waited for the ordinary redraw (60 s, 300 on battery). Now the return reads the folder and redraws
+  again when the pass ends, a Mac appearing, going or changing between online and offline is an urgent change, and
+  an urgent change that comes within `urgentEvery` of a redraw waits for that, not for `reloadEvery`. The reader
+  logs which Macs it shows whenever that set changes, and a file it waits for from iCloud, so the next time says
+  which it was. Installed on the M5 Max (log: "share: showing MacBook Pro(M1 Pro), MacMini(M6)" one second after
+  the start); a real lock and return not watched yet.
 - 2026-12-05: the system page's medium size shows five figures in its row, the ones the Other Macs page shows for a
   Mac (CPU, GPU, temperature, memory, storage), where it had four with the battery in storage's place (the owner
   asked for five as on the remote Macs). The battery stays in the line under the chart, and takes the fifth place

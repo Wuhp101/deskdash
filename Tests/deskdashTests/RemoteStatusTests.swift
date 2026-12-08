@@ -210,6 +210,40 @@ final class RemoteFolderTests: XCTestCase {
         XCTAssertFalse(RemoteFolder.scan(dir.appendingPathComponent("missing"), ownID: nil).listed)
     }
 
+    /// What the widgets show after a pass over the folder: a pass that could not read a Mac keeps what it last said.
+    func testMergeAfterAPass() {
+        let studio = mac("studio", "Studio Mac", age: 30), laptop = mac("laptop", "Laptop", age: 200)
+        let newer = mac("studio", "Studio Mac", age: 5)
+        func scan(_ macs: [RemoteStatus], problems: [String] = [], downloading: [String] = [], listed: Bool = true)
+            -> RemoteFolder.Scan {
+            var s = RemoteFolder.Scan()
+            s.macs = macs
+            s.problems = Dictionary(uniqueKeysWithValues: problems.map { ($0, "could not be read") })
+            s.downloading = downloading
+            s.listed = listed
+            return s
+        }
+        let cases: [(String, [RemoteStatus], RemoteFolder.Scan, TimeInterval, [RemoteStatus])] = [
+            ("both read: what the pass says", [studio, laptop], scan([newer, laptop]), 0, [laptop, newer]),
+            ("a file gone from the folder: its Mac goes", [studio, laptop], scan([newer]), 0, [newer]),
+            ("one could not be read: it keeps what it last said", [studio, laptop],
+             scan([newer], problems: ["laptop.json"]), 0, [laptop, newer]),
+            ("one is still coming down from iCloud: kept too", [studio, laptop],
+             scan([newer], downloading: ["laptop.json"]), 0, [laptop, newer]),
+            ("both coming down, as after a wake: both kept", [studio, laptop],
+             scan([], downloading: ["laptop.json", "studio.json"]), 0, [laptop, studio]),
+            ("coming down and never read before: nothing to keep", [], scan([], downloading: ["laptop.json"]), 0, []),
+            ("read and also named as a problem (a conflict copy): once", [studio],
+             scan([newer], problems: ["studio 2.json"]), 0, [newer]),
+            ("the folder could not be listed just now: everything kept", [studio, laptop],
+             scan([], listed: false), 60, [studio, laptop]),
+            ("not listed for ten minutes: nothing", [studio, laptop], scan([], listed: false), 600, []),
+        ]
+        for (name, previous, pass, unlistedFor, expected) in cases {
+            XCTAssertEqual(ShareReader.merge(previous, pass, unlistedFor: unlistedFor), expected, name)
+        }
+    }
+
     func testShown() {
         let macs = [mac("d", "Desk", age: 31 * 86400), mac("c", "attic", age: 600), mac("b", "Basement"),
                     mac("a", "Annex", age: 20), mac("e", "Basement")]
