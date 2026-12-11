@@ -524,3 +524,8 @@
 "When empty, deskdash's own" = "空のときは deskdash の";
 "US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "代理ごと、100 万トークンあたりの米ドル：入れるとトークンのウィジェットに今日と今月のおよその金額が出ます。空の代理は含みません。Claude や ChatGPT のサブスクリプションはトークン課金ではないので、これは API ならいくらかの見積もりで、請求額ではありません。deskdash は価格を持っていません。最新の価格を調べてください（リポジトリの docs/token-prices.md に探し方があります）。";
 "[settings] Market symbols" = "マーケットの銘柄";
+
+/* S4: each Mac's build (MacsTab.swift, SettingsWindow.swift). */
+"Build not known: older than 11 Dec 2026" = "バージョン不明：2026/12/11 より前";
+"Build %@, %@" = "ビルド %@（%@）";
+"Older build: update it on that Mac (%@)" = "古いビルドです。その Mac で更新してください（%@）";

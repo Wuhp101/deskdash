@@ -23,6 +23,8 @@ cp Support/Info.plist "$staging/Contents/Info.plist"
 # Resources, so that deskdash.app itself stays an English app to macOS.
 mkdir -p "$staging/Contents/Resources/Words"
 cp -R Widget/Words/*.lproj "$staging/Contents/Resources/Words/"
+. scripts/widget-sources.sh  # stamp: which commit, for the other Macs to see
+stamp "$staging/Contents/Info.plist"
 plutil -lint -s "$staging/Contents/Info.plist"
 # Signed with "deskdash local signing" when scripts/make-signing-identity.sh has made it (or $DESKDASH_SIGN_IDENTITY),
 # so macOS keeps deskdash's privacy permissions across rebuilds; otherwise ad hoc, and they are asked for again.

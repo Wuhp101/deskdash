@@ -135,7 +135,7 @@ final class SharePublisher {
         let meters = builtIn + meterFiles.read(after: Set(builtIn.map(\.id)))
         return RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every, system: system,
                             battery: battery, agents: counts, sessions: sessions, tokens: tokens,
-                            meters: meters.isEmpty ? nil : meters)
+                            meters: meters.isEmpty ? nil : meters, build: .current)
     }
 
     /// `share.name`, else the computer's name as System Settings → General → Sharing gives it.

@@ -328,3 +328,33 @@ final class MetersAcrossMacsTests: XCTestCase {
         }
     }
 }
+
+/// Which build a Mac runs (RemoteStatus.Build): read from files with and without it, and "behind" between two builds.
+final class RemoteStatusBuildTests: XCTestCase {
+    func testBuildInFiles() throws {
+        let (_, decoder) = RemoteStatus.coder()
+        let cases: [(name: String, json: String, build: RemoteStatus.Build?)] = [
+            ("before builds were written", #"{"id":"a","name":"A","written":\#(ms)}"#, nil),
+            ("with its build", #"{"id":"a","name":"A","written":\#(ms),"build":{"commit":"8154967","date":\#(ms)}}"#,
+             RemoteStatus.Build(commit: "8154967", date: now)),
+            ("a build of another shape is left out, not the file", #"{"id":"a","name":"A","written":\#(ms),"build":"8154967"}"#, nil),
+        ]
+        for c in cases {
+            let status = try decoder.decode(RemoteStatus.self, from: Data(c.json.utf8))
+            XCTAssertEqual(status.build, c.build, c.name)
+        }
+    }
+
+    func testBehind() {
+        let old = RemoteStatus.Build(commit: "aaaaaaa", date: now - 86400)
+        let new = RemoteStatus.Build(commit: "bbbbbbb", date: now)
+        let dirty = RemoteStatus.Build(commit: "bbbbbbb+", date: now)
+        let cases: [(name: String, mac: RemoteStatus.Build, own: RemoteStatus.Build, behind: Bool)] = [
+            ("older commit", old, new, true),
+            ("same commit", new, new, false),
+            ("newer than this Mac", new, old, false),
+            ("same commit with changes of its own: same date, not behind", dirty, new, false),
+        ]
+        for c in cases { XCTAssertEqual(c.mac.behind(c.own), c.behind, c.name) }
+    }
+}

@@ -14,3 +14,12 @@ copy_words() {
   done
   plutil -replace CFBundleLocalizations -json "[${langs%,}]" "$2"
 }
+
+# Which commit this is, for the other Macs to see (RemoteStatus.Build): the short hash, "+" when the checkout has
+# changes not committed, and the commit's date.
+stamp() {
+  commit=$(git rev-parse --short HEAD 2>/dev/null) || return 0
+  git diff --quiet HEAD 2>/dev/null || commit="$commit+"
+  plutil -replace DeskdashCommit -string "$commit" "$1"
+  plutil -replace DeskdashCommitDate -string "$(git log -1 --format=%ct)" "$1"
+}

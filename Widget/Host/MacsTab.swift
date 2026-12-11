@@ -145,15 +145,39 @@ struct MacsTab: View {
     private func row(_ mac: RemoteStatus, now: Date, label: String) -> some View {
         let offline = mac.offline(at: now)
         let ago = Self.ago(mac.written, now)
+        let behind = Self.behind(mac)
         return LabeledContent {
-            Text(offline ? t("offline, last wrote %@", ago) : t("online, wrote %@", ago))
-                .foregroundStyle(offline ? .orange : .secondary)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(offline ? t("offline, last wrote %@", ago) : t("online, wrote %@", ago))
+                    .foregroundStyle(offline ? .orange : .secondary)
+                Text(Self.buildText(mac.build))
+                    .font(.caption)
+                    .foregroundStyle(behind ? Color.orange : Color.secondary)
+            }
         } label: {
             HStack(spacing: 6) {
                 Circle().fill(offline ? Color.gray : Color.green).frame(width: 8, height: 8)
                 Text(label)
             }
         }
+    }
+
+    // MARK: builds
+
+    /// A Mac on an older build than this one's (RemoteStatus.Build, stamped by the build scripts).
+    static func behind(_ mac: RemoteStatus, than own: RemoteStatus.Build? = .current) -> Bool {
+        guard let own else { return false }
+        guard let build = mac.build else { return true }  // every build since own's kind says which it is
+        return build.behind(own)
+    }
+
+    /// "Build 8154967, 11 Dec", or that the Mac does not say (a build from before builds were written).
+    static func buildText(_ build: RemoteStatus.Build?) -> String {
+        guard let build else { return t("Build not known: older than 11 Dec 2026") }
+        let f = DateFormatter()
+        f.locale = Words.locale
+        f.setLocalizedDateFormatFromTemplate("MMMd")
+        return t("Build %@, %@", build.commit, f.string(from: build.date))
     }
 
     // MARK: actions

@@ -37,6 +37,27 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     var tokens: Tokens?
     /// Its meters (Claude's and Codex's windows, its meter files), each with the `updatedAt` its source gave.
     var meters: MeterList?
+    /// The build it runs: which commit, from when. Missing in files from builds before 2026-12-11, and in a build made
+    /// outside a git checkout.
+    var build: Build?
+
+    /// A build of deskdash, as the build scripts stamp it into the bundle's Info.plist (`DeskdashCommit`,
+    /// `DeskdashCommitDate`, seconds since 1970).
+    struct Build: Codable, Equatable, Sendable {
+        var commit: String
+        var date: Date
+
+        /// The running bundle's; nil when it was not stamped.
+        static var current: Build? {
+            let info = Bundle.main.infoDictionary ?? [:]
+            guard let commit = info["DeskdashCommit"] as? String, !commit.isEmpty,
+                  let seconds = Double(info["DeskdashCommitDate"] as? String ?? "") else { return nil }
+            return Build(commit: commit, date: Date(timeIntervalSince1970: seconds))
+        }
+
+        /// An older commit than `other`'s: a Mac on it lacks what `other` has.
+        func behind(_ other: Build) -> Bool { commit != other.commit && date < other.date }
+    }
 
     /// How many sessions are in each state.
     struct Agents: Codable, Equatable, Sendable {
@@ -81,7 +102,8 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 
     init(id: String, name: String, written: Date, every: Double? = nil, system: WidgetFeed.System? = nil,
          battery: WidgetFeed.Battery? = nil, agents: Agents? = nil, sessions: [WidgetFeed.Session]? = nil,
-         tokens: Tokens? = nil, meters: [Meter]? = nil) {
+         tokens: Tokens? = nil, meters: [Meter]? = nil, build: Build? = nil) {
+        self.build = build
         self.id = id
         self.name = name
         self.written = written
@@ -108,6 +130,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         sessions = try? c.decodeIfPresent([WidgetFeed.Session].self, forKey: .sessions)
         tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
         meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)
+        build = try? c.decodeIfPresent(Build.self, forKey: .build)
     }
 
     /// How old a file may be before its Mac shows as offline.

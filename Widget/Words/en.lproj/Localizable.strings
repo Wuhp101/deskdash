@@ -514,3 +514,8 @@
 "When empty, deskdash's own" = "When empty, deskdash's own";
 "US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where).";
 "[settings] Market symbols" = "Market symbols";
+
+/* S4: each Mac's build (MacsTab.swift, SettingsWindow.swift). */
+"Build not known: older than 11 Dec 2026" = "Build not known: older than 11 Dec 2026";
+"Build %@, %@" = "Build %@, %@";
+"Older build: update it on that Mac (%@)" = "Older build: update it on that Mac (%@)";

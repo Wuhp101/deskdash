@@ -107,6 +107,8 @@ copy_words "$appex/Contents/Resources" "$appex/Contents/Info.plist"
 build=$(date +%Y%m%d%H%M%S)
 plutil -replace CFBundleVersion -string "$build" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$build" "$appex/Contents/Info.plist"
+stamp "$app/Contents/Info.plist"
+stamp "$feeder/Contents/Info.plist"
 
 identity=${DESKDASH_WIDGET_SIGN_IDENTITY:-}
 if [ -z "$identity" ]; then

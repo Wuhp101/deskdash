@@ -517,3 +517,8 @@
 "When empty, deskdash's own" = "空著時用 deskdash 的";
 "US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "每個代理每百萬 Token 的美元價格：填了之後，Token 小工具會顯示今天和這個月大約值多少錢。空著的代理不列入計算。Claude 或 ChatGPT 的訂閱方案不是照 Token 收費，這個數字是用 API 計價的估算，不是你的帳單。deskdash 不內建價格，請自己查目前的價格（repo 裡的 docs/token-prices.md 有寫去哪裡查）。";
 "[settings] Market symbols" = "市場代號";
+
+/* S4: each Mac's build (MacsTab.swift, SettingsWindow.swift). */
+"Build not known: older than 11 Dec 2026" = "版本不明：早於 2026/12/11";
+"Build %@, %@" = "版本 %@（%@）";
+"Older build: update it on that Mac (%@)" = "版本較舊，請在那台 Mac 上更新（%@）";

@@ -539,7 +539,13 @@ struct OverviewPage: View {
         }
         let now = Date()
         return macs.map { mac in
-            mac.offline(at: now)
+            // A Mac on an older build than this one: updated on that Mac (scripts/update-widget.sh, or the 作品架's
+            // "Update deskdash.command"); nothing here can reach it.
+            if MacsTab.behind(mac) {
+                return StatusRow(level: .warn, symbol: "laptopcomputer", title: mac.name,
+                                 detail: t("Older build: update it on that Mac (%@)", MacsTab.buildText(mac.build)))
+            }
+            return mac.offline(at: now)
                 ? StatusRow(level: .off, symbol: "laptopcomputer", title: mac.name, detail: t("Last heard from %@", MacsTab.ago(mac.written, now)))
                 : StatusRow(level: .ok, symbol: "laptopcomputer", title: mac.name, detail: t("Online · %@", MacsTab.ago(mac.written, now)))
         }
