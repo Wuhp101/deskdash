@@ -77,10 +77,10 @@ final class WidgetExporter {
         if urgent, Date().timeIntervalSince(reloadedAt) >= urgentEvery { reload() }
     }
 
-    /// Which other Macs there are and which of them are offline: a change here is worth a prompt redraw, their
-    /// numbers alone (new every minute) are not.
-    private static func presence(_ feed: WidgetFeed) -> [String] {
-        (feed.remotes ?? []).map { "\($0.id) \($0.offline(at: feed.written))" }
+    /// Which other Macs there are, which of them are offline, and which have an agent waiting for you: a change here
+    /// is worth a prompt redraw (the clock page shows another Mac's waiting agent), their numbers alone are not.
+    nonisolated static func presence(_ feed: WidgetFeed) -> [String] {
+        (feed.remotes ?? []).map { "\($0.id) \($0.offline(at: feed.written)) \(($0.agents?.waiting ?? 0) > 0)" }
     }
 
     private func reload() {

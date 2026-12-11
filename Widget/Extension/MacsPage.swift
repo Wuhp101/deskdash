@@ -265,6 +265,14 @@ struct MacName: View {
     var size: CGFloat
     var state = false
 
+    /// This widget's own build, stamped into its bundle by the build scripts; nil in an unstamped build (snapshots).
+    nonisolated(unsafe) static var own: RemoteStatus.Build? = .current
+
+    static func behind(_ mac: RemoteStatus) -> Bool {
+        guard let own else { return false }
+        return mac.build.map { $0.behind(own) } ?? true
+    }
+
     var body: some View {
         let offline = mac.offline(at: now)
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -284,6 +292,11 @@ struct MacName: View {
                     LastSeen(mac: mac, now: now, size: size * 0.7)
                 } else {
                     HStack(spacing: 6) {
+                        // On an older deskdash than this Mac's (or one from before builds were reported): update it
+                        // there, with scripts/update-widget.sh.
+                        if Self.behind(mac) {
+                            Text(Words.t("OLDER BUILD")).font(.dash(size * 0.62, .heavy)).foregroundStyle(Palette.waiting)
+                        }
                         if let b = mac.battery, !b.onPower {
                             Text("\(Int((b.level * 100).rounded()))%")
                                 .font(.dash(size * 0.7, .semibold)).foregroundStyle(BatteryStyle.color(b))
@@ -297,16 +310,19 @@ struct MacName: View {
     }
 }
 
-/// "OFFLINE · 7m ago" in amber.
+/// "OFFLINE · 7m ago": in amber for the first hour (something may be wrong), then grey (a Mac shut for the night).
 struct LastSeen: View {
     let mac: RemoteStatus
     let now: Date
     var size: CGFloat
 
+    static let quietAfter: TimeInterval = 3600
+
     var body: some View {
-        Text(Words.t("OFFLINE · %@", Words.ago(now.timeIntervalSince(mac.written))))
+        let age = now.timeIntervalSince(mac.written)
+        Text(Words.t("OFFLINE · %@", Words.ago(age)))
             .font(.dash(size, .semibold))
-            .foregroundStyle(Palette.waiting)
+            .foregroundStyle(age > Self.quietAfter ? Palette.secondary : Palette.waiting)
             .lineLimit(1)
             .fixedSize()
     }
@@ -399,5 +415,38 @@ extension View {
         padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Other Macs whose agents need you, for this Mac's clock page: "▍Studio Mac  1 need you", one line, the Mac with the
+/// most first. Offline Macs are left out: what they last said is not news.
+struct RemoteWaiting: View {
+    let feed: WidgetFeed
+    let now: Date
+    var size: CGFloat = 15
+
+    static func macs(_ feed: WidgetFeed, at now: Date) -> [RemoteStatus] {
+        (feed.remotes ?? []).filter { !$0.offline(at: now) && ($0.agents?.waiting ?? 0) > 0 }
+            .sorted { ($0.agents?.waiting ?? 0, $1.name) > ($1.agents?.waiting ?? 0, $0.name) }
+    }
+
+    var body: some View {
+        let macs = Self.macs(feed, at: now)
+        if !macs.isEmpty {
+            HStack(spacing: 14) {
+                ForEach(macs.prefix(2)) { mac in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        RoundedRectangle(cornerRadius: 2).fill(Palette.waiting).frame(width: 4, height: size + 2)
+                            .alignmentGuide(.firstTextBaseline) { $0.height * 0.8 }
+                        Text(mac.name).font(.dash(size, .semibold)).foregroundStyle(Palette.text)
+                        Text("\(mac.agents?.waiting ?? 0)").font(.dash(size)).foregroundStyle(Palette.text)
+                        Text(Words.t("need you")).font(.dash(size * 0.8, .heavy)).foregroundStyle(Palette.waiting)
+                    }
+                    .lineLimit(1)
+                }
+                if macs.count > 2 { Text("+\(macs.count - 2)").font(.dash(size, .semibold)).foregroundStyle(Palette.waiting) }
+            }
+            .minimumScaleFactor(0.6)
+        }
     }
 }

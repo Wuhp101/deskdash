@@ -522,3 +522,4 @@
 "Build not known: older than 11 Dec 2026" = "版本不明：早於 2026/12/11";
 "Build %@, %@" = "版本 %@（%@）";
 "Older build: update it on that Mac (%@)" = "版本較舊，請在那台 Mac 上更新（%@）";
+"OLDER BUILD" = "舊版";

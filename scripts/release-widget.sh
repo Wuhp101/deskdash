@@ -170,6 +170,7 @@ plutil -replace LSBackgroundOnly -bool true "$feeder/Contents/Info.plist"
 for plist in "$app/Contents/Info.plist" "$appex/Contents/Info.plist" "$feeder/Contents/Info.plist"; do
   plutil -replace CFBundleShortVersionString -string "$version" "$plist"
   plutil -replace CFBundleVersion -string "$build" "$plist"
+  stamp "$plist"
   plutil -lint -s "$plist"
 done
 plutil -lint -s "$app/Contents/Library/LaunchAgents/local.deskdash.widgets.agent.plist"

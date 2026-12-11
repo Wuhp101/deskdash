@@ -363,3 +363,31 @@ final class RemoteStatusBuildTests: XCTestCase {
         for c in cases { XCTAssertEqual(c.mac.behind(c.own), c.behind, c.name) }
     }
 }
+
+/// When another Mac's change is worth a prompt redraw (WidgetExporter.presence): it appears or goes, turns offline, or
+/// an agent of its starts or stops waiting for you; its numbers alone, or one more agent waiting, are not.
+final class RemoteStatusPresenceTests: XCTestCase {
+    func testPresence() {
+        func feed(_ macs: [RemoteStatus]) -> WidgetFeed {
+            var f = WidgetFeed(written: now)
+            f.remotes = macs
+            return f
+        }
+        func waiting(_ n: Int, age: TimeInterval = 0) -> RemoteStatus {
+            var m = mac("studio", "Studio Mac", age: age)
+            m.agents = .init(waiting: n)
+            return m
+        }
+        let cases: [(name: String, before: [RemoteStatus], after: [RemoteStatus], urgent: Bool)] = [
+            ("an agent starts waiting", [waiting(0)], [waiting(1)], true),
+            ("it is answered", [waiting(1)], [waiting(0)], true),
+            ("one more waits", [waiting(1)], [waiting(2)], false),
+            ("a newer file, nothing else", [waiting(0, age: 60)], [waiting(0)], false),
+            ("it goes offline", [waiting(0)], [waiting(0, age: 3600)], true),
+            ("a Mac appears", [], [waiting(0)], true),
+        ]
+        for c in cases {
+            XCTAssertEqual(WidgetExporter.presence(feed(c.before)) != WidgetExporter.presence(feed(c.after)), c.urgent, c.name)
+        }
+    }
+}

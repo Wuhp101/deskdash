@@ -103,6 +103,16 @@ enum Snapshot {
             feed.remotes = Array(WidgetFeed.demoMacs(now).prefix(max(0, macs)))
             entry = FeedEntry(date: now, feed: feed, cover: entry.cover, photo: entry.photo)
         }
+        // Builds: this Mac's and the sample Macs' the same, but the MacBook Air's a day older (its Macs-page row says so).
+        MacName.own = RemoteStatus.Build(commit: "d1aabda", date: now - 3600)
+        if var feed = entry.feed, feed.remotes != nil {
+            feed.remotes = feed.remotes?.enumerated().map { i, mac in
+                var m = mac
+                m.build = mac.name == "MacBook Air" ? RemoteStatus.Build(commit: "2ac3ab0", date: now - 86400) : MacName.own
+                return m
+            }
+            entry = FeedEntry(date: now, feed: feed, cover: entry.cover, photo: entry.photo)
+        }
         if args.contains("--offline"), var feed = entry.feed {  // every Mac last heard from a while ago
             feed.remotes = feed.remotes?.enumerated().map { i, mac in
                 var m = mac

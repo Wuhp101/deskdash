@@ -519,3 +519,4 @@
 "Build not known: older than 11 Dec 2026" = "Build not known: older than 11 Dec 2026";
 "Build %@, %@" = "Build %@, %@";
 "Older build: update it on that Mac (%@)" = "Older build: update it on that Mac (%@)";
+"OLDER BUILD" = "OLDER BUILD";

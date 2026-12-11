@@ -21,7 +21,8 @@ extension WidgetFeed {
 // MARK: clock
 
 /// The time, live; the date; the weather and the day's range; under them the Mac's load in a line. The extra large
-/// size adds what is playing, or else what the agents are doing, in the middle.
+/// size adds what is playing, or else what the agents are doing, in the middle. Another Mac's agent waiting for you
+/// shows in amber (RemoteWaiting): above that in the large sizes, in the load's place in the medium one.
 struct ClockPage: View {
     let entry: FeedEntry
     let feed: WidgetFeed
@@ -50,7 +51,12 @@ struct ClockPage: View {
                         WeatherLine(weather: feed.weather, size: 17)
                     }
                     Spacer(minLength: 0)
-                    strip(big: false)
+                    // An agent on another Mac waiting for you takes the load's place until it is answered.
+                    if RemoteWaiting.macs(feed, at: entry.date).isEmpty {
+                        strip(big: false)
+                    } else {
+                        RemoteWaiting(feed: feed, now: entry.date, size: 15)
+                    }
                 }
             case .systemLarge:
                 VStack(alignment: .leading, spacing: 4) {
@@ -59,6 +65,7 @@ struct ClockPage: View {
                     WeatherLine(weather: feed.weather, size: 24).padding(.top, 2)
                     if let w = feed.weather { WeatherRange(weather: w, size: 15).padding(.top, 2) }
                     Spacer(minLength: 8)
+                    RemoteWaiting(feed: feed, now: entry.date, size: 15).padding(.bottom, 6)
                     if let track = feed.track {
                         TrackLine(track: track, cover: entry.cover)
                     } else {
@@ -82,6 +89,7 @@ struct ClockPage: View {
                         .padding(.top, 14)
                     }
                     Spacer(minLength: 0)
+                    RemoteWaiting(feed: feed, now: entry.date, size: 17).padding(.bottom, 6)
                     if let track = feed.track {
                         TrackLine(track: track, cover: entry.cover)
                     } else {
