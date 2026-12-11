@@ -1,8 +1,8 @@
 // Draws deskdash Widgets.app's welcome (Widget/Host/Welcome.swift), each step, to PNGs, offscreen, against a home folder
 // of your choosing, without installing or launching the app (so nothing is registered with macOS, and the app's
 // deskdash-widgets:// links stay with the installed copy):
-//     sh -c '. scripts/widget-sources.sh; xcrun swiftc -D SNAPSHOT -parse-as-library Widget/Host/*.swift $WIDGET_SHARED \
-//         Widget/welcome-snapshot.swift -o /tmp/welcome-snapshot'
+//     sh -c '. scripts/widget-sources.sh; xcrun swiftc -D SNAPSHOT -parse-as-library Widget/Host/*.swift \
+//         Widget/Extension/*.swift $WIDGET_SHARED Widget/welcome-snapshot.swift -o /tmp/welcome-snapshot'
 //     /tmp/welcome-snapshot OUTDIR HOME [--resources DIR] [--battery] [--no-jq] [--copy] [--tabs] [--words DIR]
 //         [--language CODE | -AppleLanguages '(zh-Hant)']
 // HOME is a scratch home folder (made-up ~/.claude, ~/.codex, ~/Applications/Claude.app...): it becomes DESKDASH_HOME,
@@ -11,7 +11,8 @@
 // buttons (into a private pasteboard, not the clipboard) and draws the limits step after. Writes
 // OUTDIR/welcome-<en|zh>-<n>-<step>.png, welcome-<lang>-feeder-<state>.png for each state of the feeder, and
 // welcome-<lang>-general.png (the General tab, with "Show the welcome again"); --tabs also every tab as
-// tab-<lang>-<tab>.png, and tab-<lang>-<tab>-all.png in a frame tall enough for all of it. The words come from a
+// tab-<lang>-<tab>.png (the settings window at its first size, 920×700), and tab-<lang>-<tab>-all.png in a frame tall
+// enough for all of it; Overview's desktop shows a few sample widgets, as there is no desktop to ask. The words come from a
 // checkout's Widget/Words in the working directory, or --words DIR; in macOS's language, or --language CODE's.
 import AppKit
 import SwiftUI
@@ -19,6 +20,8 @@ import SwiftUI
 @main
 enum WelcomeSnapshot {
     static let size = CGSize(width: 620, height: 560)
+    /// The settings window's first size (SettingsWindow.swift).
+    static let window = CGSize(width: 920, height: 700)
 
     @MainActor static func main() {
         var args = Array(CommandLine.arguments.dropFirst())
@@ -88,24 +91,36 @@ enum WelcomeSnapshot {
             render(view, out.appendingPathComponent("welcome-\(lang)-feeder-\(name).png"), height: 300)
         }
         model.tab = "general"
-        render(SettingsView(model: model), out.appendingPathComponent("welcome-\(lang)-general.png"))
+        render(SettingsView(model: model), out.appendingPathComponent("welcome-\(lang)-general.png"), size: window)
         if args.contains("--tabs") {
+            OverviewModel.sample = [
+                PlacedWidget(page: "clock", family: .systemSmall), PlacedWidget(page: "limits", family: .systemSmall),
+                PlacedWidget(page: "agents", family: .systemMedium), PlacedWidget(page: "system", family: .systemMedium),
+                PlacedWidget(page: "board", family: .systemSmall),
+            ]
             for tab in SettingsView.tabs.map(\.id) {
                 model.tab = tab
-                render(SettingsView(model: model), out.appendingPathComponent("tab-\(lang)-\(tab).png"))
-                render(SettingsView(model: model).frame(height: 1400), out.appendingPathComponent("tab-\(lang)-\(tab)-all.png"), height: 1400)
+                render(SettingsView(model: model), out.appendingPathComponent("tab-\(lang)-\(tab).png"), size: window)
+                render(SettingsView(model: model), out.appendingPathComponent("tab-\(lang)-\(tab)-all.png"),
+                       size: CGSize(width: window.width, height: 1400))
             }
         }
     }
 
     /// Drawn as a window would draw it (AppKit's controls included), in a window that is never shown.
-    @MainActor static func render<V: View>(_ view: V, _ file: URL, height: CGFloat? = nil) {
+    @MainActor static func render<V: View>(_ view: V, _ file: URL, height: CGFloat? = nil, size: CGSize = size) {
         let frame = NSRect(x: 0, y: 0, width: size.width, height: height ?? size.height)
-        let host = NSHostingView(rootView: view.frame(width: frame.width, height: frame.height, alignment: .topLeading))
+        let host = NSHostingView(rootView: view.frame(width: frame.width, height: frame.height, alignment: .topLeading)
+            .background(Color(nsColor: .windowBackgroundColor)))  // a window's own colour, not transparent PNG pixels
         let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        // Light, whatever this Mac's appearance: in Dark Mode the window drew light backgrounds with dark mode's white
+        // text on them, and every title looked blank.
+        window.appearance = NSAppearance(named: .aqua)
         window.contentView = host
         host.frame = frame
         host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date() + 0.4)
+        host.layoutSubtreeIfNeeded()  // again: a sidebar's list and a page's list settle on a second pass
         RunLoop.main.run(until: Date() + 0.4)
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
         host.cacheDisplay(in: host.bounds, to: rep)

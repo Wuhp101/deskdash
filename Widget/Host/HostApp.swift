@@ -41,9 +41,10 @@ struct HostApp: App {
 
     var body: some Scene {
         WindowGroup("deskdash") {
-            RootView()  // the welcome on a first run (Welcome.swift), the tabs after
+            RootView()  // the welcome on a first run (Welcome.swift), the settings after (SettingsWindow.swift)
         }
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 920, height: 700)
         .handlesExternalEvents(matching: ["settings", "welcome"])
     }
 }
@@ -117,7 +118,9 @@ struct Place: Identifiable, Decodable {
 final class SettingsModel: ObservableObject {
     @Published var pages = WidgetPages.read()
     @Published var config = ConfigFile.load()
-    @Published var tab = "pages"
+    @Published var tab = "overview"
+    /// The page last shown in each section, to come back to.
+    @Published var lastTab: [String: String] = [:]
     @Published var query = ""
     @Published var places: [Place] = []
     @Published var searching = false
@@ -263,42 +266,7 @@ final class SettingsModel: ObservableObject {
     }
 }
 
-// MARK: the window
-
-struct SettingsView: View {
-    @ObservedObject var model: SettingsModel
-
-    static var tabs: [(id: String, title: String)] { [
-        ("pages", t("Pages")), ("general", t("General")), ("weather", t("Clock & Weather")),
-        ("photos", t("Photos")), ("markets", t("Markets")), ("agents", t("Agents & Limits")),
-        ("meters", t("Meters")),
-        ("boards", t("Boards")),
-        ("macs", t("Macs")),
-    ] }
-
-    var body: some View {
-        // A row of segments rather than a TabView: in a window's toolbar, macOS folds a TabView's tabs out of sight.
-        VStack(spacing: 14) {
-            TabBar(tabs: Self.tabs, selection: $model.tab)
-            Group {
-                switch model.tab {
-                case "general": GeneralTab(model: model)
-                case "weather": WeatherTab(model: model)
-                case "photos": PhotosTab(model: model)
-                case "markets": MarketsTab(model: model)
-                case "agents": AgentsTab(model: model)
-                case "meters": MetersTab()
-                case "boards": BoardsTab()
-                case "macs": MacsTab(model: model)
-                default: PagesTab(model: model)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .padding(18)
-        .frame(width: 620, height: 560)
-    }
-}
+// MARK: the window (SettingsWindow.swift)
 
 /// The window's tabs: a row of segments, each as wide as its title, that always fits the window. The first size of
 /// type at which the whole row fits is the one drawn, so a language with longer titles gets smaller ones, all alike.

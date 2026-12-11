@@ -119,8 +119,8 @@ for arch in $archs; do
   $spm
   cp "$($spm --show-bin-path)/deskdash" "$w/deskdash"  # where it lands differs between SwiftPM's build systems
   [ "$(lipo -archs "$w/deskdash")" = "$arch" ] || { echo "the feeder built for $arch is $(lipo -archs "$w/deskdash")" >&2; exit 1; }
-  xcrun swiftc -O -parse-as-library -target "$target" -sdk "$sdk" \
-    Widget/Host/*.swift $WIDGET_SHARED -o "$w/deskdash-widgets"
+  xcrun swiftc -O -parse-as-library -D WIDGET_PREVIEW -target "$target" -sdk "$sdk" \
+    Widget/Host/*.swift Widget/Extension/*.swift $WIDGET_SHARED -o "$w/deskdash-widgets"
   # The extension and its App Intent metadata (TurnPage): see scripts/build-widget.sh.
   printf '%s' '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutsProvider","DynamicOptionsProvider"]' \
     > "$w/intents/protocols.json"

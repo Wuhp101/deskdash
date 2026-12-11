@@ -336,7 +336,7 @@ struct MarketsWidget: Widget {
 
 // MARK: the bundle
 
-#if !SNAPSHOT
+#if !SNAPSHOT && !WIDGET_PREVIEW
 @main
 #endif
 struct DeskDashWidgets: WidgetBundle {

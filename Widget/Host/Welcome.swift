@@ -23,6 +23,8 @@ struct RootView: View {
             }
         }
         .id(Words.language)  // everything drawn again in a language chosen in General
+        // A link (the widget's gear) goes to the window that is open, rather than opening one more each time.
+        .handlesExternalEvents(preferring: ["settings", "welcome"], allowing: ["*"])
         .onOpenURL { url in
             switch AppRoute.parse(url) {
             case .settings(let tab):

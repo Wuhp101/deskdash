@@ -57,8 +57,9 @@ swift build -c release
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$appex/Contents/MacOS"
 
-xcrun swiftc -O -parse-as-library -target "$target" -sdk "$sdk" \
-  Widget/Host/*.swift $WIDGET_SHARED -o "$app/Contents/MacOS/deskdash-widgets"
+# The app draws the widgets too (its settings show pictures of them): the extension's views go in, without their @main.
+xcrun swiftc -O -parse-as-library -D WIDGET_PREVIEW -target "$target" -sdk "$sdk" \
+  Widget/Host/*.swift Widget/Extension/*.swift $WIDGET_SHARED -o "$app/Contents/MacOS/deskdash-widgets"
 # The extension starts at NSExtensionMain, as Xcode links one; started at the WidgetBundle's own main it traps.
 # Its App Intent (TurnPage: clicking turns the rotating widget's pages) needs the metadata Xcode would make: the
 # compiler's constant values, then appintentsmetadataprocessor, which writes Metadata.appintents into Resources.

@@ -248,7 +248,7 @@ The shape to aim for (S1 draws it for the owner to choose before any code): a re
 | # | Step | Done when |
 |---|---|---|
 | S1 | **Inventory and design**: every setting in one table (app tab, widget Edit sheet, config only), and where each goes; two or three drawn layouts of the new window | The owner picks a layout (about 5 minutes) |
-| S2 | **The new window and Overview**: sidebar, resizable, the five sections holding today's tabs as they are; the Overview page | Renders of each section, Chinese and English; the installed app opened on the M5 Max |
+| S2 ✓ | **The new window and Overview**: sidebar, resizable, the five sections holding today's tabs as they are; the Overview page | Renders of each section, Chinese and English; the installed app opened on the M5 Max |
 | S3 | **Widgets and Sources merged**: pages with pictures, boards, turning and symbols in one place; limits and meters in one list; token prices given a place | Renders; a change in each section seen in `config.json`/`pages.json` and on a widget's next draw |
 | S4 | **Other Macs with builds** (folds in U1 below): build in the status file, shown per Mac, with the update script | As U1 |
 | U1 | **Every Mac on the same build**: the status file carries the build (commit and date); the Macs page and the app's Macs tab show each Mac's build and mark one behind this Mac's; `scripts/update-widget.sh` (and a double-click `.command` for the 作品架) runs `git pull --ff-only origin desktop-widget` and `scripts/build-widget.sh`, stops on local changes, never touches `config.json` | Renders of the Macs page with one Mac behind; the owner updates the M1 Pro and the mini with one double-click each; all three status files name the same build |
@@ -298,6 +298,19 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
   S1 done the same day: every setting and where it goes in `docs/settings-redesign.md`; three layouts drawn as HTML
   mockups with sample widgets and sent to the owner (A sidebar, B toolbar, C desktop preview; A recommended). Waits
   for the owner's choice. Not yet done: checking the blank titles against the installed app.
+- 2026-12-11, S2: the owner chose A with C's previews ("照你的建議做"). `Widget/Host/SettingsWindow.swift`: a sidebar
+  window (920×700 at first, resizable, min 800×600) with Overview, Widgets (Pages, Markets, Boards), Sources (Clock &
+  Weather, Photos, Agents & Limits, Meters), Other Macs and General, today's tabs inside them unchanged. Every section
+  but General and Boards opens with pictures of the widgets it changes, drawn by the extension's views from this Mac's
+  feed (sample numbers, marked, when there is none); Overview shows the widgets WidgetKit says are on the desktop and a
+  status line each for the feeder, Claude's and Codex's limits, weather, photos and each other Mac, with a button where
+  one can be fixed. Old `deskdash-widgets://settings/<tab>` links still open their page; a link now goes to the open
+  window instead of opening another one each time (that was already so before S2). The blank titles were the renderer's:
+  it drew Dark Mode's white text on light backgrounds; it now draws light, on an opaque window colour. Verified: renders
+  of every section in Chinese and English (sample home) and in Chinese with this Mac's real data (sent to the owner, not
+  committed); `swift test --filter WordsTests`; `scripts/build-widget.sh` installed it on the M5 Max and the window
+  opens (one window, follows links). Not verified: a screenshot of the installed window (computer use was not approved
+  and the shell has no screen recording), clicking through it, the M1 Pro and the mini. Next: S3.
 - 2026-12-03, three Macs in the folder: the owner installed the widgets on an M1 Pro MacBook and updated the Mac
   mini; both write into `iCloud Drive › deskdash`, and after this day's reinstall the M5 Max's feed lists both
   (first time one Mac read another's file).
