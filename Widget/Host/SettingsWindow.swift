@@ -26,19 +26,26 @@ struct SettingsView: View {
     /// Every page, by the id deskdash-widgets://settings/<tab> uses, with its title.
     static var tabs: [(id: String, title: String)] { [
         ("overview", t("Overview")),
-        ("pages", t("Pages")), ("markets", t("Markets")), ("boards", t("Boards")),
-        ("weather", t("Clock & Weather")), ("photos", t("Photos")), ("agents", t("Agents & Limits")), ("meters", t("Meters")),
+        ("pages", t("Pages")), ("boards", t("Boards")),
+        ("weather", t("Clock & Weather")), ("photos", t("Photos")), ("agents", t("Agents")), ("meters", t("Limits")),
+        ("tokens", t("Tokens")),
         ("macs", t("Macs")), ("general", t("General")),
     ] }
 
     static var sections: [SettingsSection] { [
         SettingsSection(id: "overview", title: t("Overview"), symbol: "square.grid.2x2", tabs: ["overview"]),
-        SettingsSection(id: "widgets", title: t("Widgets"), symbol: "rectangle.3.group", tabs: ["pages", "markets", "boards"]),
+        SettingsSection(id: "widgets", title: t("Widgets"), symbol: "rectangle.3.group", tabs: ["pages", "boards"]),
         SettingsSection(id: "sources", title: t("Sources"), symbol: "antenna.radiowaves.left.and.right",
-                        tabs: ["weather", "photos", "agents", "meters"]),
+                        tabs: ["weather", "photos", "agents", "meters", "tokens"]),
         SettingsSection(id: "macs", title: t("Other Macs"), symbol: "laptopcomputer", tabs: ["macs"]),
         SettingsSection(id: "general", title: t("General"), symbol: "gearshape", tabs: ["general"]),
     ] }
+
+    /// A page's id from a link, the pages S3 folded into others included ("markets" is in Pages now).
+    static func tab(_ id: String) -> String? {
+        let id = id == "markets" ? "pages" : id
+        return tabs.contains { $0.id == id } ? id : nil
+    }
 
     static func section(of tab: String) -> SettingsSection {
         sections.first { $0.tabs.contains(tab) } ?? sections[0]
@@ -83,9 +90,9 @@ struct SectionView: View {
                 case "general": GeneralTab(model: model)
                 case "weather": WeatherTab(model: model)
                 case "photos": PhotosTab(model: model)
-                case "markets": MarketsTab(model: model)
                 case "agents": AgentsTab(model: model)
-                case "meters": MetersTab()
+                case "meters": LimitsTab(model: model)
+                case "tokens": TokensTab(model: model)
                 case "boards": BoardsTab()
                 case "macs": MacsTab(model: model)
                 default: PagesTab(model: model)
@@ -221,18 +228,13 @@ struct PreviewStrip: View {
     /// What each page of the settings changes, and what to say under it.
     private var shown: (widgets: [(String, WidgetFamily)], note: String)? {
         switch tab {
-        case "pages":
-            let order = pages.shown.isEmpty ? ["clock"] : pages.shown
-            return (order.map { ($0, .systemSmall) }, t("The rotating widgets turn through these pages, in this order."))
-        case "markets": return ([("markets", .systemSmall), ("markets", .systemMedium)], t("The Markets widgets and markets pages."))
         case "weather": return ([("clock", .systemSmall), ("clock", .systemMedium)], t("The clock and the weather."))
         case "photos": return ([("photos", .systemSmall), ("photos", .systemMedium)], t("The photos widget."))
-        case "agents":
-            return ([("agents", .systemMedium), ("limits", .systemSmall), ("tokens", .systemSmall)],
-                    t("The agents, limits and tokens widgets."))
+        case "agents": return ([("agents", .systemSmall), ("agents", .systemMedium)], t("The agents widget."))
+        case "tokens": return ([("tokens", .systemSmall), ("tokens", .systemMedium)], t("The tokens widget."))
         case "meters": return ([("limits", .systemSmall), ("limits", .systemMedium)], t("The limits widget."))
         case "macs": return ([("macs", .systemSmall), ("macs", .systemMedium)], t("The Other Macs widget."))
-        default: return nil  // General changes no picture; Boards draws its own, larger
+        default: return nil  // General changes no picture; Pages is pictures itself, Boards draws its own, larger
         }
     }
 

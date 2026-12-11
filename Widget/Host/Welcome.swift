@@ -28,7 +28,7 @@ struct RootView: View {
         .onOpenURL { url in
             switch AppRoute.parse(url) {
             case .settings(let tab):
-                if let tab, SettingsView.tabs.contains(where: { $0.id == tab }) { model.tab = tab }
+                if let tab = tab.flatMap(SettingsView.tab) { model.tab = tab }
                 welcome.showing = false
             case .welcome(let step):
                 welcome.show(step: step)

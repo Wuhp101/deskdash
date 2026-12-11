@@ -249,7 +249,7 @@ The shape to aim for (S1 draws it for the owner to choose before any code): a re
 |---|---|---|
 | S1 | **Inventory and design**: every setting in one table (app tab, widget Edit sheet, config only), and where each goes; two or three drawn layouts of the new window | The owner picks a layout (about 5 minutes) |
 | S2 ✓ | **The new window and Overview**: sidebar, resizable, the five sections holding today's tabs as they are; the Overview page | Renders of each section, Chinese and English; the installed app opened on the M5 Max |
-| S3 | **Widgets and Sources merged**: pages with pictures, boards, turning and symbols in one place; limits and meters in one list; token prices given a place | Renders; a change in each section seen in `config.json`/`pages.json` and on a widget's next draw |
+| S3 ✓ | **Widgets and Sources merged**: pages with pictures, boards, turning and symbols in one place; limits and meters in one list; token prices given a place | Renders; a change in each section seen in `config.json`/`pages.json` and on a widget's next draw |
 | S4 | **Other Macs with builds** (folds in U1 below): build in the status file, shown per Mac, with the update script | As U1 |
 | U1 | **Every Mac on the same build**: the status file carries the build (commit and date); the Macs page and the app's Macs tab show each Mac's build and mark one behind this Mac's; `scripts/update-widget.sh` (and a double-click `.command` for the 作品架) runs `git pull --ff-only origin desktop-widget` and `scripts/build-widget.sh`, stops on local changes, never touches `config.json` | Renders of the Macs page with one Mac behind; the owner updates the M1 Pro and the mini with one double-click each; all three status files name the same build |
 | U2 | **Known defects**: the stale "… ago" badge covers the system row's last captions; the AI-usage board's large meter tile shows "$12...."; chronod refuses reloads during an install (end the old widget process before copying); the mini's status file read half-written once (2026-12-11 02:09Z "not JSON": check that the dock app's publisher writes atomically); render the no-GPU five-figure row | Before/after renders of each; `swift test` passes |
@@ -311,6 +311,16 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
   committed); `swift test --filter WordsTests`; `scripts/build-widget.sh` installed it on the M5 Max and the window
   opens (one window, follows links). Not verified: a screenshot of the installed window (computer use was not approved
   and the shell has no screen recording), clicking through it, the M1 Pro and the mini. Next: S3.
+- 2026-12-11, S3 (the owner away for an hour; S3 is the plan's next step): `Widget/Host/SectionTabs.swift`. Widgets ›
+  Pages is the pages as pictures of their small widgets (click to tick, drag or arrows to move, numbered in order), the
+  turning switch, and the market symbols with the default tickers (`markets.symbols`, config only before); Markets is
+  no longer a page of its own (`settings/markets` links open Pages). Sources › Agents holds only the agents; Limits is
+  which plans are read plus the meters list; Tokens is what is counted plus prices per agent (`tokens.prices`, config
+  only before). Verified: a harness on a scratch home set each new control and read back `config.json` and
+  `pages.json` (prices added and removed, symbols trimmed, codex limits off, a page off and moved, paused); renders in
+  Chinese and English (sample) and Chinese (real data, sent to the owner, not committed); `swift test --filter
+  WordsTests`; installed on the M5 Max. Not verified: clicking and dragging in the installed window, a widget redrawn
+  after a change made in the window. Next: S4 (Other Macs with builds).
 - 2026-12-03, three Macs in the folder: the owner installed the widgets on an M1 Pro MacBook and updated the Mac
   mini; both write into `iCloud Drive › deskdash`, and after this day's reinstall the M5 Max's feed lists both
   (first time one Mac read another's file).

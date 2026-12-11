@@ -244,12 +244,9 @@
 "Pages" = "輪播頁面";
 "General" = "一般";
 "Clock & Weather" = "時鐘天氣";
-"Agents & Limits" = "代理與額度";
-"Meters" = "額度項目";
 "Boards" = "看板";
 "Macs" = "其他 Mac";
 "Off, every rotating widget holds the page it shows; a click still turns it." = "關掉時，所有輪播小工具停在目前那一頁，點左右半邊仍可換頁。";
-"Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once." = "勾選輪播小工具要播的頁面，拖曳或用右邊的箭頭調整順序。改了立刻生效。";
 "Select All" = "全選";
 "Select None" = "全不選";
 "Default Order" = "恢復預設順序";
@@ -287,7 +284,6 @@
 "Shuffle" = "隨機播放";
 "Symbols" = "市場代號";
 "e.g. 2039.HK, AAPL, 0050.TW, BTC-USD" = "例：2039.HK, AAPL, 0050.TW, BTC-USD";
-"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices." = "照 Yahoo 財經的寫法，用逗號分隔：港股 2039.HK、台股 2330.TW、美股 AAPL、加密貨幣 BTC-USD。小工具「編輯」裡沒填代號時用這裡的；這裡也留空，就顯示 deskdash 的 Hyperliquid 加密貨幣即時價格。";
 "List idle sessions where there is room" = "有空位時列出閒置的工作";
 "Leave out idle ones after" = "閒置多久後不再顯示";
 "%@ h" = "%@ 小時";
@@ -496,15 +492,28 @@
 "Sources" = "資料來源";
 "Starting…" = "正在啟動…";
 "Status" = "狀態";
-"The Markets widgets and markets pages." = "市場小工具和市場頁面。";
 "The Other Macs widget." = "其他 Mac 小工具。";
-"The agents, limits and tokens widgets." = "代理、額度和 Token 小工具。";
 "The clock and the weather." = "時鐘和天氣。";
 "The limits widget." = "額度小工具。";
 "The photos widget." = "照片小工具。";
-"The rotating widgets turn through these pages, in this order." = "輪播小工具會依這個順序顯示這些頁面。";
 "This copy of the app cannot start it." = "這份 App 沒辦法啟動它。";
 "Widgets" = "小工具";
 "Working" = "正常";
 "macOS asks you to allow it in Login Items." = "macOS 要你在「登入項目」允許它。";
 "[limits] Read %@" = "%@讀到";
+
+/* S3: the pages gathered (SectionTabs.swift). */
+"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "依 Yahoo 財經的寫法，用逗號分開：香港 2039.HK、台股 2330.TW、美股 AAPL、加密貨幣 BTC-USD。給自己的「編輯」裡沒填代號的市場小工具和市場頁面用。這裡也空著的話，就顯示 deskdash 的 Hyperliquid 加密貨幣價格，也就是第二行，用 Hyperliquid 的名稱。";
+"Cached input" = "快取讀取";
+"Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "點一下頁面就能勾選或取消；拖曳或用箭頭調整順序。改了立刻生效。";
+"Input" = "輸入";
+"Limits" = "額度";
+"Money beside tokens" = "換算成金額";
+"On" = "開啟";
+"Output" = "輸出";
+"Read the plan limits of" = "讀取這些方案的額度";
+"The agents widget." = "代理工作小工具。";
+"The tokens widget." = "Token 用量小工具。";
+"When empty, deskdash's own" = "空著時用 deskdash 的";
+"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "每個代理每百萬 Token 的美元價格：填了之後，Token 小工具會顯示今天和這個月大約值多少錢。空著的代理不列入計算。Claude 或 ChatGPT 的訂閱方案不是照 Token 收費，這個數字是用 API 計價的估算，不是你的帳單。deskdash 不內建價格，請自己查目前的價格（repo 裡的 docs/token-prices.md 有寫去哪裡查）。";
+"[settings] Market symbols" = "市場代號";

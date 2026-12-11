@@ -322,62 +322,7 @@ struct Note: View {
     }
 }
 
-struct PagesTab: View {
-    @ObservedObject var model: SettingsModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(t("Turn pages by themselves")).font(.headline)
-                    Text(t("Off, every rotating widget holds the page it shows; a click still turns it."))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Toggle(t("Turn pages by themselves"), isOn: Binding(
-                    get: { model.pages.paused != true },
-                    set: { model.pages.paused = $0 ? nil : true; model.savePages() }))
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-            }
-            Divider()
-            Note(t("Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once."))
-            HStack {
-                Button(t("Select All")) { model.all(true) }
-                Button(t("Select None")) { model.all(false) }
-                Spacer()
-                Button(t("Default Order")) { model.resetOrder() }
-            }
-            List {
-                ForEach(model.pages.order, id: \.self) { page in
-                    HStack {
-                        Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
-                        Toggle(WidgetPages.name(page), isOn: Binding(
-                            get: { model.isOn(page) }, set: { model.set(page, on: $0) }))
-                        Spacer()
-                        Button { model.step(page, -1) } label: { Image(systemName: "chevron.up") }
-                            .disabled(page == model.pages.order.first)
-                            .help(t("Move up"))
-                            .accessibilityLabel(t("Move %@ up", WidgetPages.name(page)))
-                        Button { model.step(page, 1) } label: { Image(systemName: "chevron.down") }
-                            .disabled(page == model.pages.order.last)
-                            .help(t("Move down"))
-                            .accessibilityLabel(t("Move %@ down", WidgetPages.name(page)))
-                    }
-                    .buttonStyle(.borderless)
-                    .padding(.vertical, 2)
-                }
-                .onMove { model.move(from: $0, to: $1) }
-            }
-            .listStyle(.bordered(alternatesRowBackgrounds: true))
-            if model.pages.shown.isEmpty {
-                Note(t("With none ticked, the widgets show the clock."))
-            }
-            Note(t("Whether a widget turns by itself, how long each page stays, and its own market symbols: right-click the widget → Edit."))
-        }
-        .padding(8)
-    }
-}
+// PagesTab: SectionTabs.swift
 
 struct GeneralTab: View {
     @ObservedObject var model: SettingsModel
@@ -479,24 +424,6 @@ struct PhotosTab: View {
     }
 }
 
-struct MarketsTab: View {
-    @ObservedObject var model: SettingsModel
-
-    var body: some View {
-        Form {
-            Section(t("Symbols")) {
-                TextField(t("e.g. 2039.HK, AAPL, 0050.TW, BTC-USD"),
-                          text: Binding(get: { model.pages.symbols ?? "" },
-                                        set: { model.pages.symbols = $0; model.savePages() }))
-                Note(t("As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto "
-                       + "BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. "
-                       + "Left empty here too, they show deskdash's Hyperliquid crypto prices."))
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
 struct AgentsTab: View {
     @ObservedObject var model: SettingsModel
 
@@ -512,16 +439,6 @@ struct AgentsTab: View {
                 Picker(t("A finished one shows DONE for"), selection: model.binding("agents", "doneMinutes", 15.0)) {
                     ForEach([5.0, 15, 30, 60], id: \.self) { Text(t("%@ min", Int($0))).tag($0) }
                 }
-            }
-            Section(t("Plan limits")) {
-                Toggle("Claude", isOn: model.pathBinding("limits", "claude"))
-                Toggle("ChatGPT（Codex）", isOn: model.pathBinding("limits", "codex"))
-            }
-            Section(t("Tokens counted")) {
-                Toggle("Claude Code", isOn: model.pathBinding("tokens", "claude"))
-                Toggle("Codex", isOn: model.pathBinding("tokens", "codex"))
-                Toggle("Gemini CLI", isOn: model.pathBinding("tokens", "gemini"))
-                Toggle("Muse Code", isOn: model.pathBinding("tokens", "muse"))
             }
         }
         .formStyle(.grouped)

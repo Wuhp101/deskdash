@@ -71,3 +71,9 @@ HTML mockups with sample widgets (`Widget/snapshot.swift` renders, made-up data)
 Recommended: A, with C's idea inside it: each section opens with a preview of the widgets it changes. A has room for
 more sections, matches macOS's own settings, and keeps settings that are not about one widget (Other Macs, General)
 somewhere obvious, which C does not. **Chosen by the owner 2026-12-11; built in S2** (`Widget/Host/SettingsWindow.swift`).
+
+## Built (2026-12-11)
+
+S2 made the window and Overview; S3 gathered the pages: Widgets is Pages (pictures to tick and move, turning, symbols
+and default tickers) and Boards; Sources is Clock & Weather, Photos, Agents, Limits (plans read and the meters) and
+Tokens (counted, and prices). Every setting in the table above now has a place in the app.

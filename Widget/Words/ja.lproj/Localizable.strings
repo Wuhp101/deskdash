@@ -251,12 +251,9 @@
 "Pages" = "ページ";
 "General" = "一般";
 "Clock & Weather" = "時計・天気";
-"Agents & Limits" = "エージェント・上限";
-"Meters" = "メーター";
 "Boards" = "ボード";
 "Macs" = "他の Mac";
 "Off, every rotating widget holds the page it shows; a click still turns it." = "オフにすると、すべてのローテーションウィジェットは表示中のページに留まります。クリックすれば引き続きページを送れます。";
-"Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once." = "ローテーションウィジェットで表示するページにチェックを入れ、ドラッグまたは矢印で順序を並べ替えます。変更はすぐに反映されます。";
 "Select All" = "すべて選択";
 "Select None" = "選択解除";
 "Default Order" = "既定の順序に戻す";
@@ -294,7 +291,6 @@
 "Shuffle" = "シャッフル";
 "Symbols" = "銘柄";
 "e.g. 2039.HK, AAPL, 0050.TW, BTC-USD" = "例：2039.HK, AAPL, 0050.TW, BTC-USD";
-"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices." = "Yahoo Finance の表記で、カンマ区切り：香港 2039.HK、台湾 2330.TW、米国 AAPL、暗号資産 BTC-USD。ウィジェットやマーケットページの「編集」で銘柄が空の場合に使われます。ここも空にすると、deskdash の Hyperliquid の暗号資産価格を表示します。";
 "List idle sessions where there is room" = "空きがあれば待機中のセッションも表示";
 "Leave out idle ones after" = "待機中を非表示にするまで";
 "%@ h" = "%@ 時間";
@@ -503,15 +499,28 @@
 "Sources" = "データの出どころ";
 "Starting…" = "起動中…";
 "Status" = "状態";
-"The Markets widgets and markets pages." = "マーケットのウィジェットとページ。";
 "The Other Macs widget." = "ほかの Mac ウィジェット。";
-"The agents, limits and tokens widgets." = "エージェント、上限、トークンのウィジェット。";
 "The clock and the weather." = "時計と天気。";
 "The limits widget." = "上限ウィジェット。";
 "The photos widget." = "写真ウィジェット。";
-"The rotating widgets turn through these pages, in this order." = "切り替わるウィジェットは、この順にこれらのページを出します。";
 "This copy of the app cannot start it." = "このコピーのアプリでは起動できません。";
 "Widgets" = "ウィジェット";
 "Working" = "正常";
 "macOS asks you to allow it in Login Items." = "macOS が「ログイン項目」での許可を求めています。";
 "[limits] Read %@" = "%@に読み取り";
+
+/* S3: the pages gathered (SectionTabs.swift). */
+"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "Yahoo ファイナンスの書き方で、カンマ区切り：香港 2039.HK、台湾 2330.TW、米国 AAPL、暗号資産 BTC-USD。自分の「編集」で銘柄を空けたマーケットのウィジェットとページに使います。ここも空なら deskdash の Hyperliquid の暗号資産価格を出します（2 行目、Hyperliquid の名前で）。";
+"Cached input" = "キャッシュ読み取り";
+"Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "ページをクリックで選択／解除、ドラッグか矢印で並べ替え。すぐ反映されます。";
+"Input" = "入力";
+"Limits" = "上限";
+"Money beside tokens" = "トークンを金額で";
+"On" = "オン";
+"Output" = "出力";
+"Read the plan limits of" = "読み取るプランの上限";
+"The agents widget." = "エージェントのウィジェット。";
+"The tokens widget." = "トークンのウィジェット。";
+"When empty, deskdash's own" = "空のときは deskdash の";
+"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "代理ごと、100 万トークンあたりの米ドル：入れるとトークンのウィジェットに今日と今月のおよその金額が出ます。空の代理は含みません。Claude や ChatGPT のサブスクリプションはトークン課金ではないので、これは API ならいくらかの見積もりで、請求額ではありません。deskdash は価格を持っていません。最新の価格を調べてください（リポジトリの docs/token-prices.md に探し方があります）。";
+"[settings] Market symbols" = "マーケットの銘柄";

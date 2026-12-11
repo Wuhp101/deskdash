@@ -241,12 +241,9 @@
 "Pages" = "Pages";
 "General" = "General";
 "Clock & Weather" = "Clock & Weather";
-"Agents & Limits" = "Agents & Limits";
-"Meters" = "Meters";
 "Boards" = "Boards";
 "Macs" = "Macs";
 "Off, every rotating widget holds the page it shows; a click still turns it." = "Off, every rotating widget holds the page it shows; a click still turns it.";
-"Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once." = "Tick the pages the rotating widgets show, and drag them into order (or use the arrows). Changes apply at once.";
 "Select All" = "Select All";
 "Select None" = "Select None";
 "Default Order" = "Default Order";
@@ -284,7 +281,6 @@
 "Shuffle" = "Shuffle";
 "Symbols" = "Symbols";
 "e.g. 2039.HK, AAPL, 0050.TW, BTC-USD" = "e.g. 2039.HK, AAPL, 0050.TW, BTC-USD";
-"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices." = "As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices.";
 "List idle sessions where there is room" = "List idle sessions where there is room";
 "Leave out idle ones after" = "Leave out idle ones after";
 "%@ h" = "%@ h";
@@ -493,15 +489,28 @@
 "Sources" = "Sources";
 "Starting…" = "Starting…";
 "Status" = "Status";
-"The Markets widgets and markets pages." = "The Markets widgets and markets pages.";
 "The Other Macs widget." = "The Other Macs widget.";
-"The agents, limits and tokens widgets." = "The agents, limits and tokens widgets.";
 "The clock and the weather." = "The clock and the weather.";
 "The limits widget." = "The limits widget.";
 "The photos widget." = "The photos widget.";
-"The rotating widgets turn through these pages, in this order." = "The rotating widgets turn through these pages, in this order.";
 "This copy of the app cannot start it." = "This copy of the app cannot start it.";
 "Widgets" = "Widgets";
 "Working" = "Working";
 "macOS asks you to allow it in Login Items." = "macOS asks you to allow it in Login Items.";
 "[limits] Read %@" = "Read %@";
+
+/* S3: the pages gathered (SectionTabs.swift). */
+"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names.";
+"Cached input" = "Cached input";
+"Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once.";
+"Input" = "Input";
+"Limits" = "Limits";
+"Money beside tokens" = "Money beside tokens";
+"On" = "On";
+"Output" = "Output";
+"Read the plan limits of" = "Read the plan limits of";
+"The agents widget." = "The agents widget.";
+"The tokens widget." = "The tokens widget.";
+"When empty, deskdash's own" = "When empty, deskdash's own";
+"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where).";
+"[settings] Market symbols" = "Market symbols";
