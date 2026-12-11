@@ -65,7 +65,8 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
   Mac keeps its file.
 - `build` (from 2026-12-11): the commit the Mac's deskdash was built from and that commit's date, stamped into the
   bundle by `scripts/build-widget.sh` and `scripts/build.sh` (`+` after the commit: built with changes not committed).
-  The app's Other Macs list shows it, and Overview marks a Mac on an older build, or one too old to say, in amber.
+  The app's Other Macs list shows it, Overview marks a Mac on an older build, or one too old to say, in amber, and the
+  widget's Macs page tags it "OLDER BUILD".
   `scripts/update-widget.sh` (or a double-click on `scripts/Update deskdash.command`) brings a Mac up to the newest
   `desktop-widget`: a fast-forward pull, then the build of whatever that Mac runs; it stops on changes of its own.
 - Writing (`SharePublisher`, `Sources/deskdash/Share.swift`): atomically, only when something changed or the last write
@@ -87,3 +88,6 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
   Mac's own and as that Mac words it: a Mac where an agent is never run still shows what is left of the plan, read
   by the Mac at home. Hide one in the app's Meters tab like any other. A Mac publishes only the meters it reads
   itself, never the ones it got from another Mac.
+- Another Mac's agent waiting for you shows on this Mac's clock page too, in amber, and the feeder redraws within
+  `urgentEvery` (10 s, a minute on battery) of the file showing it. An offline Mac's "OFFLINE · …" turns grey after an
+  hour.

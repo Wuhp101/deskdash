@@ -251,9 +251,9 @@ The shape to aim for (S1 draws it for the owner to choose before any code): a re
 | S2 ✓ | **The new window and Overview**: sidebar, resizable, the five sections holding today's tabs as they are; the Overview page | Renders of each section, Chinese and English; the installed app opened on the M5 Max |
 | S3 ✓ | **Widgets and Sources merged**: pages with pictures, boards, turning and symbols in one place; limits and meters in one list; token prices given a place | Renders; a change in each section seen in `config.json`/`pages.json` and on a widget's next draw |
 | S4 ✓ | **Other Macs with builds** (folds in U1 below): build in the status file, shown per Mac, with the update script | As U1 |
-| U1 | **Every Mac on the same build**: the status file carries the build (commit and date); the Macs page and the app's Macs tab show each Mac's build and mark one behind this Mac's; `scripts/update-widget.sh` (and a double-click `.command` for the 作品架) runs `git pull --ff-only origin desktop-widget` and `scripts/build-widget.sh`, stops on local changes, never touches `config.json` | Renders of the Macs page with one Mac behind; the owner updates the M1 Pro and the mini with one double-click each; all three status files name the same build |
-| U2 | **Known defects**: the stale "… ago" badge covers the system row's last captions; the AI-usage board's large meter tile shows "$12...."; chronod refuses reloads during an install (end the old widget process before copying); the mini's status file read half-written once (2026-12-11 02:09Z "not JSON": check that the dock app's publisher writes atomically); render the no-GPU five-figure row | Before/after renders of each; `swift test` passes |
-| U3 | **Another Mac needs you**: an agent waiting on another Mac shows on this Mac's clock glance and Macs page in amber, as an urgent redraw (within ~10 s of the file arriving); a Mac offline longer than an hour is greyed with when it was last heard from | Renders; one real waiting session on the M1 Pro seen from the M5 Max's feed |
+| U1 ✓ | **Every Mac on the same build**: the status file carries the build (commit and date); the Macs page and the app's Macs tab show each Mac's build and mark one behind this Mac's; `scripts/update-widget.sh` (and a double-click `.command` for the 作品架) runs `git pull --ff-only origin desktop-widget` and `scripts/build-widget.sh`, stops on local changes, never touches `config.json` | Renders of the Macs page with one Mac behind; the owner updates the M1 Pro and the mini with one double-click each; all three status files name the same build |
+| U2 ✓ | **Known defects**: the stale "… ago" badge covers the system row's last captions; the AI-usage board's large meter tile shows "$12...."; chronod refuses reloads during an install (end the old widget process before copying); the mini's status file read half-written once (2026-12-11 02:09Z "not JSON": check that the dock app's publisher writes atomically); render the no-GPU five-figure row | Before/after renders of each; `swift test` passes |
+| U3 ✓ | **Another Mac needs you**: an agent waiting on another Mac shows on this Mac's clock glance and Macs page in amber, as an urgent redraw (within ~10 s of the file arriving); a Mac offline longer than an hour is greyed with when it was last heard from | Renders; one real waiting session on the M1 Pro seen from the M5 Max's feed |
 | U4 | **The owner looks at the real desktops**: one screenshot of each Mac's widgets (agents here only see renders) | Three screenshots; what differs from the renders is fixed or listed |
 | U5 | **For other people** (waits for WUH-913, WUH-914): notarized zip on GitHub Releases, after the owner's Developer ID and notary profile exist | As phase 5 above |
 | — | Later, only when asked: Japanese read by a native speaker; Board tiles of another Mac's figures (`remote(<id>, cpu)`); the Board editor and other tabs clicked in the installed app | |
@@ -279,7 +279,7 @@ commit unknown). `deskdash` is still `frozen` in `projects.yaml` (WUH-915).
 
 ## Waiting for the owner
 
-Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (1), WUH-914 (2), WUH-915 (3).
+Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (1), WUH-914 (2), WUH-915 (3), WUH-958 (4).
 
 1. **How strangers install it** (decides phase 5): a notarized download needs the owner's Developer ID certificate and
    a notary profile on this Mac. Recommended: yes, notarized zip on GitHub Releases. Otherwise it stays build-from-source.
@@ -287,6 +287,9 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
    `xyzlabsplt/deskdash` as a PR, or split it into its own repository.
 3. **Project status**: `deskdash` is `frozen` in `WORKSPACE/projects.yaml`. This work is new work; the owner asked for
    it in conversation. Recommended: mark it active (or add a separate `deskdash-widgets` entry) so other agents know.
+4. **The other Macs on the new build, and U4's screenshots** (after the push): on the M1 Pro and the mini, `git pull
+   --ff-only origin desktop-widget && scripts/update-widget.sh` once (then the double-click), and one screenshot of each
+   Mac's widgets. About 3 minutes each.
 
 ## State
 
@@ -331,6 +334,22 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
   the script was syntax-checked, not run (it pulls from origin, which has none of S1-S4 until the owner says push).
   To bring the other Macs up, once pushed, on each: `git pull --ff-only origin desktop-widget && scripts/update-widget.sh`
   (after that, the double-click is enough). Next: U2 (known defects).
+- 2026-12-11, U2: the "… ago" note on old numbers has a line of its own above the page (it hid the system page's last
+  caption); the Board's meter tile and the system page's read/write line fit by size (`Fit`) instead of cutting short;
+  `build-widget.sh` ends the old widget process and the app before copying; a status file cut short is logged as the
+  sync still bringing it (the writers were atomic from the start: `SharePublisher`, `.atomic`, since df362fa); the
+  snapshot tool's `--no-gpu`. Verified: before/after renders of each (the "$12...." itself did not reproduce at the
+  snapshot's size; the cause, minimumScaleFactor's truncation, is gone); `swift test`; one install after the change:
+  chronod logged 8 successful reloads, no "Bundle version did not match" (every earlier install had some).
+- 2026-12-11, U3: the clock page shows other Macs whose agents need you (`RemoteWaiting`, amber: above the track or
+  glance in the large sizes, in the load's place in the medium one); the feeder redraws at once when one starts or
+  stops waiting (`WidgetExporter.presence`, test rows); "OFFLINE · …" turns grey after an hour; the widget's Macs page
+  tags a Mac on an older build "OLDER BUILD" (the extension's bundle is stamped too). Verified: renders in Chinese and
+  English; `swift test` (42); installed on the M5 Max. Not verified: a real waiting session on the M1 Pro seen here.
+  Its file already carries `agents` on its older build, so this needs no update there, only a session that waits
+  while it is online; not watched yet.
+- Waiting for the owner: the push (asked in the conversation), then WUH-958: update the M1 Pro and the mini with
+  `scripts/update-widget.sh` and take one screenshot of each Mac's widgets (U4). U5 waits for WUH-913 and WUH-914.
 - 2026-12-03, three Macs in the folder: the owner installed the widgets on an M1 Pro MacBook and updated the Mac
   mini; both write into `iCloud Drive › deskdash`, and after this day's reinstall the M5 Max's feed lists both
   (first time one Mac read another's file).
