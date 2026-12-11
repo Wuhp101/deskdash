@@ -218,8 +218,39 @@ Order matters: 1 before 2 and 4 (tiles show meters), 3 before 5 (a release witho
 All seven phases above are on `desktop-widget`. What comes next, in order; each step at most a day, ends with renders
 to look at, and is committed on its own. Pushing still asks the owner each time.
 
+**The settings app comes first** (the owner, 2026-12-11: "設定的頁面也要統整升級，而且是重點"). What is wrong with it
+now (all nine tabs rendered with this Mac's config by `Widget/welcome-snapshot.swift --tabs`):
+
+- Nine tabs in one row, and one subject spread over several: limits in "Agents & Limits" and "Meters"; what the widgets
+  show in "Pages" and "Boards"; market symbols in the Markets tab and in each widget's Edit sheet; turning pages in the
+  Pages tab and in each rotating widget's Edit sheet (auto, each page for, symbols); the Board widget's board only in
+  its Edit sheet.
+- Settings with no place in the app, only in `config.json`: `tokens.prices` (money beside tokens), the photo album's
+  rules beyond the album, `share` beyond the tab's switches.
+- A fixed 620×560 window: Agents & Limits, Meters and Macs run past it; the board editor is cramped.
+- Words and switches only: nothing shows what a choice does to a widget (the Pages tab is a list of names).
+- No place that says whether things work: the feeder, how old the feed is, how old Claude's limits are, which Macs are
+  heard and on which build, each in a different tab or nowhere.
+- Developer words in the General tab ("started by scripts/build-widget.sh", the LaunchAgent's label).
+
+The shape to aim for (S1 draws it for the owner to choose before any code): a resizable window with a sidebar of five:
+
+1. **Overview**: this Mac's widgets as they look now (the extension's own views, compiled into the app as the board
+   editor's tiles already are), and one line each for the feeder, the feed's age, Claude's limits' age, other Macs and
+   their builds, with a button where something can be fixed.
+2. **Widgets**: the rotating widgets' pages as pictures to tick and drag, turning (on/off, each page for), the boards
+   with a larger editor, market symbols: once, for every widget whose Edit sheet leaves them unset.
+3. **Sources**: clock and weather, photos, agents, limits and meters together (one list, the Claude/Codex switches
+   and the meter files), tokens and their prices.
+4. **Other Macs**: the folder, this Mac's name and what it publishes, each Mac with online/last seen, build, update.
+5. **General**: language, 24-hour clock, the welcome again; "Advanced" folded: the config file, how the feeder runs.
+
 | # | Step | Done when |
 |---|---|---|
+| S1 | **Inventory and design**: every setting in one table (app tab, widget Edit sheet, config only), and where each goes; two or three drawn layouts of the new window | The owner picks a layout (about 5 minutes) |
+| S2 | **The new window and Overview**: sidebar, resizable, the five sections holding today's tabs as they are; the Overview page | Renders of each section, Chinese and English; the installed app opened on the M5 Max |
+| S3 | **Widgets and Sources merged**: pages with pictures, boards, turning and symbols in one place; limits and meters in one list; token prices given a place | Renders; a change in each section seen in `config.json`/`pages.json` and on a widget's next draw |
+| S4 | **Other Macs with builds** (folds in U1 below): build in the status file, shown per Mac, with the update script | As U1 |
 | U1 | **Every Mac on the same build**: the status file carries the build (commit and date); the Macs page and the app's Macs tab show each Mac's build and mark one behind this Mac's; `scripts/update-widget.sh` (and a double-click `.command` for the 作品架) runs `git pull --ff-only origin desktop-widget` and `scripts/build-widget.sh`, stops on local changes, never touches `config.json` | Renders of the Macs page with one Mac behind; the owner updates the M1 Pro and the mini with one double-click each; all three status files name the same build |
 | U2 | **Known defects**: the stale "… ago" badge covers the system row's last captions; the AI-usage board's large meter tile shows "$12...."; chronod refuses reloads during an install (end the old widget process before copying); the mini's status file read half-written once (2026-12-11 02:09Z "not JSON": check that the dock app's publisher writes atomically); render the no-GPU five-figure row | Before/after renders of each; `swift test` passes |
 | U3 | **Another Mac needs you**: an agent waiting on another Mac shows on this Mac's clock glance and Macs page in amber, as an urgent redraw (within ~10 s of the file arriving); a Mac offline longer than an hour is greyed with when it was last heard from | Renders; one real waiting session on the M1 Pro seen from the M5 Max's feed |
@@ -260,7 +291,10 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
 ## State
 
 - 2026-12-11: `2ac3ab0` pushed (the owner said so); `origin/desktop-widget` is `2ac3ab0`. The upgrade plan above
-  written; nothing of it started. M5 Max runs `2ac3ab0`; the M1 Pro and the mini are not updated to it.
+  written; nothing of it started. M5 Max runs `2ac3ab0`; the M1 Pro and the mini are not updated to it. The owner
+  then asked for the settings app to be the focus: S1-S4 added before U1. In the tab renders the tab row's titles and
+  most buttons' titles come out blank (offscreen drawing; not yet checked against the installed app, S1 does), and
+  the welcome's detection under `DESKDASH_HOME` looks only inside that home, so "no Claude app" there is the render's.
 - 2026-12-03, three Macs in the folder: the owner installed the widgets on an M1 Pro MacBook and updated the Mac
   mini; both write into `iCloud Drive › deskdash`, and after this day's reinstall the M5 Max's feed lists both
   (first time one Mac read another's file).
