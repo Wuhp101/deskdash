@@ -213,6 +213,25 @@ Each is at most a day, ends with something to look at, and is committed on its o
 
 Order matters: 1 before 2 and 4 (tiles show meters), 3 before 5 (a release without a first run strands people).
 
+## Upgrade plan (2026-12-11, asked for by the owner)
+
+All seven phases above are on `desktop-widget`. What comes next, in order; each step at most a day, ends with renders
+to look at, and is committed on its own. Pushing still asks the owner each time.
+
+| # | Step | Done when |
+|---|---|---|
+| U1 | **Every Mac on the same build**: the status file carries the build (commit and date); the Macs page and the app's Macs tab show each Mac's build and mark one behind this Mac's; `scripts/update-widget.sh` (and a double-click `.command` for the 作品架) runs `git pull --ff-only origin desktop-widget` and `scripts/build-widget.sh`, stops on local changes, never touches `config.json` | Renders of the Macs page with one Mac behind; the owner updates the M1 Pro and the mini with one double-click each; all three status files name the same build |
+| U2 | **Known defects**: the stale "… ago" badge covers the system row's last captions; the AI-usage board's large meter tile shows "$12...."; chronod refuses reloads during an install (end the old widget process before copying); the mini's status file read half-written once (2026-12-11 02:09Z "not JSON": check that the dock app's publisher writes atomically); render the no-GPU five-figure row | Before/after renders of each; `swift test` passes |
+| U3 | **Another Mac needs you**: an agent waiting on another Mac shows on this Mac's clock glance and Macs page in amber, as an urgent redraw (within ~10 s of the file arriving); a Mac offline longer than an hour is greyed with when it was last heard from | Renders; one real waiting session on the M1 Pro seen from the M5 Max's feed |
+| U4 | **The owner looks at the real desktops**: one screenshot of each Mac's widgets (agents here only see renders) | Three screenshots; what differs from the renders is fixed or listed |
+| U5 | **For other people** (waits for WUH-913, WUH-914): notarized zip on GitHub Releases, after the owner's Developer ID and notary profile exist | As phase 5 above |
+| — | Later, only when asked: Japanese read by a native speaker; Board tiles of another Mac's figures (`remote(<id>, cpu)`); the Board editor and other tabs clicked in the installed app | |
+
+Evidence behind U1-U3: on 2026-12-10/11 the M5 Max paused and came back more than 20 times with no "no other Mac's
+status" line (the 2026-12-08 fix holds so far); no "could not be read" since 2026-12-03; the M1 Pro and the mini were
+updated by hand through their Claude sessions, which are not reachable now, so they run older builds (the mini's
+commit unknown). `deskdash` is still `frozen` in `projects.yaml` (WUH-915).
+
 ## Rules for whoever works on this
 
 - Read `CLAUDE.md` and `CLAUDE.local.md` first. On the MacBook: never install the full service (`local.deskdash`), never
@@ -240,6 +259,8 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
 
 ## State
 
+- 2026-12-11: `2ac3ab0` pushed (the owner said so); `origin/desktop-widget` is `2ac3ab0`. The upgrade plan above
+  written; nothing of it started. M5 Max runs `2ac3ab0`; the M1 Pro and the mini are not updated to it.
 - 2026-12-03, three Macs in the folder: the owner installed the widgets on an M1 Pro MacBook and updated the Mac
   mini; both write into `iCloud Drive › deskdash`, and after this day's reinstall the M5 Max's feed lists both
   (first time one Mac read another's file).
