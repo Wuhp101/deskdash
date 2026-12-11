@@ -479,8 +479,7 @@ struct MeterTile: View {
                         TileCaption(m.name)
                         TileCaption(m.title, color: Palette.idle)
                         Spacer(minLength: 0)
-                        Text(figure).font(.dash(22)).monospacedDigit().foregroundStyle(figureColor).lineLimit(1)
-                            .minimumScaleFactor(0.6)
+                        fitText(figure, 22, .bold, figureColor, down: 0.5)
                         TileMeterBar(meter: m, now: now, height: 4).padding(.top, 2)
                     }
                 case .wide:
@@ -514,8 +513,8 @@ struct MeterTile: View {
                         TileCaption(m.name, size: 10)
                         TileCaption(m.title, color: Palette.idle, size: 10)
                         Spacer(minLength: 0)
-                        Text(figure).font(.dash(shape == .square ? 44 : 60)).monospacedDigit().foregroundStyle(figureColor)
-                            .lineLimit(1).minimumScaleFactor(0.6)
+                        // Fit, not minimumScaleFactor: that cut a balance short ("$12....") a point or two from fitting.
+                        fitText(figure, shape == .square ? 44 : 60, .bold, figureColor, down: 0.4)
                         TileMeterBar(meter: m, now: now, height: 7)
                         if let note = m.note(now) { noteText(note, m, 11, lines: 2) }
                         if let elapsed = m.elapsed(now), !m.rolled {

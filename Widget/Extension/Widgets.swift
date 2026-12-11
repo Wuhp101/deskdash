@@ -14,7 +14,10 @@ struct PageView: View {
         if page == "limits" {
             LimitsPage(entry: entry, family: family)
         } else if let feed = entry.feed {
-            ZStack(alignment: .topTrailing) {
+            // The age of old numbers gets a line of its own above the page: laid over the page's top corner it hid
+            // the last caption of a row (the system page's five figures).
+            VStack(alignment: .trailing, spacing: 2) {
+                StaleNote(entry: entry)
                 switch page {
                 case "music": MusicPage(entry: entry, feed: feed, family: family)
                 case "agents": AgentsPage(entry: entry, feed: feed, family: family)
@@ -25,7 +28,6 @@ struct PageView: View {
                 case "macs": MacsPage(entry: entry, feed: feed, family: family)
                 default: ClockPage(entry: entry, feed: feed, family: family)
                 }
-                StaleNote(entry: entry)
             }
         } else {
             NoFeed(title: "DESKDASH")

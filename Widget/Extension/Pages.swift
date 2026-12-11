@@ -826,13 +826,15 @@ struct SystemPage: View {
                 Spacer(minLength: 0)
             }
             if s.diskRead != nil || s.diskWrite != nil {
-                HStack(spacing: 10) {
-                    Text(Words.t("Read %@", Words.rate(s.diskRead))).foregroundStyle(Palette.working)
-                    Text(Words.t("Write %@", Words.rate(s.diskWrite))).foregroundStyle(Palette.waiting)
+                // Fit: with minimumScaleFactor the first of two Texts was cut short ("Read 18.0 MB…") in the large size.
+                Fit(11, down: 0.6) { size in
+                    HStack(spacing: 10) {
+                        Text(Words.t("Read %@", Words.rate(s.diskRead))).foregroundStyle(Palette.working)
+                        Text(Words.t("Write %@", Words.rate(s.diskWrite))).foregroundStyle(Palette.waiting)
+                    }
+                    .font(.dash(size, .semibold))
+                    .lineLimit(1)
                 }
-                .font(.dash(11, .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
             }
         }
     }

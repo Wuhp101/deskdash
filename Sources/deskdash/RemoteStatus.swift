@@ -283,6 +283,10 @@ enum RemoteFolder {
                     guard mac.id != ownID else { continue }
                     if let kept = byID[mac.id], kept.written >= mac.written { continue }
                     byID[mac.id] = mac
+                } catch DecodingError.dataCorrupted(_) where data.last(where: { !Set(" \n\r\t".utf8).contains($0) }) != UInt8(ascii: "}") {
+                    // Every writer writes atomically (SharePublisher), so a file cut short is one the sync is still
+                    // bringing over (seen twice from the mini, 2026-12-08 and 12-11). The Mac keeps what it last said.
+                    scan.problems[name] = "cut short: still coming from the sync; read again next pass"
                 } catch {
                     scan.problems[name] = "not a status file: " + describe(error)
                 }

@@ -123,19 +123,20 @@ codesign --force --sign "$identity" "$feeder"
 codesign --force --sign "$identity" "$app"
 
 unload
+# A widget process still running the previous build has the old build number, and macOS then refuses what it draws
+# ("Bundle version did not match") and puts the next try an hour off. End it before the new bundle goes in, not after:
+# ended after, it had already asked for reloads during the copy. The same for the app: one left open is the previous
+# build whatever is on disk, and it asks the widgets to reload too. It is opened again at the end, the new one.
+app_was_open=
+pgrep -x deskdash-widgets >/dev/null 2>&1 && app_was_open=1
+pkill -x deskdash-widgets 2>/dev/null || true
+pkill -x DeskDashWidgets 2>/dev/null || true
 mkdir -p "$HOME/Applications"
 rm -rf "$dest"
 ditto "$app" "$dest"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest"
 pluginkit -a "$dest/Contents/PlugIns/DeskDashWidgets.appex" 2>/dev/null || true
-# A widget process still running the previous build has the old build number, and macOS then refuses what it draws
-# ("Bundle version did not match") and shows placeholders for an hour: end it, so the next draw starts the new one.
-pkill -x DeskDashWidgets 2>/dev/null || true
-# The same for the app: one left open is still the previous build, whatever is on disk. End it, and open the new one
-# in its place further down, so that a fix to its window is there to be seen.
-app_was_open=
-pgrep -x deskdash-widgets >/dev/null 2>&1 && app_was_open=1
-pkill -x deskdash-widgets 2>/dev/null || true
+pkill -x DeskDashWidgets 2>/dev/null || true  # one macOS started from the old bundle during the copy
 
 # The feeder's own settings, apart from the dock screen's config.json: this Mac is another place.
 mkdir -p "$confdir" "$(dirname "$plist")" "$(dirname "$logfile")"

@@ -2,14 +2,14 @@
 // its pages (run from the checkout, where it finds the words in Widget/Words; --words DIR points elsewhere):
 //     sh -c '. scripts/widget-sources.sh; xcrun swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift $WIDGET_SHARED \
 //         Widget/snapshot.swift -o /tmp/widget-snapshot'
-//     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--prefs DIR] [--cost] [--no-track] [--macs N] [--offline]
+//     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--prefs DIR] [--cost] [--no-track] [--no-gpu] [--macs N] [--offline]
 //         [--english | --language CODE] [--at EPOCH] [PAGE...] [boards]
 //     /tmp/widget-snapshot OUTDIR --no-feed | --empty | --stale    (the empty states: see below)
 //     /tmp/widget-snapshot --welcome-picture FILE                  (the welcome's picture of widgets on a desktop)
 // Sample numbers by default; --real reads this Mac's feed (~/.local/state/deskdash/widgets). --meters FILE puts the
 // meters in FILE (a meter file as docs/meters.md describes, one object or an array) in place of the feed's, to see
 // how the limits page lays out other sets; --no-track leaves out the track, for the clock page's glance at the agents
-// and meters in its place. --prefs DIR reads the Meters tab's choices from DIR/meters.json (by default none with the
+// and meters in its place; --no-gpu a Mac that reports no GPU (the system page's five figures with the battery). --prefs DIR reads the Meters tab's choices from DIR/meters.json (by default none with the
 // sample numbers, and this Mac's beside the feed with --real); --cost puts a made-up estimated cost on the tokens page,
 // as prices in config give it. Each page comes out as OUTDIR/widget-PAGE.png, its sizes side by side on
 // grey as the desktop would show them. The Board widget's boards (boards.json, or the defaults without one;
@@ -89,6 +89,10 @@ enum Snapshot {
         if args.contains("--no-track"), var feed = entry.feed {  // the clock page's glance at agents and meters
             feed.track = nil
             entry = FeedEntry(date: now, feed: feed, cover: nil, photo: entry.photo)
+        }
+        if args.contains("--no-gpu"), var feed = entry.feed {  // a Mac that reports no GPU: the battery in its place
+            feed.system?.gpu = nil
+            entry = FeedEntry(date: now, feed: feed, cover: entry.cover, photo: entry.photo)
         }
         if args.contains("--cost"), var feed = entry.feed, feed.tokens != nil {
             let agents = Set(feed.tokens!.byAgent.keys).subtracting(["gemini"]).sorted()  // one agent left unpriced

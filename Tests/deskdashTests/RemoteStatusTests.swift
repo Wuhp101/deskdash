@@ -189,6 +189,8 @@ final class RemoteFolderTests: XCTestCase {
         try put("old.json", mac("", "Old Mac", age: 6 * 60))  // no id inside: the file's name
         try put("mine 2.json", mac("mine", "This Mac", age: 10))  // this Mac's own, under another name
         try Data("{".utf8).write(to: dir.appendingPathComponent("broken.json"))
+        try Data(#"{"id":"half","name":"Half"#.utf8).write(to: dir.appendingPathComponent("half.json"))  // the sync's half
+        try Data(#"{"id":1}"#.utf8).write(to: dir.appendingPathComponent("other.json"))  // whole, not a status
         try Data().write(to: dir.appendingPathComponent("empty.json"))
         try Data(repeating: 32, count: RemoteFolder.maxBytes + 1).write(to: dir.appendingPathComponent("huge.json"))
         try Data("x".utf8).write(to: dir.appendingPathComponent(".laptop.json.icloud"))
@@ -201,7 +203,10 @@ final class RemoteFolderTests: XCTestCase {
         XCTAssertEqual(Set(scan.macs.map(\.id)), ["studio", "old"])
         XCTAssertEqual(scan.macs.first { $0.id == "studio" }?.written, now - 30)
         XCTAssertEqual(scan.downloading, ["laptop.json"])
-        XCTAssertEqual(Set(scan.problems.keys), ["broken.json", "empty.json", "huge.json"])
+        XCTAssertEqual(Set(scan.problems.keys), ["broken.json", "half.json", "other.json", "empty.json", "huge.json"])
+        XCTAssertEqual(scan.problems["half.json"]?.hasPrefix("cut short"), true)
+        XCTAssertEqual(scan.problems["broken.json"]?.hasPrefix("cut short"), true)
+        XCTAssertEqual(scan.problems["other.json"]?.hasPrefix("not a status file"), true)
 
         let shown = RemoteFolder.shown(scan.macs, at: now)
         XCTAssertEqual(shown.map(\.name), ["Studio Mac", "Old Mac"])  // online first
