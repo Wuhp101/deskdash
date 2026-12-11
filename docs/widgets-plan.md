@@ -295,6 +295,9 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
   then asked for the settings app to be the focus: S1-S4 added before U1. In the tab renders the tab row's titles and
   most buttons' titles come out blank (offscreen drawing; not yet checked against the installed app, S1 does), and
   the welcome's detection under `DESKDASH_HOME` looks only inside that home, so "no Claude app" there is the render's.
+  S1 done the same day: every setting and where it goes in `docs/settings-redesign.md`; three layouts drawn as HTML
+  mockups with sample widgets and sent to the owner (A sidebar, B toolbar, C desktop preview; A recommended). Waits
+  for the owner's choice. Not yet done: checking the blank titles against the installed app.
 - 2026-12-03, three Macs in the folder: the owner installed the widgets on an M1 Pro MacBook and updated the Mac
   mini; both write into `iCloud Drive › deskdash`, and after this day's reinstall the M5 Max's feed lists both
   (first time one Mac read another's file).
