@@ -250,7 +250,7 @@ The shape to aim for (S1 draws it for the owner to choose before any code): a re
 | S1 | **Inventory and design**: every setting in one table (app tab, widget Edit sheet, config only), and where each goes; two or three drawn layouts of the new window | The owner picks a layout (about 5 minutes) |
 | S2 ✓ | **The new window and Overview**: sidebar, resizable, the five sections holding today's tabs as they are; the Overview page | Renders of each section, Chinese and English; the installed app opened on the M5 Max |
 | S3 ✓ | **Widgets and Sources merged**: pages with pictures, boards, turning and symbols in one place; limits and meters in one list; token prices given a place | Renders; a change in each section seen in `config.json`/`pages.json` and on a widget's next draw |
-| S4 | **Other Macs with builds** (folds in U1 below): build in the status file, shown per Mac, with the update script | As U1 |
+| S4 ✓ | **Other Macs with builds** (folds in U1 below): build in the status file, shown per Mac, with the update script | As U1 |
 | U1 | **Every Mac on the same build**: the status file carries the build (commit and date); the Macs page and the app's Macs tab show each Mac's build and mark one behind this Mac's; `scripts/update-widget.sh` (and a double-click `.command` for the 作品架) runs `git pull --ff-only origin desktop-widget` and `scripts/build-widget.sh`, stops on local changes, never touches `config.json` | Renders of the Macs page with one Mac behind; the owner updates the M1 Pro and the mini with one double-click each; all three status files name the same build |
 | U2 | **Known defects**: the stale "… ago" badge covers the system row's last captions; the AI-usage board's large meter tile shows "$12...."; chronod refuses reloads during an install (end the old widget process before copying); the mini's status file read half-written once (2026-12-11 02:09Z "not JSON": check that the dock app's publisher writes atomically); render the no-GPU five-figure row | Before/after renders of each; `swift test` passes |
 | U3 | **Another Mac needs you**: an agent waiting on another Mac shows on this Mac's clock glance and Macs page in amber, as an urgent redraw (within ~10 s of the file arriving); a Mac offline longer than an hour is greyed with when it was last heard from | Renders; one real waiting session on the M1 Pro seen from the M5 Max's feed |
@@ -321,6 +321,16 @@ Filed as Paperclip issues (http://localhost:3100, label 等你處理): WUH-913 (
   Chinese and English (sample) and Chinese (real data, sent to the owner, not committed); `swift test --filter
   WordsTests`; installed on the M5 Max. Not verified: clicking and dragging in the installed window, a widget redrawn
   after a change made in the window. Next: S4 (Other Macs with builds).
+- 2026-12-11, S4 (with U1's build and script): `RemoteStatus.build` (commit and date, stamped by both build scripts;
+  optional, so old and new builds read each other as before); the app's Other Macs list shows each Mac's build, and
+  Overview marks one older than this Mac's (or with no build, which means before today) in amber;
+  `scripts/update-widget.sh` and `scripts/Update deskdash.command`. Verified: `swift test` (41, two new for builds);
+  installed on the M5 Max, whose status file now says `build: d1aabda`; the M1 Pro's and the mini's files have none
+  (older builds). Not done: the widget's own Macs page does not show builds yet (the app does); no 作品架 entry for
+  the update command (that list comes from `WORKSPACE/projects.yaml`'s `open`, and deskdash is still `frozen` there);
+  the script was syntax-checked, not run (it pulls from origin, which has none of S1-S4 until the owner says push).
+  To bring the other Macs up, once pushed, on each: `git pull --ff-only origin desktop-widget && scripts/update-widget.sh`
+  (after that, the double-click is enough). Next: U2 (known defects).
 - 2026-12-03, three Macs in the folder: the owner installed the widgets on an M1 Pro MacBook and updated the Mac
   mini; both write into `iCloud Drive › deskdash`, and after this day's reinstall the M5 Max's feed lists both
   (first time one Mac read another's file).

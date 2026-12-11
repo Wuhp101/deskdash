@@ -63,6 +63,11 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
   `name` and `written` is optional when read, so Macs running different versions of deskdash still see each other.
   The machine id is derived from the Mac's hardware and kept in `~/.local/state/deskdash/machine-id`, so renaming the
   Mac keeps its file.
+- `build` (from 2026-12-11): the commit the Mac's deskdash was built from and that commit's date, stamped into the
+  bundle by `scripts/build-widget.sh` and `scripts/build.sh` (`+` after the commit: built with changes not committed).
+  The app's Other Macs list shows it, and Overview marks a Mac on an older build, or one too old to say, in amber.
+  `scripts/update-widget.sh` (or a double-click on `scripts/Update deskdash.command`) brings a Mac up to the newest
+  `desktop-widget`: a fast-forward pull, then the build of whatever that Mac runs; it stops on changes of its own.
 - Writing (`SharePublisher`, `Sources/deskdash/Share.swift`): atomically, only when something changed or the last write
   is 3 minutes old, at most once a minute, once in 5 minutes on battery. While nobody looks at a laptop (its displays
   asleep, or locked) the feeder's own work stops, but it keeps writing every 5 minutes: a Mac nobody looks at is the
