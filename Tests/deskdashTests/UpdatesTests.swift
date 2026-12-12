@@ -3,6 +3,37 @@ import XCTest
 @testable import deskdash
 
 final class UpdatesTests: XCTestCase {
+    func testEnrollment() {
+        for (build, local, registered, expected): (Int, Int?, Bool, Bool) in [
+            (1, nil, false, true), (2, 1, true, true), (2, 1, false, false),
+            (2, 2, true, false), (1, 2, true, false), (0, nil, false, false), (1, nil, true, false)
+        ] {
+            XCTAssertEqual(Enrollment.needed(embedded: build, local: local, registered: registered), expected)
+        }
+        let home = "/Users/example"
+        for (folder, valid) in [("/Applications", true), (home + "/Applications", true),
+                                ("/Volumes/Test", false), (home + "/Downloads", false)] {
+            let path = folder + "/deskdash Widgets.app"
+            let report = "program = " + path + Component.widgets.executable + "\npid = 4"
+            XCTAssertEqual(Enrollment.standalone(home: home, report: report)?.path, valid ? path : nil)
+        }
+    }
+
+    func testBootstrap() {
+        let dock = "/Example/deskdash.app"
+        let widgets = "/Applications/deskdash Widgets.app"
+        let feeder = widgets + "/Contents/Helpers/deskdash Feeder.app"
+        for (path, service, release, expected): (String, String, Int, String?) in [
+            (dock, "local.deskdash", 1, dock), (dock, "local.deskdash", 0, nil),
+            (feeder, "local.deskdash.widgets", 1, widgets), (feeder, "local.deskdash.widgets.agent", 1, widgets),
+            (dock, "local.deskdash.widgets", 1, nil), (feeder, "local.deskdash", 1, nil),
+            (dock, "application.local.deskdash", 1, nil), (widgets, "", 1, nil)
+        ] {
+            let result = UpdateBootstrap.helper(in: URL(fileURLWithPath: path), service: service, release: release)
+            XCTAssertEqual(result?.path, expected.map { $0 + "/Contents/Helpers/deskdash Updates.app/Contents/MacOS/updates" })
+        }
+    }
+
     func testRelease() throws {
         let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         for (build, hash, allowed) in [(20261213010000, digest, true), (0, digest, false), (-1, digest, false),

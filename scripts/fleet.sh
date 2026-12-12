@@ -45,8 +45,7 @@ publish_fleet() {
   cp "$feeder/Contents/MacOS/deskdash" "$dock/Contents/MacOS/deskdash"
   mkdir -p "$dock/Contents/Resources/Words"
   cp -R Widget/Words/*.lproj "$dock/Contents/Resources/Words/"
-  sign "$identity" Widget/Feeder.entitlements "$dock"
-  team=$(codesign -dv --verbose=4 "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+  team=$(codesign -dv --verbose=4 "$feeder" 2>&1 | sed -n 's/^TeamIdentifier=//p')
   printf '%s\n' "$team" | grep -Eq '^[A-Z0-9]{10}$' || exit 1
   meta="$agent/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string local.deskdash.updates "$meta"
@@ -60,6 +59,13 @@ publish_fleet() {
   done
   lipo -create "$work/arm64/updates" "$work/x86_64/updates" -output "$agent/Contents/MacOS/updates"
   codesign --force --timestamp --options runtime --sign "$identity" "$agent"
+  # Seal the update helper inside both outer bundles before signing them.
+  for owner in "$dock" "$app"; do
+    mkdir -p "$owner/Contents/Helpers"
+    ditto "$agent" "$owner/Contents/Helpers/deskdash Updates.app"
+  done
+  sign "$identity" Widget/Feeder.entitlements "$dock"
+  sign "$identity" Widget/Host.entitlements "$app"
   cp LICENSE THIRD-PARTY-NOTICES.md "$dist/"
   ditto -c -k --sequesterRsrc "$dist" "$work/apps.zip"
   notarize "$work/apps.zip" apps

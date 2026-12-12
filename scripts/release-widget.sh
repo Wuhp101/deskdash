@@ -214,13 +214,12 @@ fi
 
 sign "$identity" Widget/Feeder.entitlements "$feeder"
 sign "$identity" Widget/Extension.entitlements "$appex"
-sign "$identity" Widget/Host.entitlements "$app"
-codesign --verify --deep --strict --verbose=2 "$app"
-
 if $fleet; then
   publish_fleet
   exit 0
 fi
+sign "$identity" Widget/Host.entitlements "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
 
 # Notarize: send a zip of the app, wait for Apple's verdict, then staple the ticket to the app itself, so it opens
 # without asking Apple again (offline too).

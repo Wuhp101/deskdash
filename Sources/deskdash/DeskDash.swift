@@ -120,6 +120,7 @@ enum DeskDash {
             RunLoop.main.add(Timer(timeInterval: 86_400, repeats: true) { _ in }, forMode: .default)
             RunLoop.main.run()
         case .widgets:
+            UpdateBootstrap.start()
             let feeder = MainActor.assumeIsolated {
                 let app = NSApplication.shared
                 app.setActivationPolicy(.prohibited)  // no Dock icon, no menu bar, never in front
@@ -129,6 +130,7 @@ enum DeskDash {
             }
             withExtendedLifetime(feeder) { MainActor.assumeIsolated { NSApplication.shared.run() } }
         case .run, .snapshot:
+            if options.command == .run { UpdateBootstrap.start() }
             MainActor.assumeIsolated {
                 let app = NSApplication.shared
                 let delegate = AppDelegate(options: options)

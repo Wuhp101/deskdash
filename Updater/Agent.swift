@@ -63,7 +63,8 @@ private func verify(_ url: URL, identifier: String) throws {
 private struct Target {
     let kind: Component
     let live: URL
-    var service: String { domain + "/" + kind.identifier }
+    var standalone = false
+    var service: String { domain + "/" + kind.identifier + (standalone ? ".agent" : "") }
     var transaction: Transaction {
         Transaction(live: live, journal: support.appendingPathComponent(kind.rawValue + ".json"),
                     restart: restart, version: version)
@@ -72,7 +73,16 @@ private struct Target {
     static func discover() throws -> [Target] {
         let targets = try Component.allCases.compactMap { kind -> Target? in
             let url = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/\(kind.identifier).plist")
-            guard fm.fileExists(atPath: url.path) else { return nil }
+            guard fm.fileExists(atPath: url.path) else {
+                // A private Widgets app copied into Applications uses its embedded SMAppService.
+                guard kind == .widgets,
+                      let report = try? run("/bin/launchctl", ["print", domain + "/" + kind.identifier + ".agent"]),
+                      let live = Enrollment.standalone(home: home, report: report),
+                      try live.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true,
+                      try version(live) > 0 else { return nil }
+                try verify(live, identifier: kind.identifier)
+                return Target(kind: kind, live: live, standalone: true)
+            }
             let job = try plist(url)
             guard job["Label"] as? String == kind.identifier, let args = job["ProgramArguments"] as? [String],
                   let live = kind.destination(home: home, arguments: args),
@@ -120,12 +130,9 @@ private struct Target {
         try verify(stage, identifier: kind.identifier)
         try run("/usr/sbin/spctl", ["--assess", "--type", "execute", stage.path])
         guard try info(stage)["CFBundleIdentifier"] as? String == kind.identifier else { throw Problem.invalid }
-        let windows = kind == .widgets ? NSRunningApplication.runningApplications(withBundleIdentifier: kind.identifier)
-            .filter { $0.bundleURL?.standardizedFileURL == live.standardizedFileURL } : []
-        for window in windows { _ = window.terminate() }
-        defer { if !windows.isEmpty { _ = try? run("/usr/bin/open", [live.path]) } }
-        if !windows.isEmpty { RunLoop.current.run(until: Date() + 2) }
-        guard windows.allSatisfy({ $0.isTerminated }) else { throw Problem.busy }
+        if kind == .widgets && !NSRunningApplication.runningApplications(withBundleIdentifier: kind.identifier).isEmpty {
+            throw Problem.busy
+        }
         try transaction.install(stage, build: build)
     }
 }
@@ -157,7 +164,7 @@ private func check() throws {
     let fd = open(support.appendingPathComponent("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
     guard fd >= 0 else { throw Problem.busy }
     defer { close(fd) }
-    guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw Problem.busy }
+    guard flock(fd, LOCK_EX) == 0 else { throw Problem.busy }
     var build = 0
     do {
         let targets = try Target.discover()
@@ -171,7 +178,11 @@ private func check() throws {
             case .blocked:
                 report(state.rejected == build ? .restored : .failed, build)
                 return
-            case .install: needed.append(target)
+            case .install:
+                // Do not terminate or bring the settings window to the front during an update.
+                if target.kind == .widgets && !NSRunningApplication.runningApplications(
+                    withBundleIdentifier: target.kind.identifier).isEmpty { throw Problem.busy }
+                needed.append(target)
             case .current:
                 try verify(target.live, identifier: target.kind.identifier)
                 _ = try target.runningPID()
@@ -197,13 +208,26 @@ private func check() throws {
     } catch Problem.restart {
         report(.restored, build)
     } catch {
-        report(error as? Problem == .unavailable ? .waiting : .failed, build)
+        let deferred = error as? Problem == .unavailable || error as? Problem == .busy
+        report(deferred ? .waiting : .failed, build)
         throw error
     }
 }
 
-private func enable() throws {
-    _ = try Target.discover()
+private func enable(automatic: Bool = false) throws {
+    let targets = try Target.discover()
+    if automatic {
+        let current = try fm.fileExists(atPath: agent.path) ? version(agent) : nil
+        let embedded = try version(Bundle.main.bundleURL)
+        guard Enrollment.needed(embedded: embedded, local: current, registered: fm.fileExists(atPath: job.path))
+            else { return }
+        guard let target = targets.first(where: {
+            $0.live.appendingPathComponent("Contents/Helpers/deskdash Updates.app").standardizedFileURL.path
+            == Bundle.main.bundleURL.standardizedFileURL.path
+        }), try version(target.live) == embedded else { throw Problem.invalid }
+        try verify(target.live, identifier: target.kind.identifier)
+        _ = try target.runningPID()
+    }
     try verify(Bundle.main.bundleURL, identifier: label)
     let local = agent.appendingPathComponent("Contents/MacOS/updates")
     if Bundle.main.bundleURL.standardizedFileURL.path != agent.standardizedFileURL.path {
@@ -223,7 +247,7 @@ private func enable() throws {
     try PropertyListSerialization.data(fromPropertyList: config, format: .xml, options: 0).write(to: job, options: .atomic)
     if (try? run("/bin/launchctl", ["print", domain + "/" + label])) == nil {
         try run("/bin/launchctl", ["bootstrap", domain, job.path])
-    } else {
+    } else if !automatic {
         try run("/bin/launchctl", ["kickstart", domain + "/" + label])
     }
 }
@@ -239,14 +263,28 @@ private func enable() throws {
                 for kind in Component.allCases {
                     let app = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(kind.name)
                     try verify(app, identifier: kind.identifier)
-                    guard try version(app) == version(Bundle.main.bundleURL) else { throw Problem.invalid }
+                    let helper = app.appendingPathComponent("Contents/Helpers/deskdash Updates.app")
+                    try verify(helper, identifier: label)
+                    guard try version(app) == version(Bundle.main.bundleURL),
+                          try version(helper) == version(app) else { throw Problem.invalid }
                 }
                 return
             } catch { NSLog("Release validation failed: %@", String(describing: error)); exit(1) }
         }
-        let background = CommandLine.arguments.contains("--check")
+        let enroll = CommandLine.arguments.contains("--enroll")
+        let background = enroll || CommandLine.arguments.contains("--check")
         do {
             try make(support)
+            if enroll {
+                // A restarted service may be the new version under observation. Wait for the
+                // running updater to commit or roll back before touching its executable.
+                let lock = open(support.appendingPathComponent("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+                guard lock >= 0 else { throw Problem.busy }
+                defer { close(lock) }
+                guard flock(lock, LOCK_EX) == 0 else { throw Problem.busy }
+                try enable(automatic: true)
+                return
+            }
             if background { try check(); return }
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.accessory)
