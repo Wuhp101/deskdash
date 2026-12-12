@@ -164,7 +164,7 @@ enum Snapshot {
                 return AnyView(BoardView(entry: e, size: size)
                     .frame(width: w, height: h)
                     .clipped()
-                    .background(Color.black)
+                    .background(Palette.backdrop)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .environment(\.colorScheme, .dark))
             }

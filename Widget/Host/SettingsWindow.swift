@@ -13,6 +13,10 @@ import WidgetKit
 // `model.tab` is still the page shown ("pages", "weather"...), as deskdash-widgets://settings/<tab> names it; the
 // section is the one that holds it.
 
+enum Studio {
+    static let accent = Color(red: 0.025, green: 0.47, blue: 0.46)
+}
+
 struct SettingsSection: Identifiable {
     let id: String
     let title: String
@@ -53,20 +57,36 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding<String?>(
-                get: { Self.section(of: model.tab).id },
-                set: { id in
-                    guard let id, let s = Self.sections.first(where: { $0.id == id }), !s.tabs.contains(model.tab) else { return }
-                    model.tab = model.lastTab[id] ?? s.tabs[0]
-                })) {
-                ForEach(Self.sections) { s in
-                    Label(s.title, systemImage: s.symbol).tag(s.id)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(Words.t("[brand] deskdash"), systemImage: "rectangle.3.group.fill")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .padding(.horizontal, 10).padding(.vertical, 12)
+                    ForEach(Self.sections) { section in
+                        let active = section.tabs.contains(model.tab)
+                        Button {
+                            if !active { model.tab = model.lastTab[section.id] ?? section.tabs[0] }
+                        } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: section.symbol).frame(width: 20)
+                                Text(section.title).lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                            .font(.system(size: 14, weight: active ? .semibold : .regular))
+                            .foregroundStyle(active ? Color.white : .primary)
+                            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                            .background(active ? Studio.accent : Color.clear, in: RoundedRectangle(cornerRadius: 11))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+                    }
                 }
+                .padding(.horizontal, 10)
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 240)
         } detail: {
             SectionView(model: model, section: Self.section(of: model.tab))
         }
+        .tint(Studio.accent)
         .frame(minWidth: 800, idealWidth: 920, minHeight: 600, idealHeight: 700)
     }
 }
@@ -79,9 +99,17 @@ struct SectionView: View {
     var body: some View {
         let titles = SettingsView.tabs.filter { section.tabs.contains($0.id) }
         VStack(alignment: .leading, spacing: 12) {
-            if section.tabs.count > 1 {
-                TabBar(tabs: titles, selection: Binding(get: { model.tab },
-                                                        set: { model.tab = $0; model.lastTab[section.id] = $0 }))
+            if section.id != "overview" {
+                HStack(spacing: 12) {
+                    Text(section.title)
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .padding(.leading, 4).fixedSize()
+                    Spacer(minLength: 0)
+                    if section.tabs.count > 1 {
+                        TabBar(tabs: titles, selection: Binding(get: { model.tab },
+                            set: { model.tab = $0; model.lastTab[section.id] = $0 }))
+                    }
+                }
             }
             if section.id != "overview" { PreviewStrip(tab: model.tab, pages: model.pages) }
             Group {
@@ -170,7 +198,7 @@ final class PreviewFeed: ObservableObject {
             view = AnyView(BoardView(entry: e, size: boardSize)
                 .frame(width: size.width, height: size.height)
                 .clipped()
-                .background(Color.black))
+                .background(Palette.backdrop))
         } else {
             view = AnyView(PageView(page: page, entry: entry, family: family)
                 .padding(page == "photos" ? 14 : 16)
@@ -241,23 +269,22 @@ struct PreviewStrip: View {
 
     var body: some View {
         if let shown {
-            VStack(alignment: .leading, spacing: 6) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 10) {
-                        ForEach(Array(shown.widgets.enumerated()), id: \.offset) { _, w in
-                            WidgetPicture(page: w.0, family: w.1, scale: 0.5)
-                        }
+            HStack(spacing: 18) {
+                ForEach(Array(shown.widgets.enumerated()), id: \.offset) { _, w in
+                    WidgetPicture(page: w.0, family: w.1, scale: 0.52)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(shown.note).font(.headline).foregroundStyle(.white)
+                    if feed.sample {
+                        Text(t("Sample numbers: no data on this Mac yet."))
+                            .font(.callout).foregroundStyle(Palette.secondary)
                     }
-                    .padding(10)
                 }
-                .background(desktopBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                HStack(spacing: 6) {
-                    Text(shown.note)
-                    if feed.sample { Text(t("Sample numbers: no data on this Mac yet.")).foregroundStyle(.orange) }
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
+            .padding(14)
+            .background(desktopBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .onAppear { feed.load() }
             .onReceive(Timer.publish(every: 15, on: .main, in: .common).autoconnect()) { _ in feed.load() }
         }
@@ -265,7 +292,7 @@ struct PreviewStrip: View {
 }
 
 /// A quiet desktop colour behind the pictures, so the dark widgets read as they do on a desktop.
-let desktopBackground = LinearGradient(colors: [Color(red: 0.20, green: 0.32, blue: 0.48), Color(red: 0.38, green: 0.36, blue: 0.52)],
+let desktopBackground = LinearGradient(colors: [Color(red: 0.08, green: 0.18, blue: 0.25), Color(red: 0.11, green: 0.36, blue: 0.38)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
 
 /// Lays its views out in rows, as wide as there is room, top-aligned.
@@ -365,19 +392,16 @@ struct OverviewPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                let rows = statusRows
+                let issues = rows.filter { $0.level == .bad } + rows.filter { $0.level == .warn }
                 wall
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(t("Status")).font(.headline)
-                    VStack(spacing: 0) {
-                        let rows = statusRows
-                        ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
-                            row
-                            if i < rows.count - 1 { Divider().padding(.leading, 34) }
-                        }
-                    }
-                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.primary.opacity(0.08)))
+                VStack(alignment: .leading, spacing: 18) {
+                    statusGroup(Words.t("Needs you"), issues, .orange)
+                    statusGroup(Words.t("Working"), rows.filter { $0.level == .ok }, Studio.accent)
+                    statusGroup(Words.t("[overview] Inactive"), rows.filter { $0.level == .off }, .secondary)
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Words.t("Status"))
             }
             .padding(.bottom, 8)
         }
@@ -395,15 +419,38 @@ struct OverviewPage: View {
         }
     }
 
+    @ViewBuilder private func statusGroup(_ title: String, _ rows: [StatusRow], _ tint: Color) -> some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(title).font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("\(rows.count)").font(.caption.bold()).monospacedDigit()
+                        .padding(.horizontal, 8).padding(.vertical, 2).background(tint.opacity(0.15), in: Capsule())
+                }
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                        if i > 0 { Divider().padding(.leading, 60) }
+                        row
+                    }
+                }
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.primary.opacity(0.09)))
+            }
+        }
+    }
+
     // MARK: the widgets on the desktop
 
     @ViewBuilder private var wall: some View {
         let placed = overview.placed ?? []
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(t("On this Mac's desktop")).font(.headline)
+                Text(t("On this Mac's desktop")).font(.system(size: 23, weight: .bold, design: .rounded))
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if feed.sample { Text(t("Sample numbers: no data on this Mac yet.")).font(.footnote).foregroundStyle(.orange) }
+                if feed.sample {
+                    Text(t("Sample numbers: no data on this Mac yet.")).font(.callout).foregroundStyle(.secondary)
+                }
             }
             Group {
                 if placed.isEmpty {
@@ -426,9 +473,9 @@ struct OverviewPage: View {
                     }
                 }
             }
-            .padding(12)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(desktopBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(desktopBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         }
     }
 
@@ -498,11 +545,12 @@ struct OverviewPage: View {
     private func weatherRow(_ feed: WidgetFeed?) -> StatusRow {
         let title = t("Weather")
         guard !model.place.isEmpty else {
-            return StatusRow(level: .warn, symbol: "cloud.sun", title: title, detail: t("No place chosen."),
+            return StatusRow(level: .off, symbol: "cloud.sun", title: title, detail: t("No place chosen."),
                              action: (t("Choose…"), { model.tab = "weather" }))
         }
         guard let weather = feed?.weather else {
-            return StatusRow(level: .ok, symbol: "cloud.sun", title: title, detail: model.place)
+            return StatusRow(level: .warn, symbol: "cloud.sun", title: title, detail: t("Not read yet."),
+                             action: (t("Settings"), { model.tab = "weather" }))
         }
         let degrees = Int((model.config.value("weather", "fahrenheit") as? Bool == true ? weather.temperature * 9 / 5 + 32
                            : weather.temperature).rounded())
@@ -528,14 +576,14 @@ struct OverviewPage: View {
     }
 
     private func macsRows(_ feed: WidgetFeed?) -> [StatusRow] {
-        let folder = model.config.value("share", "folder") as? String ?? ""
+        let folder = RemoteFolder.shared(model.config.value("share", "folder") as? String ?? "")
         guard !folder.isEmpty else {
             return [StatusRow(level: .off, symbol: "laptopcomputer", title: t("Other Macs"), detail: t("Not sharing."),
                               action: (t("Set Up…"), { model.tab = "macs" }))]
         }
         let macs = (feed?.remotes ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         guard !macs.isEmpty else {
-            return [StatusRow(level: .warn, symbol: "laptopcomputer", title: t("Other Macs"),
+            return [StatusRow(level: .off, symbol: "laptopcomputer", title: t("Other Macs"),
                               detail: t("No other Mac in the shared folder yet."), action: (t("Settings"), { model.tab = "macs" }))]
         }
         let now = Date()
@@ -564,25 +612,39 @@ struct StatusRow: View {
     var action: (title: String, run: () -> Void)?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Circle().fill(color).frame(width: 9, height: 9)
-                .accessibilityLabel(level == .ok ? t("Working") : level == .off ? t("Off") : t("Needs you"))
-            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 18)
-            Text(title).fontWeight(.medium)
-            Spacer(minLength: 12)
-            Text(detail).foregroundStyle(level == .ok || level == .off ? Color.secondary : color).lineLimit(1).truncationMode(.middle)
-            if let action { Button(action.title, action: action.run).controlSize(.small) }
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(color)
+                .frame(width: 34, height: 34)
+                .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 14, weight: .semibold))
+                Text(detail).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
+            Spacer(minLength: 8)
+            if let action {
+                if level == .bad {
+                    Button(action.title, action: action.run).buttonStyle(.borderedProminent)
+                } else {
+                    Button(action.title, action: action.run).buttonStyle(.bordered)
+                }
+            } else {
+                Image(systemName: level == .ok ? "checkmark.circle.fill" : level == .off ? "minus.circle" : "exclamationmark.circle.fill")
+                    .font(.title3).foregroundStyle(color)
+                    .accessibilityLabel(level == .ok ? t("Working") : level == .off ? t("Off") : t("Needs you"))
+            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
     }
 
     private var color: Color {
         switch level {
-        case .ok: .green
+        case .ok: Studio.accent
         case .warn: .orange
         case .bad: .red
-        case .off: Color.secondary.opacity(0.5)
+        case .off: .secondary
         }
     }
 }

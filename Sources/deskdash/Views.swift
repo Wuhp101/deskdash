@@ -5,13 +5,17 @@ import SwiftUI
 enum Theme {
     static let canvas = CGSize(width: 1280, height: 720)
 
-    static let text = Color(white: 0.96)
-    static let secondary = Color(white: 0.62)
+    static let text = Color(white: 0.97)
+    static let panel = Color(red: 0.085, green: 0.115, blue: 0.16)
+    static let backdrop = LinearGradient(colors: [Color(red: 0.065, green: 0.115, blue: 0.17),
+                                                  Color(red: 0.018, green: 0.032, blue: 0.055)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let secondary = Color(red: 0.67, green: 0.73, blue: 0.81)
     static let faint = Color(white: 0.2)
-    static let up = Color(red: 0.19, green: 0.84, blue: 0.35)
+    static let up = Color(red: 0.32, green: 0.89, blue: 0.75)
     static let down = Color(red: 1.0, green: 0.3, blue: 0.26)
-    static let waiting = Color(red: 1.0, green: 0.7, blue: 0.0)
-    static let working = Color(red: 0.26, green: 0.62, blue: 1.0)
+    static let waiting = Color(red: 1, green: 0.76, blue: 0.38)
+    static let working = Color(red: 0.45, green: 0.74, blue: 1)
     static let idle = Color(white: 0.4)
     static let humidity = Color(red: 0.45, green: 0.76, blue: 1.0)
     static let telegram = Color(red: 0.16, green: 0.67, blue: 0.93)
@@ -92,13 +96,13 @@ struct Stage: View {
 
     private var stage: some View {
         ZStack {
-            Color.black
+            Theme.backdrop
             PageView(dash: dash, page: dash.page)
                 .id(dash.page)
                 .transition(.opacity)
             if dash.trackFlash, let track = dash.track {  // a new track, over the page for a few seconds
                 ZStack {
-                    Color.black
+                    Theme.backdrop
                     NowPlayingPage(track: track, now: dash.now)
                 }
                 .id(track.id)
@@ -861,7 +865,7 @@ struct AgentsPage: View {
                 Text(L10n.more(sessions.count - shown.count))
                     .font(Theme.font(38, .semibold))
                     .foregroundStyle(Theme.secondary)
-                    .padding(.leading, 44)
+                    .padding(.leading, 126)
             }
         }
         .padding(.horizontal, 48)
@@ -881,10 +885,13 @@ struct AgentRow: View {
         let facts = [Fmt.duration(now.timeIntervalSince(session.since)),
                      waiting ? session.detail.map(L10n.t) : nil, session.project, waiting ? nil : session.detail]
             .compactMap { $0 }.filter { !$0.isEmpty && $0 != session.name }
-        HStack(spacing: 28) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(color.opacity(waiting && !blinkOn ? Theme.blinkLow : 1))
-                .frame(width: 16)
+        HStack(spacing: 24) {
+            Image(systemName: waiting ? "hand.raised.fill" : session.state == .done ? "checkmark" :
+                    session.state == .working ? "waveform" : "pause.fill")
+                .font(.system(size: 38, weight: .bold)).foregroundStyle(color)
+                .frame(width: 80, height: 80)
+                .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .opacity(waiting && !blinkOn ? Theme.blinkLow : 1)
             VStack(alignment: .leading, spacing: 0) {
                 Text(session.name)
                     .font(Theme.font(60, .bold))
@@ -902,10 +909,13 @@ struct AgentRow: View {
             Spacer(minLength: 0)
             Text(session.kind == .other ? "" : session.kind.rawValue.uppercased())
                 .font(Theme.font(28, .heavy))
-                .foregroundStyle(Theme.faint)
+                .foregroundStyle(Theme.secondary)
                 .tracking(2)
         }
-        .frame(height: 128)
+        .padding(.horizontal, 22)
+        .frame(height: 130)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(color.opacity(0.23), lineWidth: 2))
     }
 }
 
@@ -1135,7 +1145,8 @@ struct StoragePanel: View {
         .padding(.horizontal, 22)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 22))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.white.opacity(0.09), lineWidth: 2))
     }
 
     /// Up to three, in their usual order: the startup disk, then the fullest of the others.
@@ -1218,7 +1229,8 @@ struct SystemPanel<Chart: View>: View {
         .padding(.horizontal, 22)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 22))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.white.opacity(0.09), lineWidth: 2))
     }
 }
 

@@ -382,3 +382,13 @@ struct QuoteSources: Codable, Equatable, Sendable {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 }
+
+// Minute boundaries keep the macOS 14 clock and relative labels current between reloads.
+// Preserve page turns at their own phase, including a manual turn partway through a minute.
+enum WidgetSchedule {
+    static func dates(from now: Date, turns: [Date] = []) -> [Date] {
+        let minute = floor(now.timeIntervalSince1970 / 60)
+        let ticks = (1...5).map { Date(timeIntervalSince1970: (minute + Double($0)) * 60) }
+        return Set([now] + ticks + turns.filter { $0 > now }).sorted()
+    }
+}

@@ -52,11 +52,8 @@ struct FeedProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<FeedEntry>) -> Void) {
         let now = Date()
         let first = FeedSource.entry(at: now)
-        // An entry a minute keeps minute-level numbers ("resets in 1h 42m", "3 min ago") moving between reloads.
-        let entries = (0..<5).map { i in
-            var e = first
-            e = FeedEntry(date: now + Double(i) * 60, feed: e.feed, cover: e.cover, photo: e.photo)
-            return e
+        let entries = WidgetSchedule.dates(from: now).map {
+            FeedEntry(date: $0, feed: first.feed, cover: first.cover, photo: first.photo)
         }
         completion(Timeline(entries: entries, policy: .after(now + 5 * 60)))
     }
@@ -124,14 +121,17 @@ extension Words {
 // MARK: colors and type
 
 enum Palette {
-    static let text = Color(white: 0.96)
-    static let secondary = Color(white: 0.62)
+    static let text = Color(white: 0.97)
+    static let panel = Color(red: 0.085, green: 0.115, blue: 0.16)
+    static let backdrop = LinearGradient(colors: [Color(red: 0.065, green: 0.115, blue: 0.17),
+                                                  Color(red: 0.018, green: 0.032, blue: 0.055)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let secondary = Color(red: 0.67, green: 0.73, blue: 0.81)
     static let faint = Color(white: 0.22)
-    static let panel = Color(white: 0.09)
-    static let up = Color(red: 0.19, green: 0.84, blue: 0.35)
-    static let waiting = Color(red: 1.0, green: 0.7, blue: 0.0)
+    static let up = Color(red: 0.32, green: 0.89, blue: 0.75)
+    static let waiting = Color(red: 1, green: 0.76, blue: 0.38)
     static let down = Color(red: 1.0, green: 0.3, blue: 0.26)
-    static let working = Color(red: 0.26, green: 0.62, blue: 1.0)
+    static let working = Color(red: 0.45, green: 0.74, blue: 1)
     static let idle = Color(white: 0.4)
     static let humidity = Color(red: 0.45, green: 0.76, blue: 1.0)
 
@@ -326,8 +326,8 @@ struct StaleNote: View {
 }
 
 extension View {
-    /// The dashboard's black, edge to edge.
+    /// The dashboard background, edge to edge.
     func dashBackground() -> some View {
-        containerBackground(for: .widget) { Color.black }
+        containerBackground(for: .widget) { Palette.backdrop }
     }
 }

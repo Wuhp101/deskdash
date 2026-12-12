@@ -305,8 +305,8 @@ struct TabBar: View {
                         .lineLimit(1)
                         .minimumScaleFactor(squeeze ? 0.6 : 1)
                         .padding(.horizontal, squeeze ? 4 : size * 0.7)
-                        .frame(height: 24)
-                        .background(on ? Color.accentColor : Color.clear,
+                        .frame(height: 30)
+                        .background(on ? Studio.accent : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .contentShape(Rectangle())
                 }

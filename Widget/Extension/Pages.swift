@@ -14,6 +14,19 @@ extension WidgetFamily {
 
 extension WidgetFeed {
     var zone: TimeZone { timeZone.flatMap(TimeZone.init(identifier:)) ?? .current }
+    // WidgetKit can defer a timeline reload. The wall clock and its date must not freeze at
+    // the time of a page turn. Keep snapshots deterministic, including the settings previews.
+    func clockText(at date: Date, day: Bool = false) -> Text {
+        var style: Date.FormatStyle = day ? .dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            : .dateTime.hour().minute()
+        style.timeZone = zone
+        style.locale = day ? locale : Locale(identifier: use24h ? "en-GB" : "en-US")
+        #if !SNAPSHOT && !WIDGET_PREVIEW
+        if #available(macOS 15, *) { return Text(.currentDate, format: style) }
+        #endif
+        return Text(date, format: style)
+    }
+
     /// Dates and numbers in the words' language (its table's "@locale"), not the Mac's.
     var locale: Locale { Words.locale }
 }
@@ -105,7 +118,7 @@ struct ClockPage: View {
     }
 
     private func time(_ size: CGFloat) -> some View {
-        Text(entry.date, style: .time)
+        feed.clockText(at: entry.date)
             .font(.dash(size))
             .monospacedDigit()
             .foregroundStyle(Palette.text)
@@ -124,7 +137,7 @@ struct ClockPage: View {
     }
 
     private func dateText(_ size: CGFloat) -> some View {
-        Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        feed.clockText(at: entry.date, day: true)
             .font(.dash(size, .semibold))
             .foregroundStyle(Palette.text)
             .environment(\.locale, feed.locale)
@@ -485,13 +498,23 @@ struct AgentsPage: View {
             let idleOnes = WidgetPages.read().showIdle == false ? []
                 : feed.sessions.filter { $0.state == "idle" }.sorted { $0.since > $1.since }
             let shown = Array((active + idleOnes).prefix(perColumn * columns))
+            let rows = (shown.count + columns - 1) / columns
             let hidden = feed.sessions.count - shown.count
+            let roomy = family != .systemMedium && rows <= 4 && (rows < 4 || hidden == 0)
             VStack(alignment: .leading, spacing: 8) {
+                if roomy {
+                    Caption(Words.t("AGENTS"))
+                    AgentsLine(sessions: active)
+                    Divider().overlay(Palette.faint)
+                }
                 HStack(alignment: .top, spacing: 24) {
                     ForEach(0..<columns, id: \.self) { c in
                         VStack(alignment: .leading, spacing: family == .systemMedium ? 8 : 10) {
-                            ForEach(Array(shown.dropFirst(c * perColumn).prefix(perColumn).enumerated()), id: \.offset) { _, s in
-                                SessionRow(session: s, now: entry.date)
+                            ForEach(Array(shown.dropFirst(c * rows).prefix(rows).enumerated()), id: \.offset) { _, s in
+                                SessionRow(session: s, now: entry.date, big: roomy)
+                                    .padding(.horizontal, roomy ? 10 : 0)
+                                    .padding(.vertical, roomy ? 5 : 0)
+                                    .background(Palette.panel.opacity(roomy ? 1 : 0), in: RoundedRectangle(cornerRadius: 12))
                                     .opacity(s.state == "idle" ? 0.55 : 1)
                             }
                         }
@@ -540,10 +563,15 @@ struct SessionRow: View {
     var body: some View {
         let color = Palette.state(session.state)
         HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 4).widgetAccentable()
+            Image(systemName: session.state == "waiting" ? "hand.raised.fill" : session.state == "done" ? "checkmark" :
+                    session.state == "working" ? "waveform" : "pause.fill")
+                .font(.system(size: big ? 16 : 12, weight: .bold)).foregroundStyle(color)
+                .frame(width: big ? 32 : 25, height: big ? 32 : 25)
+                .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: big ? 10 : 8))
+                .widgetAccentable()
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.name)
-                    .font(.dash(big ? 18 : 14))
+                    .font(.dash(big ? 17 : 14)).minimumScaleFactor(0.85)
                     .foregroundStyle(Palette.text)
                 HStack(spacing: 5) {
                     Text(Words.state(session.state)).font(.dash(big ? 13 : 11, .heavy)).foregroundStyle(color)
@@ -555,7 +583,7 @@ struct SessionRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 4)
-            Caption(session.kind.uppercased(), color: Palette.faint, size: 9)
+            Caption(session.kind.uppercased(), color: Palette.secondary, size: 9)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -972,7 +1000,7 @@ struct PageBackground: View {
                 LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom)
             }
         } else {
-            Color.black
+            Palette.backdrop
         }
     }
 }

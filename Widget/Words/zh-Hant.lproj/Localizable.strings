@@ -631,3 +631,10 @@
 /* Portrait dashboard */
 "[portrait] Sessions · %d" = "%d 項工作";
 "[portrait] Needs attention" = "等待處理";
+
+/* Mac settings */
+"[overview] Inactive" = "未啟用或離線";
+"[phone] Waiting for iPhone" = "在 iPhone 上開啟 deskdash，就會自動讀取這個 iCloud 資料夾。";
+"Use automatic folder" = "改用自動資料夾";
+"[Macs] Automatic publishing" = "開啟寫入後，這台 Mac 會把狀態寫入 iPhone 的 iCloud 資料夾和你另選的資料夾。關閉下方的寫入選項，就會停止傳送到這兩處。";
+"[brand] deskdash" = "deskdash";

@@ -67,12 +67,15 @@ struct MacsTab: View {
     static let iCloudRoot = WidgetFeed.home + "/Library/Mobile Documents/com~apple~CloudDocs"
 
     var body: some View {
-        let folder = model.config.value("share", "folder") as? String ?? ""
+        let selected = model.config.value("share", "folder") as? String ?? ""
+        let phone = RemoteFolder.phoneFolder
+        let folder = selected.isEmpty ? phone?.path ?? "" : selected
         Form {
             Section(t("Shared folder")) {
                 LabeledContent(t("Folder")) {
                     HStack {
-                        Text(folder.isEmpty ? t("None: off") : Self.shown(folder))
+                        Text(selected.isEmpty && phone != nil ? t("The iPhone's iCloud folder (by itself)")
+                             : folder.isEmpty ? t("None: off") : Self.shown(folder))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.head)
@@ -82,17 +85,21 @@ struct MacsTab: View {
                 HStack {
                     Button(t("Use iCloud Drive")) { useICloud() }
                         .disabled(!FileManager.default.fileExists(atPath: Self.iCloudRoot))
-                    if !folder.isEmpty {
-                        Button(t("Stop sharing")) { set("folder", "") }
+                    if !selected.isEmpty {
+                        Button(phone == nil ? t("Stop sharing") : Words.t("Use automatic folder")) { set("folder", "") }
                     }
                 }
                 if let error = finder.error { Note(error) }
-                if !FileManager.default.fileExists(atPath: Self.iCloudRoot) {
+                if phone == nil && !FileManager.default.fileExists(atPath: Self.iCloudRoot) {
                     Note(t("iCloud Drive is off on this Mac: System Settings → Apple Account → iCloud → iCloud Drive. Or choose "
                            + "a folder another sync shares (Dropbox, Syncthing, a NAS share)."))
                 }
-                Note(t("Each Mac writes a small status file into this folder and reads the others'. Choose the same folder on "
+                if phone != nil {
+                    Note(Words.t("[Macs] Automatic publishing"))
+                } else {
+                    Note(t("Each Mac writes a small status file into this folder and reads the others'. Choose the same folder on "
                        + "each Mac: one your own sync already shares between them. Nothing goes anywhere else."))
+                }
                 Note(t("macOS asks once before deskdash may read iCloud Drive (for this app, and for deskdash Feeder, which "
                        + "runs in the background). That question is for the person at this Mac: answer it here."))
             }
@@ -236,7 +243,13 @@ struct MacsTab: View {
 
     // MARK: words
 
-    static var computerName: String { Host.current().localizedName ?? "Mac" }
+    static var computerName: String {
+        #if SNAPSHOT
+        "Studio Mac"
+        #else
+        Host.current().localizedName ?? "Mac"
+        #endif
+    }
 
     /// The folder as a person reads it: "iCloud Drive › deskdash", or the path with ~.
     static func shown(_ folder: String) -> String {

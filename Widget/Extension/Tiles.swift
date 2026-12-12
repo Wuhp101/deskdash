@@ -221,7 +221,7 @@ struct ClockTile: View {
     }
 
     private func time(_ size: CGFloat) -> some View {
-        Text(date, style: .time)
+        feed.clockText(at: date)
             .font(.dash(size))
             .monospacedDigit()
             .foregroundStyle(Palette.text)
@@ -232,7 +232,7 @@ struct ClockTile: View {
     }
 
     private func day(_ size: CGFloat) -> some View {
-        Text(date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        feed.clockText(at: date, day: true)
             .font(.dash(size, .semibold))
             .foregroundStyle(Palette.secondary)
             .environment(\.locale, feed.locale)

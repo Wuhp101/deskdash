@@ -29,6 +29,13 @@ enum Component: String, CaseIterable, Codable {
         (self == .widgets ? "/Contents/Helpers/deskdash Feeder.app" : "") + "/Contents/MacOS/deskdash"
     }
 
+    // After an atomic exchange the previous executable may resolve under either bundle.
+    func ownsExtension(_ path: String, live: URL, previous: URL) -> Bool {
+        guard self == .widgets else { return false }
+        let suffix = "/Contents/PlugIns/DeskDashWidgets.appex/Contents/MacOS/DeskDashWidgets"
+        return path == live.path + suffix || path == previous.path + suffix
+    }
+
     func pid(in report: String, live: URL) -> Int? {
         let fields = report.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         guard fields.contains("program = " + live.path + executable),
@@ -73,7 +80,7 @@ func exchange(_ left: URL, _ right: URL) throws {
 struct Transaction {
     let live: URL
     let journal: URL
-    let restart: () throws -> Void
+    let restart: (URL) throws -> Void
     let version: (URL) throws -> Int
 
     func read() throws -> InstallState {
@@ -92,7 +99,7 @@ struct Transaction {
         if try version(live) == state.highest {
             try exchange(live, previous)
         }
-        try restart()
+        try restart(previous)
         state.rejected = state.highest
         state.pending = nil
         try save(state)
@@ -107,7 +114,7 @@ struct Transaction {
         try save(state)
         do {
             try exchange(live, staged)
-            try restart()
+            try restart(staged)
             state.pending = nil
             try save(state)
         } catch {

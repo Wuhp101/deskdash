@@ -154,19 +154,20 @@ struct RotationProvider: AppIntentTimelineProvider {
         let pages = Self.pages(base.feed, order: configuration.order)
         let (markets, quoteNote) = await Self.markets(configuration, pages)
         let key = "\(context.family)"
-        _ = Turn.current(key, count: pages.count, every: every, auto: configuration.turns, at: now)
-        // Paused, one entry: the page holds, and only the numbers on it change as the feed does.
-        let dates = [now] + (configuration.turns ? Turn.boundaries(key, after: now, count: 9, every: every) : [])
+        let rotating = configuration.turns
+        _ = Turn.current(key, count: pages.count, every: every, auto: rotating, at: now)
+        // Pausing holds only the page. Keep the clock ticking and never request a reload in the past.
+        let turns = rotating ? Turn.boundaries(key, after: now, count: 10, every: every) : []
+        let dates = WidgetSchedule.dates(from: now, turns: turns)
         let entries = dates.map { date -> FeedEntry in
             var e = FeedEntry(date: date, feed: base.feed, cover: base.cover, photo: base.photo)
             e.markets = markets
             e.quoteNote = quoteNote
             e.pages = pages
-            e.page = pages[Turn.index(key, at: date, count: pages.count, every: configuration.turns ? every : .infinity)]
+            e.page = pages[Turn.index(key, at: date, count: pages.count, every: rotating ? every : .infinity)]
             return e
         }
-        // Read the feed again at least every 5 minutes, however long the pages stay.
-        return Timeline(entries: entries, policy: .after(min(dates.last ?? now + 300, now + 300)))
+        return Timeline(entries: entries, policy: .after(now + 300))
     }
 }
 
@@ -332,7 +333,7 @@ struct MarketsWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "deskdash.markets", intent: MarketSettings.self, provider: MarketsProvider()) { entry in
             FamilyPage(page: "markets", entry: entry)
-                .containerBackground(for: .widget) { Color.black }
+                .containerBackground(for: .widget) { Palette.backdrop }
         }
         .configurationDisplayName(Words.t("Markets"))
         .description(Words.t("Stocks, funds or crypto you choose (right-click → Edit), or deskdash's Hyperliquid prices."))

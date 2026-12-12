@@ -10,6 +10,7 @@ final class PhoneFolderTests: XCTestCase {
             ([], nil),
             (["com~apple~CloudDocs", "iCloud~com~example~notes"], nil),
             (["iCloud~com~example~deskdash"], "iCloud~com~example~deskdash"),
+            (["iCloud~a~deskdash!", "iCloud~b~deskdash", "com~apple~CloudDocs"], "iCloud~b~deskdash"),
             (["iCloud~com~example~deskdash!"], nil),  // no Documents yet: the iPhone has not used it
             (["iCloud~com~example~deskdashx", "iCloud~org~other~deskdash"], "iCloud~org~other~deskdash"),
             (["iCloud~b~deskdash", "iCloud~a~deskdash"], "iCloud~a~deskdash"),  // more than one: the same one each time

@@ -15,7 +15,7 @@ private func make(_ dir: URL) throws {
     try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
 }
 
-@discardableResult private func run(_ path: String, _ arguments: [String]) throws -> String {
+@discardableResult private func run(_ path: String, _ arguments: [String], allowNoMatch: Bool = false) throws -> String {
     let process = Process(), pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: path)
     process.arguments = arguments
@@ -23,6 +23,7 @@ private func make(_ dir: URL) throws {
     try process.run()
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
+    if allowNoMatch && process.terminationReason == .exit && process.terminationStatus == 1 { return "" }
     guard process.terminationStatus == 0 else {
         NSLog("deskdash: %@ exited %d", path, process.terminationStatus)
         throw Problem.invalid
@@ -100,12 +101,30 @@ private struct Target {
         return pid
     }
 
-    func restart() throws {
+    // WidgetKit extensions need not appear in NSRunningApplication. A surviving process
+    // can submit timelines from the old build, which chronod rejects after the swap.
+    private func retireExtension(previous: URL) throws {
+        let result = try run("/usr/bin/pgrep", ["-x", "-u", String(getuid()), "DeskDashWidgets"], allowNoMatch: true)
+        func matches(_ pid: pid_t) -> Bool {
+            var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+            guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return false }
+            return kind.ownsExtension(String(cString: buffer), live: live, previous: previous)
+        }
+        let pids = result.split(separator: "\n").compactMap { pid_t($0) }.filter { $0 > 1 && matches($0) }
+        for pid in pids where matches(pid) {
+            if kill(pid, SIGTERM) != 0 && errno != ESRCH { throw Problem.restart }
+        }
+        for _ in 0..<30 {
+            if !pids.contains(where: matches) { return }
+            usleep(100_000)
+        }
+        throw Problem.restart
+    }
+
+    func restart(previous: URL) throws {
+        if kind == .widgets { try retireExtension(previous: previous) }
         try run(register, ["-f", live.path])
         if kind == .widgets {
-            for app in NSRunningApplication.runningApplications(withBundleIdentifier: kind.identifier + ".extension") {
-                _ = app.terminate()
-            }
             try run("/usr/bin/pluginkit", ["-a", live.appendingPathComponent("Contents/PlugIns/DeskDashWidgets.appex").path])
         }
         try run("/bin/launchctl", ["kickstart", "-k", service])

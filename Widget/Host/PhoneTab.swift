@@ -81,18 +81,23 @@ struct PhoneTab: View {
     }
 
     private var status: some View {
-        Section(t("iPhone")) {
+        Section {
             let now = Date()
-            LabeledContent(t("Folder")) {
+            LabeledContent {
                 Text(RemoteFolder.phoneFolder != nil ? t("The iPhone's iCloud folder (by itself)") : MacsTab.shown(folder))
                     .foregroundStyle(.secondary)
+            } label: {
+                Label(t("Folder"), systemImage: RemoteFolder.phoneFolder != nil ? "icloud" : "folder")
             }
             if let seen = store.seen {
                 LabeledContent(t("Last read the folder")) {
                     Text(t("%@ · %d Macs", MacsTab.ago(seen.read, now), seen.macs))
                         .foregroundStyle(now.timeIntervalSince(seen.read) < 900 ? .green : .secondary)
                 }
-            } else if store.read != nil {
+            } else if store.read != nil && store.error == nil && RemoteFolder.phoneFolder != nil {
+                Label(Words.t("[phone] Waiting for iPhone"), systemImage: "iphone")
+                    .foregroundStyle(.secondary)
+            } else if store.read != nil && store.error == nil {
                 Note(t("No iPhone has read this folder yet. On the iPhone: deskdash › Choose the deskdash folder › iCloud Drive › deskdash."))
             }
             if store.settings.changed > .distantPast {
@@ -107,6 +112,8 @@ struct PhoneTab: View {
                 Spacer()
                 Button(t("Look again")) { store.load(folder) }
             }
+        } header: {
+            Label(t("iPhone"), systemImage: "iphone").font(.headline)
         }
     }
 

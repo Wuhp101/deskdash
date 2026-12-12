@@ -138,7 +138,7 @@ struct PageGrid: View {
                     .overlay(alignment: .topTrailing) {
                         Image(systemName: on ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(on ? Color.accentColor : Color.white.opacity(0.8), on ? Color.white : Color.clear)
+                            .foregroundStyle(on ? Studio.accent : Color.white.opacity(0.8), on ? Color.white : Color.clear)
                             .background(Circle().fill(on ? Color.white : Color.black.opacity(0.4)).padding(2))
                             .offset(x: 6, y: -6)  // on the corner, off the page's own figures
                     }
@@ -157,7 +157,7 @@ struct PageGrid: View {
                     .disabled(i == 0)
                     .help(t("Move up"))
                     .accessibilityLabel(t("Move %@ up", WidgetPages.name(page)))
-                Text(place.map { "\($0). " } ?? "").monospacedDigit() + Text(WidgetPages.name(page))
+                Text((place.map { "\($0). " } ?? "") + WidgetPages.name(page)).monospacedDigit()
                 Button { model.step(page, 1) } label: { Image(systemName: "chevron.right") }
                     .disabled(i == model.pages.order.count - 1)
                     .help(t("Move down"))

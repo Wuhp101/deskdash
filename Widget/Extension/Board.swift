@@ -95,8 +95,8 @@ struct BoardProvider: AppIntentTimelineProvider {
     func timeline(for configuration: BoardSettings, in context: Context) async -> Timeline<BoardEntry> {
         let now = Date()
         let first = await Self.entry(board: configuration.board?.id, size: BoardSize(context.family), at: now)
-        let entries = (0..<5).map { i in
-            BoardEntry(date: now + Double(i) * 60, base: first.base, board: first.board, quotes: first.quotes, meters: first.meters)
+        let entries = WidgetSchedule.dates(from: now).map { date in
+            BoardEntry(date: date, base: first.base, board: first.board, quotes: first.quotes, meters: first.meters)
         }
         return Timeline(entries: entries, policy: .after(now + 5 * 60))
     }
@@ -213,7 +213,7 @@ struct BoardWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "deskdash.board", intent: BoardSettings.self, provider: BoardProvider()) { entry in
             FamilyBoard(entry: entry)
-                .containerBackground(for: .widget) { Color.black }
+                .containerBackground(for: .widget) { Palette.backdrop }
         }
         .configurationDisplayName(Words.t("Board"))
         .description(Words.t("Tiles you choose and arrange in the deskdash Widgets app. Right-click → Edit picks the board."))

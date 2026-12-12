@@ -628,3 +628,10 @@
 /* Portrait dashboard */
 "[portrait] Sessions · %d" = "Sessions · %d";
 "[portrait] Needs attention" = "Needs attention";
+
+/* Mac settings */
+"[overview] Inactive" = "Inactive";
+"[phone] Waiting for iPhone" = "Open deskdash on your iPhone to read this iCloud folder automatically.";
+"Use automatic folder" = "Use automatic folder";
+"[Macs] Automatic publishing" = "When sharing is on, this Mac writes to the iPhone’s iCloud folder and any folder you choose. Turn off writing below to stop publishing to both.";
+"[brand] deskdash" = "deskdash";

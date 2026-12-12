@@ -638,3 +638,10 @@
 /* Portrait dashboard */
 "[portrait] Sessions · %d" = "%d 件のセッション";
 "[portrait] Needs attention" = "対応待ち";
+
+/* Mac settings */
+"[overview] Inactive" = "未使用またはオフライン";
+"[phone] Waiting for iPhone" = "iPhone で deskdash を開くと、この iCloud フォルダが自動的に読み込まれます。";
+"Use automatic folder" = "自動フォルダを使用";
+"[Macs] Automatic publishing" = "書き込みがオンのとき、この Mac は iPhone の iCloud フォルダと選択したフォルダの両方に状況を書き込みます。両方への送信を止めるには、下の書き込みをオフにします。";
+"[brand] deskdash" = "deskdash";

@@ -3,6 +3,19 @@ import XCTest
 @testable import deskdash
 
 final class UpdatesTests: XCTestCase {
+    func testClockTicksEvenWhenRotationIsPaused() {
+        for (start, turns, expected): (Double, [Double], [Double]) in [
+            (0, [], [0, 60, 120, 180, 240, 300]),
+            (59, [], [59, 60, 120, 180, 240, 300]),
+            (15, [0, 15, 60, 120, 180], [15, 60, 120, 180, 240, 300]),
+            (15, [45, 75, 105, 315], [15, 45, 60, 75, 105, 120, 180, 240, 300, 315]),
+        ] {
+            let dates = WidgetSchedule.dates(from: Date(timeIntervalSince1970: start),
+                                             turns: turns.map { Date(timeIntervalSince1970: $0) })
+            XCTAssertEqual(dates.map(\.timeIntervalSince1970), expected)
+        }
+    }
+
     func testEnrollment() {
         for (build, local, registered, expected): (Int, Int?, Bool, Bool) in [
             (1, nil, false, true), (2, 1, true, true), (2, 1, false, false),
@@ -64,6 +77,18 @@ final class UpdatesTests: XCTestCase {
         }
     }
 
+    func testOnlyRetireTheInstalledWidgetExtension() {
+        let live = URL(fileURLWithPath: "/Applications/deskdash Widgets.app")
+        let previous = URL(fileURLWithPath: "/Example/old/deskdash Widgets.app")
+        let suffix = "/Contents/PlugIns/DeskDashWidgets.appex/Contents/MacOS/DeskDashWidgets"
+        for (path, expected) in [(live.path + suffix, true), (previous.path + suffix, true),
+                                 (live.path + suffix + ".old", false), ("/Other.app" + suffix, false),
+                                 (live.path + Component.widgets.executable, false)] {
+            XCTAssertEqual(Component.widgets.ownsExtension(path, live: live, previous: previous), expected)
+            XCTAssertFalse(Component.dock.ownsExtension(path, live: live, previous: previous))
+        }
+    }
+
     func testRunningService() {
         let live = URL(fileURLWithPath: "/Example Disk/deskdash.app")
         let program = "program = " + live.path + Component.dock.executable
@@ -94,7 +119,8 @@ final class UpdatesTests: XCTestCase {
                 try Data(value.utf8).write(to: folder.appendingPathComponent("version"))
             }
             var starts = 0
-            let tx = Transaction(live: live, journal: dir.appendingPathComponent("journal"), restart: {
+            let tx = Transaction(live: live, journal: dir.appendingPathComponent("journal"), restart: { previous in
+                XCTAssertEqual(previous.path, staged.path)
                 starts += 1
                 if (mode == "restart fails" && starts == 1) || (mode == "rollback fails" && starts <= 2) {
                     throw Problem.unavailable
