@@ -220,14 +220,55 @@ enum PhoneShared {
     }
 
     private static func chosenFolder() -> URL? {
-        guard let bookmark = SharedStore.data("folder") else { return nil }
+        guard let bookmark = SharedStore.data("folder") else { note("chosen folder: none"); return nil }
         var stale = false
-        guard let url = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
-        else { return nil }
-        if stale, let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
-            SharedStore.set(fresh, "folder")
+        let url: URL
+        do {
+            url = try URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
+        } catch {
+            note("chosen folder: the bookmark does not resolve (\(error.localizedDescription))")
+            return nil
+        }
+        if stale {
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            if let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
+                SharedStore.set(fresh, "folder")
+                note("chosen folder: stale bookmark renewed")
+            } else {
+                note("chosen folder: stale bookmark, not renewed")
+            }
         }
         return url
+    }
+
+    // MARK: the trace
+
+    private static let traceLock = NSLock()
+    nonisolated(unsafe) private static var trace: [String] = []
+
+    /// A line for the trace a read pass leaves in the first folder (.deskdash-iphone.log), so a Mac can tell why a
+    /// folder was not read. Only folder names, counts and errors: nothing from the files.
+    private static func note(_ line: String) {
+        traceLock.lock()
+        trace.append(line)
+        traceLock.unlock()
+    }
+
+    /// Appends this pass's lines to the first folder's trace, kept to its last 300 lines.
+    private static func writeTrace(to folder: URL) {
+        traceLock.lock()
+        let lines = trace
+        trace = []
+        traceLock.unlock()
+        guard !lines.isEmpty else { return }
+        let time = DateFormatter()
+        time.dateFormat = "HH:mm:ss"
+        let who = Bundle.main.bundleURL.pathExtension == "appex" ? "widget" : "app"
+        let url = folder.appendingPathComponent(".deskdash-iphone.log")
+        var kept = ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        kept.append("\(time.string(from: Date())) \(who) " + lines.joined(separator: "; "))
+        try? (kept.suffix(300).joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
     }
 
     /// One pass over the folders (`folders`), each Mac's newest file kept, and what was known before for any Mac whose
@@ -246,7 +287,15 @@ enum PhoneShared {
             defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
             let late = bringDown(folder)
             let scan = RemoteFolder.scan(folder, ownID: nil)
-            guard scan.listed else { continue }
+            let name = folder == primary && usesCloud ? "iCloud folder" : "chosen folder \(folder.lastPathComponent)"
+            guard scan.listed else {
+                var why = ""
+                do { _ = try FileManager.default.contentsOfDirectory(atPath: folder.path) } catch { why = " (\(error.localizedDescription))" }
+                note("\(name): access \(accessing ? "granted" : "not granted"), not listed\(why)")
+                continue
+            }
+            note("\(name): access \(accessing ? "granted" : "not granted"), \(scan.macs.count) Macs, "
+                 + "\(scan.downloading.count + late.count) downloading, \(scan.problems.count) problems")
             listed = true
             if folder == primary { syncSettings(folder) }
             defer { if folder == primary { markSeen(folder, macs: macs.count) } }
@@ -258,6 +307,11 @@ enum PhoneShared {
             items += (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0
             downloading += scan.downloading + late
             problems.merge(scan.problems) { a, _ in a }
+        }
+        do {
+            let accessing = primary.startAccessingSecurityScopedResource()
+            defer { if accessing { primary.stopAccessingSecurityScopedResource() } }
+            writeTrace(to: primary)
         }
         guard listed else { return nil }
         return PhoneSnapshot(written: Date(), macs: Array(byID.values), items: items,
