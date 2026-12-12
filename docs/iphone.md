@@ -1,0 +1,78 @@
+# deskdash for iPhone
+
+Your Macs on your iPhone: widgets for the Home Screen, StandBy and the Lock Screen, and an app that turns an iPhone
+standing on the desk into a second screen for them. It reads the same folder the Macs already share
+([other-macs.md](other-macs.md)): no server, no account, nothing listening on the Macs.
+
+What it shows, per Mac: online or offline (and since when), CPU and memory with the last minutes of CPU, temperature,
+battery, how many agent sessions are working, and how many wait for you. Then the sessions themselves (their names only
+if the Mac shares them) and the plan limits the Macs know.
+
+## Setting it up
+
+1. On every Mac, share its status into iCloud Drive: deskdash Widgets → **Other Macs** → **Use iCloud Drive**
+   ([other-macs.md](other-macs.md)). The iPhone can read a folder another app syncs too, as long as the Files app
+   shows it.
+2. On the iPhone, open deskdash and press **Choose the deskdash folder**. In Files, open iCloud Drive › deskdash and
+   press **Open**. Or press **Look first, with sample Macs** to see it with made-up ones.
+3. Add the widgets: touch and hold the Home Screen or the Lock Screen → Edit → Add Widget → deskdash.
+
+The app keeps the folder through a bookmark, so it asks only once. Settings (the gear) changes the folder or goes back
+to the samples.
+
+## The second screen
+
+Open the app with the iPhone on a stand. It shows every Mac together, then the sessions, then the plan limits, then
+each Mac on its own, turning a page every 15 seconds. Tap the left third to go back a page, anywhere else to go
+forward. Upright it shows two Macs a row; on its side, up to four, with dots for the pages.
+
+While it is open, it rereads the folder every 15 seconds and keeps the screen on. Settings turns off the page turning
+and the screen staying on; plug the iPhone in if you leave it on.
+
+## The widgets
+
+One widget, **Your Macs**, in every size:
+
+| Size | Shows |
+| --- | --- |
+| Small | how many sessions wait for you and on which Macs, or the first Mac's CPU and memory |
+| Medium | three Macs side by side |
+| Large | four Macs, then the sessions waiting for you, or the tightest plan limit |
+| Lock Screen, circular | the number waiting, or the number of Macs online |
+| Lock Screen, rectangular | three Macs, a line each: CPU, and how many wait there |
+| Lock Screen, inline | one line: Macs online, sessions waiting |
+
+iOS decides when a widget redraws: usually every 15 to 30 minutes, sooner after the app has been open. The app asks
+iOS for background time to reread the folder, which iOS gives when it sees fit. For figures by the second, open the
+app.
+
+## Building
+
+`scripts/build-phone.sh` builds the app and its widget extension with swiftc and Xcode's iOS SDK, without an Xcode
+project, as `scripts/build-widget.sh` does for the Mac:
+
+```sh
+scripts/build-phone.sh --demo        # build, install on the booted simulator, open with sample Macs
+scripts/build-phone.sh --gallery     # every widget size, side by side, with sample Macs
+scripts/build-phone.sh --install     # build, install and open, reading the folder you choose
+```
+
+To try real files in the simulator, copy a Mac's status files into the simulator's On My iPhone storage (a `deskdash`
+folder there) and choose it in the app.
+
+The sources: `Phone/Shared` (the folder's reading, the snapshot the widgets read, the views both draw),
+`Phone/App` (the second screen and settings), `Phone/Widgets` (the widgets). They use the Mac's Foundation-only
+files unchanged (`RemoteStatus.swift`, `Meter.swift`, `Words.swift`...), and the same word tables
+([translating.md](translating.md)).
+
+## On a real iPhone
+
+A simulator build needs no account. A real iPhone needs an Apple Developer account, and the steps only its owner can
+take:
+
+1. In the developer portal, the app IDs `local.deskdash.phone` and `local.deskdash.phone.widgets` (or your own), both
+   with the App Groups capability and the group `group.local.deskdash.phone`.
+2. A development provisioning profile for each, with the iPhone registered in it. Or install it through Xcode with
+   automatic signing, or through TestFlight.
+
+The device build is not in `build-phone.sh` yet: it waits for those profiles.

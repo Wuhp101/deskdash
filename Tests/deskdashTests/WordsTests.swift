@@ -24,7 +24,7 @@ final class WordsTests: XCTestCase {
     static func sources() throws -> [URL] {
         let fm = FileManager.default
         var files: [URL] = []
-        for dir in ["Widget/Extension", "Widget/Host"] {
+        for dir in ["Widget/Extension", "Widget/Host", "Phone/App", "Phone/Shared", "Phone/Widgets"] {
             let url = root.appendingPathComponent(dir)
             files += try fm.contentsOfDirectory(atPath: url.path).filter { $0.hasSuffix(".swift") }.sorted()
                 .map { url.appendingPathComponent($0) }

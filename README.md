@@ -50,6 +50,10 @@ Hyperliquid (crypto prices), Finnhub (US stocks you type, with your own key), Ya
 for other symbols you type), and Apple or Spotify (a playing song's cover); everything else stays on the Mac. [docs/privacy.md](docs/privacy.md) lists every call and every file read, and
 how to turn each off.
 
+**On your iPhone** (in progress, simulator only so far): widgets for the Home Screen, StandBy and the Lock Screen, and
+an app that makes an iPhone on a stand a second screen for your Macs. It reads the status files the Macs share in
+iCloud Drive ([docs/other-macs.md](docs/other-macs.md)); [docs/iphone.md](docs/iphone.md) has the details.
+
 **Uninstall completely.**
 
 1. In the app's General tab, turn the feeder off (or System Settings → General → Login Items). Do this before

@@ -543,3 +543,34 @@
 "Get a free Finnhub key" = "無料の Finnhub キーを取得";
 "Needs a Finnhub key" = "Finnhub キーが必要";
 "Needs Yahoo Finance turned on" = "Yahoo ファイナンスをオンにする必要あり";
+
+/* deskdash for iPhone (Phone/) */
+"The folder could not be read. Choose it again in Settings." = "フォルダを読めません。設定でもう一度選んでください。";
+"Your Macs, on your iPhone" = "あなたの Mac を iPhone で";
+"deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud." = "各 Mac の deskdash は状態を iCloud Drive の deskdash フォルダに書き込みます（deskdash Widgets › ほかの Mac）。この iPhone は同じフォルダを読むだけ。ほかの設定は不要で、データは iCloud の外に出ません。";
+"Choose the deskdash folder" = "deskdash フォルダを選ぶ";
+"In Files: iCloud Drive › deskdash, then Open." = "「ファイル」で iCloud Drive › deskdash を選び、「開く」。";
+"Look first, with sample Macs" = "サンプルの Mac で試す";
+"Reading the folder…" = "フォルダを読み込み中…";
+"%d waiting" = "%d 件待ち";
+"SAMPLE" = "サンプル";
+"No Mac has written here yet" = "まだどの Mac も書き込んでいません";
+"On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive." = "各 Mac で：deskdash Widgets › ほかの Mac › iCloud Drive を使う。";
+"+%d more" = "ほか %d 件";
+"%d working" = "%d 件作業中";
+"%@ tokens today" = "今日 %@ トークン";
+"Sample Macs" = "サンプルの Mac";
+"Stop showing sample Macs" = "サンプルの表示をやめる";
+"Where the Macs write" = "Mac の書き込み先";
+"Keep the screen on" = "画面をつけたままにする";
+"Display" = "表示";
+"For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page." = "机の上で充電中の iPhone 向け。画面の左右をタップするとページが変わります。";
+"Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large." = "ホーム画面かロック画面を長押しして「編集」から deskdash のウィジェットを追加。充電中に横向きにすると、スタンバイで大きく表示されます。";
+"done" = "完了";
+"idle" = "待機";
+"Offline" = "オフライン";
+"MEM" = "メモリ";
+"Open deskdash to choose the folder the Macs write to." = "deskdash を開いて、Mac の書き込み先フォルダを選んでください。";
+"%d online" = "%d 台オンライン";
+"Your Macs" = "自分の Mac";
+"Your Macs' load, battery and the sessions that need you." = "Mac の負荷、バッテリー、あなたを待っているセッション。";

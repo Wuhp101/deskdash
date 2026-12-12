@@ -533,3 +533,34 @@
 "Get a free Finnhub key" = "Get a free Finnhub key";
 "Needs a Finnhub key" = "Needs a Finnhub key";
 "Needs Yahoo Finance turned on" = "Needs Yahoo Finance turned on";
+
+/* deskdash for iPhone (Phone/) */
+"The folder could not be read. Choose it again in Settings." = "The folder could not be read. Choose it again in Settings.";
+"Your Macs, on your iPhone" = "Your Macs, on your iPhone";
+"deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud." = "deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud.";
+"Choose the deskdash folder" = "Choose the deskdash folder";
+"In Files: iCloud Drive › deskdash, then Open." = "In Files: iCloud Drive › deskdash, then Open.";
+"Look first, with sample Macs" = "Look first, with sample Macs";
+"Reading the folder…" = "Reading the folder…";
+"%d waiting" = "%d waiting";
+"SAMPLE" = "SAMPLE";
+"No Mac has written here yet" = "No Mac has written here yet";
+"On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive." = "On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive.";
+"+%d more" = "+%d more";
+"%d working" = "%d working";
+"%@ tokens today" = "%@ tokens today";
+"Sample Macs" = "Sample Macs";
+"Stop showing sample Macs" = "Stop showing sample Macs";
+"Where the Macs write" = "Where the Macs write";
+"Keep the screen on" = "Keep the screen on";
+"Display" = "Display";
+"For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page." = "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page.";
+"Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large." = "Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large.";
+"done" = "done";
+"idle" = "idle";
+"Offline" = "Offline";
+"MEM" = "MEM";
+"Open deskdash to choose the folder the Macs write to." = "Open deskdash to choose the folder the Macs write to.";
+"%d online" = "%d online";
+"Your Macs" = "Your Macs";
+"Your Macs' load, battery and the sessions that need you." = "Your Macs' load, battery and the sessions that need you.";

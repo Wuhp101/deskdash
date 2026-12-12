@@ -536,3 +536,34 @@
 "Get a free Finnhub key" = "申請免費 Finnhub 金鑰";
 "Needs a Finnhub key" = "需要 Finnhub 金鑰";
 "Needs Yahoo Finance turned on" = "需要打開 Yahoo 財經";
+
+/* deskdash for iPhone (Phone/) */
+"The folder could not be read. Choose it again in Settings." = "讀不到這個資料夾，請到「設定」重新選一次。";
+"Your Macs, on your iPhone" = "你的 Mac，就在 iPhone 上";
+"deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud." = "每台 Mac 上的 deskdash 會把狀態寫進 iCloud 雲碟的 deskdash 資料夾（deskdash Widgets ›「其他 Mac」）。這支 iPhone 讀同一個資料夾，不需要別的設定，資料也不會離開你的 iCloud。";
+"Choose the deskdash folder" = "選擇 deskdash 資料夾";
+"In Files: iCloud Drive › deskdash, then Open." = "在「檔案」裡點 iCloud 雲碟 › deskdash，再點「打開」。";
+"Look first, with sample Macs" = "先用示範資料看看";
+"Reading the folder…" = "正在讀取資料夾…";
+"%d waiting" = "%d 個等你";
+"SAMPLE" = "示範";
+"No Mac has written here yet" = "還沒有 Mac 寫進這裡";
+"On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive." = "在每台 Mac 上：deskdash Widgets ›「其他 Mac」›「使用 iCloud 雲碟」。";
+"+%d more" = "還有 %d 個";
+"%d working" = "%d 個進行中";
+"%@ tokens today" = "今天 %@ Token";
+"Sample Macs" = "示範資料";
+"Stop showing sample Macs" = "不再顯示示範資料";
+"Where the Macs write" = "Mac 寫入的位置";
+"Keep the screen on" = "螢幕保持開啟";
+"Display" = "顯示";
+"For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page." = "適合放在桌上、接著充電器的 iPhone。點畫面左邊或右邊可以換頁。";
+"Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large." = "在主畫面或鎖定畫面長按、點「編輯」，再加入 deskdash 小工具。接上充電器並橫放時，「待機模式」會把它們放大顯示。";
+"done" = "完成";
+"idle" = "閒置";
+"Offline" = "離線";
+"MEM" = "記憶體";
+"Open deskdash to choose the folder the Macs write to." = "打開 deskdash，選擇 Mac 寫入的資料夾。";
+"%d online" = "%d 台在線";
+"Your Macs" = "我的 Mac";
+"Your Macs' load, battery and the sessions that need you." = "你的 Mac 的負載、電量，以及等你回覆的工作。";
