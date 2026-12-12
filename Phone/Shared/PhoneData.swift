@@ -226,7 +226,11 @@ enum PhoneShared {
         do {
             url = try URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
         } catch {
-            note("chosen folder: the bookmark does not resolve (\(error.localizedDescription))")
+            // Seen once the app had iCloud (2026-12-12): iOS refuses the bookmark made before. With the app's own folder
+            // there is nothing to choose again (an updated Mac copies the older Macs into it, RemoteFolder.relay), so
+            // it is forgotten; without one, Settings offers the folder picker again.
+            note("chosen folder: the bookmark does not resolve (\(error.localizedDescription))" + (usesCloud ? ", forgotten" : ""))
+            if usesCloud { forgetFolder() }
             return nil
         }
         if stale {

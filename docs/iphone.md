@@ -27,8 +27,10 @@ iPhone app has opened, each Mac finds `iCloud~<app ID with ~ for .>/Documents` t
 (`RemoteFolder.phoneFolder`, for an app ID ending in `.deskdash`). It writes its status into it beside `share.folder`,
 reads the other Macs from it while `share.folder` is "", and its iPhone tab edits the settings there. So step 1 is not
 needed either, as long as the Macs and the iPhone share an iCloud account. A Mac on an older deskdash does not write
-there: update it. Until then, an iPhone that had a folder chosen in Files reads that one too, each Mac's newest file
-winning (`PhoneShared.folders`); Settings shows it under "Also reads", with a button to stop reading it.
+there: update it. Until then an updated Mac copies the others' files from `share.folder` into the iPhone's folder
+where its copy is older (`RemoteFolder.relay`), and an iPhone that had a folder chosen in Files reads that one too while
+iOS still opens it, each Mac's newest file winning (`PhoneShared.folders`; Settings shows it under "Also reads"). Once
+the app has iCloud, iOS refuses the bookmark made before, and the iPhone forgets it.
 
 ## The second screen
 

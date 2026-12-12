@@ -433,5 +433,29 @@ enum RemoteFolder {
 
     /// The folder the Macs page reads: `share.folder`, or the iPhone app's folder while that is "".
     static func shared(_ setting: String) -> String { setting.isEmpty ? phoneFolder?.path ?? "" : setting }
+
+    /// Copies the other Macs' statuses from `source` (`share.folder`) into `phone` (`phoneFolder`) where the copy there
+    /// is older or missing: a Mac on an older deskdash writes only into `share.folder`, and an iPhone that has its own
+    /// folder no longer reads that one (its bookmark stops resolving once the app has iCloud). Leaves alone a file the
+    /// iPhone's folder has but this Mac cannot read yet (still coming from iCloud), which may be newer. Returns the ids
+    /// copied. Reads small files: off the main thread.
+    @discardableResult
+    static func relay(from source: URL, to phone: URL, ownID: String) -> [String] {
+        let there = scan(source, ownID: ownID, download: false)
+        guard there.listed, !there.macs.isEmpty else { return [] }
+        let here = scan(phone, ownID: ownID, download: false)
+        guard here.listed else { return [] }
+        let written = Dictionary(here.macs.map { ($0.id, $0.written) }, uniquingKeysWith: { max($0, $1) })
+        let unsure = Set(here.downloading).union(here.problems.keys)
+        var copied: [String] = []
+        for mac in there.macs.sorted(by: { $0.id < $1.id }) {
+            let name = fileName(mac.id)
+            guard !unsure.contains(name), !unsure.contains("." + name + ".icloud"),
+                  mac.written > written[mac.id] ?? .distantPast,
+                  let data = try? RemoteStatus.coder().0.encode(mac) else { continue }
+            if (try? data.write(to: phone.appendingPathComponent(name), options: .atomic)) != nil { copied.append(mac.id) }
+        }
+        return copied
+    }
     #endif
 }

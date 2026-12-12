@@ -119,6 +119,14 @@ final class SharePublisher {
             last = status
             writtenAt = now
         }
+        // The Macs on an older deskdash, into the iPhone's own folder for them (RemoteFolder.relay).
+        if let phone = RemoteFolder.phoneFolder, !dash.config.share.folder.isEmpty {
+            let source = URL(fileURLWithPath: RemoteFolder.expand(dash.config.share.folder), isDirectory: true)
+            if source.standardizedFileURL != phone.standardizedFileURL {
+                let own = status.id
+                DispatchQueue.global(qos: .utility).async { RemoteFolder.relay(from: source, to: phone, ownID: own) }
+            }
+        }
         if let problem {
             once(problem)
         } else {

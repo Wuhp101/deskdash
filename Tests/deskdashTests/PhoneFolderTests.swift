@@ -32,4 +32,36 @@ final class PhoneFolderTests: XCTestCase {
             XCTAssertEqual(RemoteFolder.shared(""), RemoteFolder.phoneFolder?.path ?? "", "\(folders)")
         }
     }
+
+    func testRelaysOlderMacsIntoTheIPhonesFolder() throws {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        func status(_ id: String, _ age: TimeInterval) -> RemoteStatus { RemoteStatus(id: id, name: id, written: t - age) }
+        // (the shared folder's Macs, the iPhone folder's Macs, the iPhone folder's placeholders, what is copied)
+        let cases: [([RemoteStatus], [RemoteStatus], [String], [String])] = [
+            ([], [], [], []),
+            ([status("mini", 60)], [], [], ["mini"]),                                   // missing there: copied
+            ([status("mini", 60)], [status("mini", 120)], [], ["mini"]),                 // older there: replaced
+            ([status("mini", 60)], [status("mini", 60)], [], []),                        // the same: left
+            ([status("mini", 120)], [status("mini", 60)], [], []),                       // newer there (the Mac wrote it): left
+            ([status("own", 0), status("mini", 60)], [], [], ["mini"]),                  // this Mac's own: never
+            ([status("mini", 60), status("m1", 9000)], [], [], ["m1", "mini"]),          // offline ones too
+            ([status("mini", 60)], [], ["mini"], []),                                    // still coming from iCloud: left
+        ]
+        for (shared, phone, placeholders, expected) in cases {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("relay-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let source = root.appendingPathComponent("share"), target = root.appendingPathComponent("phone")
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+            for m in shared { try RemoteStatus.coder().0.encode(m).write(to: source.appendingPathComponent(m.id + ".json")) }
+            for m in phone { try RemoteStatus.coder().0.encode(m).write(to: target.appendingPathComponent(m.id + ".json")) }
+            for id in placeholders { try Data().write(to: target.appendingPathComponent("." + id + ".json.icloud")) }
+            let copied = RemoteFolder.relay(from: source, to: target, ownID: "own")
+            XCTAssertEqual(copied.sorted(), expected, "\(shared.map(\.id)) over \(phone.map(\.id))")
+            for id in expected {
+                let read = RemoteFolder.scan(target, ownID: nil, download: false).macs.first { $0.id == id }
+                XCTAssertEqual(read?.written, shared.first { $0.id == id }?.written, id)
+            }
+        }
+    }
 }
