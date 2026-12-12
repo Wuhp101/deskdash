@@ -627,3 +627,7 @@
 "Previous version restored · %@" = "已回復上一版 · %@";
 "Update failed · %@" = "更新失敗 · %@";
 "Updates paused · %@" = "已暫停更新 · %@";
+
+/* Portrait dashboard */
+"[portrait] Sessions · %d" = "%d 項工作";
+"[portrait] Needs attention" = "等待處理";

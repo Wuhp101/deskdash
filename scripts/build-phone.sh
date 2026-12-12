@@ -3,6 +3,7 @@
 # Xcode project, as scripts/build-widget.sh does for the Mac.
 #
 #   scripts/build-phone.sh                 for the iOS Simulator: .build/phone/sim/deskdash.app, signed ad hoc
+#   scripts/build-phone.sh --preview       isolated simulator build without a codesign step
 #   scripts/build-phone.sh --install [ID]  and install it on a simulator (the booted one, or the UDID given) and open it
 #   scripts/build-phone.sh --demo [ID]     the same, opened with sample Macs
 #   scripts/build-phone.sh --gallery [ID]  the same, showing every widget size with sample Macs (for screenshots)
@@ -28,6 +29,7 @@ set -eu
 cd "$(dirname "$0")/.."
 . scripts/widget-sources.sh
 
+preview=false
 install=false
 demo=false
 gallery=false
@@ -35,6 +37,7 @@ mode=sim
 device=
 for arg in "$@"; do
   case $arg in
+    --preview) preview=true ;;
     --install) install=true ;;
     --demo) install=true; demo=true ;;
     --gallery) install=true; demo=true; gallery=true ;;
@@ -46,11 +49,16 @@ for arg in "$@"; do
   esac
 done
 
+if $preview && { [ "$mode" != sim ] || $install; }; then
+  echo "--preview runs alone" >&2
+  exit 2
+fi
 if [ $mode = sim ]; then
   app_id=local.deskdash.phone
   sdk_name=iphonesimulator
   target=arm64-apple-ios17.0-simulator
   out=.build/phone/sim
+  if $preview; then mkdir -p .build; out=$(mktemp -d .build/phone-preview.XXXXXXXX); fi
   platform=iPhoneSimulator
 else
   [ -f Phone/device.env ] || { echo "build-phone.sh: --$mode needs Phone/device.env (try --help)" >&2; exit 2; }
@@ -128,6 +136,7 @@ for plist in "$app/Info.plist" "$appex/Info.plist"; do
 done
 
 if [ $mode = sim ]; then
+  if $preview; then echo "built $app"; exit 0; fi
   codesign --force --sign - --entitlements "$entitlements" "$appex"
   codesign --force --sign - --entitlements "$entitlements" "$app"
   echo "built $app"

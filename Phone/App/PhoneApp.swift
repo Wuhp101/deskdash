@@ -158,6 +158,8 @@ final class PhoneModel: ObservableObject {
         if now.timeIntervalSince(lastRead) >= every { refresh() }
     }
 
+    func deferTurn() { lastTurn = Date() }
+
     func step(_ by: Int, user: Bool = true) {
         if user { alert = nil }
         let count = pages.count
@@ -291,7 +293,7 @@ final class PhoneModel: ObservableObject {
     }
 }
 
-enum DisplayPage: Equatable {
+enum DisplayPage: Hashable {
     case overview, agents, limits, tokens
     case mac(String)
 }
@@ -340,31 +342,42 @@ struct WelcomeView: View {
     @ObservedObject var model: PhoneModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Image(systemName: "macbook.and.iphone").font(.system(size: 64)).foregroundStyle(Tint.up)
-                    .padding(.top, 40)
-                Text(Words.t("Your Macs, on your iPhone")).font(.dash(34, .heavy)).foregroundStyle(Tint.text)
-                Text(Words.t("deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud."))
-                    .font(.dash(17, .medium)).foregroundStyle(Tint.secondary)
-                Button { model.pickingFolder = true } label: {
-                    Label(Words.t("Choose the deskdash folder"), systemImage: "folder.badge.plus")
-                        .font(.dash(19)).frame(maxWidth: .infinity).padding(.vertical, 14)
+        GeometryReader { bounds in
+            let wide = bounds.size.width > bounds.size.height
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 32)) : AnyLayout(VStackLayout(spacing: 26))
+            ScrollView {
+                layout {
+                    VStack(alignment: .leading, spacing: wide ? 12 : 20) {
+                        Image(systemName: "macbook.and.iphone").font(.system(size: wide ? 44 : 64)).foregroundStyle(Ink.mint)
+                        Text(Words.t("Your Macs, on your iPhone")).font(.dash(wide ? 27 : 32, .heavy)).foregroundStyle(Tint.text)
+                            .lineLimit(1).minimumScaleFactor(0.65)
+                        Text(Words.t("deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud."))
+                            .font(.dash(wide ? 15 : 17, .medium)).foregroundStyle(Ink.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(spacing: 16) {
+                        Button { model.pickingFolder = true } label: {
+                            Label(Words.t("Choose the deskdash folder"), systemImage: "folder.badge.plus")
+                                .font(.dash(wide ? 17 : 19)).frame(maxWidth: .infinity).padding(.vertical, 14)
+                        }
+                        .buttonStyle(.borderedProminent).tint(Ink.mint).foregroundStyle(.black)
+                        Text(Words.t("In Files: iCloud Drive › deskdash, then Open."))
+                            .font(.dash(14, .medium)).foregroundStyle(Tint.secondary)
+                        Button { model.lookFirst() } label: {
+                            Text(Words.t("Look first, with sample Macs")).font(.dash(17)).frame(maxWidth: .infinity).padding(.vertical, 10)
+                        }
+                        .buttonStyle(.bordered).tint(Ink.muted)
+                        if let problem = model.problem {
+                            Text(problem).font(.dash(15, .semibold)).foregroundStyle(Tint.down)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).tint(Tint.up).foregroundStyle(.black)
-                Text(Words.t("In Files: iCloud Drive › deskdash, then Open."))
-                    .font(.dash(14, .medium)).foregroundStyle(Tint.secondary)
-                Button { model.lookFirst() } label: {
-                    Text(Words.t("Look first, with sample Macs")).font(.dash(17)).frame(maxWidth: .infinity).padding(.vertical, 10)
-                }
-                .buttonStyle(.bordered).tint(Tint.secondary)
-                if let problem = model.problem {
-                    Text(problem).font(.dash(15, .semibold)).foregroundStyle(Tint.down)
-                }
+                .padding(24)
+                .frame(maxWidth: wide ? 860 : 560, minHeight: bounds.size.height)
+                .frame(maxWidth: .infinity)
             }
-            .padding(28)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 }
@@ -387,21 +400,24 @@ struct DisplayView: View {
     /// Upright: the time on a line, the page under it.
     private func upright(_ g: GeometryProxy) -> some View {
         Group {
-            let wide = false
             let pages = model.pages
             let page = pages.isEmpty ? DisplayPage.overview : pages[min(model.page, pages.count - 1)]
             VStack(spacing: 10) {
-                header(pages: pages.count, wide: wide)
+                PortraitHeading(model: model, page: page)
                 Group {
                     if let snapshot = model.snapshot {
                         switch page {
-                        case .overview: OverviewPage(snapshot: snapshot, now: model.now, wide: wide)
-                        case .agents: AgentsPage(snapshot: snapshot, now: model.now, wide: wide)
-                        case .limits: LimitsPage(snapshot: snapshot, now: model.now, wide: wide)
-                        case .tokens: TokensPage(snapshot: snapshot, now: model.now, wide: wide)
+                        case .overview: PortraitMacs(snapshot: snapshot, now: model.now)
+                        case .agents: PortraitWork(snapshot: snapshot, now: model.now)
+                        case .limits: PortraitLimits(snapshot: snapshot, now: model.now)
+                        case .tokens:
+                            ScrollView {
+                                TokensPage(snapshot: snapshot, now: model.now).padding(18).plate(Ink.mint)
+                            }
+                            .scrollBounceBehavior(.basedOnSize)
                         case .mac(let id):
                             if let mac = snapshot.macs.first(where: { $0.id == id }) {
-                                MacPage(mac: mac, now: snapshot.judged(model.now), wide: wide)
+                                MacPage(mac: mac)
                             }
                         }
                     } else {
@@ -414,107 +430,57 @@ struct DisplayView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .id(page)
                 .contentShape(Rectangle())
+                .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in model.deferTurn() })
                 .gesture(SpatialTapGesture().onEnded { tap in
                     model.step(tap.location.x < g.size.width / 3 ? -1 : 1)
                 })
+                if pages.count > 1 {
+                    PortraitPager(model: model, count: pages.count)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-        }
-    }
-
-    private func header(pages: Int, wide: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(model.now, format: .dateTime.hour().minute()).font(.dash(wide ? 30 : 26, .heavy)).foregroundStyle(Tint.text)
-                .lineLimit(1).fixedSize()
-            if let s = model.snapshot {
-                let waiting = s.waiting(at: model.now)
-                if waiting > 0 {
-                    Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
-                        .font(.dash(wide ? 18 : 16, .heavy)).foregroundStyle(Tint.waiting).lineLimit(1).fixedSize()
-                }
-                if s.demo == true {
-                    Text(Words.t("SAMPLE")).font(.dash(12, .heavy)).foregroundStyle(.black).lineLimit(1).fixedSize()
-                        .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Tint.secondary))
-                }
+            .background {
+                LinearGradient(colors: [Color(red: 0.07, green: 0.12, blue: 0.18),
+                                        Color(red: 0.025, green: 0.04, blue: 0.066), .black],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .ignoresSafeArea()
             }
-            Spacer(minLength: 4)
-            Freshness(model: model, size: 13)
-            if pages > 1, wide {
-                HStack(spacing: 5) {
-                    ForEach(0..<pages, id: \.self) { i in
-                        Circle().fill(i == model.page ? Tint.text : Tint.faint).frame(width: 6, height: 6)
-                    }
-                }
-            }
-            Button { model.showSettings = true } label: {
-                Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Tint.faint)
-            }
-            .accessibilityLabel(Words.t("Settings"))
         }
     }
 }
 
 // MARK: pages
 
-struct OverviewPage: View {
-    let snapshot: PhoneSnapshot
-    let now: Date
-    let wide: Bool
-
-    var body: some View {
-        let macs = snapshot.shown(at: now)
-        if macs.isEmpty {
-            NoMacs(snapshot: snapshot)
-        } else {
-            let columns = wide ? min(4, macs.count) : min(2, macs.count)
-            let rows = Int(ceil(Double(macs.count) / Double(columns)))
-            Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                ForEach(0..<rows, id: \.self) { r in
-                    GridRow {
-                        ForEach(0..<columns, id: \.self) { c in
-                            let i = r * columns + c
-                            if i < macs.count {
-                                MacCard(mac: macs[i], now: snapshot.judged(now), big: macs.count <= 2, history: true)
-                            } else {
-                                Color.clear
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 struct AgentsPage: View {
     let snapshot: PhoneSnapshot
     let now: Date
-    let wide: Bool
-    var most: Int? = nil
+    let short: Bool
 
     var body: some View {
         let sessions = snapshot.sessions(at: now)
-        let rows = most ?? (wide ? 5 : 9)
+        let rows = short ? 3 : 4
         VStack(spacing: 0) {
             ForEach(Array(sessions.prefix(rows).enumerated()), id: \.offset) { i, item in
                 if i > 0 { Rectangle().fill(Tint.faint).frame(height: 1) }
                 HStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 3).fill(Tint.state(item.session.state)).frame(width: 6)
+                    Circle().fill(Ink.tone(item.session.state)).frame(width: 9, height: 9)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.session.name).font(.dash(wide ? 24 : 20, .heavy)).foregroundStyle(Tint.text).lineLimit(1)
-                        Text("\(item.mac) · \(item.session.project)").font(.dash(wide ? 15 : 14, .medium))
+                        Text(item.session.name).font(.dash(short ? 18 : 21, .heavy)).foregroundStyle(Tint.text)
+                            .lineLimit(2).minimumScaleFactor(0.83)
+                        Text("\(item.mac) · \(item.session.project)").font(.dash(short ? 13 : 15, .medium))
                             .foregroundStyle(Tint.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(Say.state(item.session.state)).font(.dash(wide ? 20 : 17, .heavy))
-                            .foregroundStyle(Tint.state(item.session.state))
+                        Text(Say.state(item.session.state)).font(.dash(short ? 16 : 18, .heavy))
+                            .foregroundStyle(Ink.tone(item.session.state))
                         Text(Say.ago(item.session.since, now: now)).font(.dash(13, .medium)).foregroundStyle(Tint.secondary)
                     }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 3)
                 .frame(maxHeight: .infinity)
             }
             if sessions.count > rows {
@@ -527,16 +493,17 @@ struct AgentsPage: View {
 struct LimitsPage: View {
     let snapshot: PhoneSnapshot
     let now: Date
-    let wide: Bool
-    var most: Int? = nil
+    let short: Bool
 
     var body: some View {
         let meters = snapshot.meters.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
-        let shown = Array(meters.prefix(most ?? (wide ? 6 : 8)))
-        let columns = most == nil && wide && shown.count > 3 ? 2 : 1
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: columns), spacing: wide ? 18 : 22) {
-            ForEach(Array(shown.enumerated()), id: \.offset) { _, m in
-                MeterBar(meter: m, now: now, size: wide ? 18 : 17)
+        let rows = short ? 3 : 4
+        VStack(spacing: short ? 12 : 16) {
+            ForEach(Array(meters.prefix(rows).enumerated()), id: \.offset) { _, m in
+                MeterBar(meter: m, now: now, size: short ? 16 : 18)
+            }
+            if meters.count > rows {
+                Text(Words.t("+%d more", meters.count - rows)).font(.dash(14, .semibold)).foregroundStyle(Ink.muted)
             }
         }
         .frame(maxHeight: .infinity, alignment: .center)
@@ -546,35 +513,34 @@ struct LimitsPage: View {
 /// One Mac, large: CPU and memory with their last 10 minutes, temperature, battery, disk, sessions.
 struct MacPage: View {
     let mac: RemoteStatus
-    let now: Date
-    let wide: Bool
-
     var body: some View {
         if let system = mac.system {
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 14))
-            VStack(alignment: .leading, spacing: 10) {
-                MacTitle(mac: mac, now: now, size: wide ? 26 : 24)
-                layout {
-                    gauge("CPU", system.cpu ?? 0, history: system.cpuHistory)
-                    gauge(Words.t("Memory"), system.memory, history: system.memoryHistory,
+            ScrollView {
+                VStack(spacing: 14) {
+                    gauge(Words.t("CPU"), system.cpu, history: system.cpuHistory, tone: Ink.mint)
+                    gauge(Words.t("Memory"), system.memory, history: system.memoryHistory, tone: Ink.sky,
                           caption: "\(Say.bytes(system.memoryUsed)) / \(Say.bytes(system.memoryTotal))")
                     facts(system)
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
-    private func gauge(_ title: String, _ share: Double, history: [Double?], caption: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.dash(16, .semibold)).foregroundStyle(Tint.secondary)
-            Text(Say.percent(share)).font(.dash(wide ? 64 : 56, .heavy)).foregroundStyle(Tint.load(share))
-                .minimumScaleFactor(0.5).lineLimit(1)
-            Spark(values: history, color: Tint.load(share)).frame(maxHeight: .infinity)
-            if let caption { Text(caption).font(.dash(13, .medium)).foregroundStyle(Tint.secondary) }
+    private func gauge(_ title: String, _ share: Double?, history: [Double?], tone: Color, caption: String? = nil) -> some View {
+        let color = (share ?? 0) >= 0.7 ? Tint.load(share ?? 0) : tone
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title).font(.dash(18))
+                Spacer()
+                if let caption { Text(caption).font(.dash(14, .medium)).foregroundStyle(Ink.muted) }
+            }
+            Text(share.map(Say.percent) ?? "—").font(.dash(42, .heavy)).foregroundStyle(color)
+            if history.compactMap({ $0 }).count > 1 {
+                PortraitTrend(values: history, color: color).frame(height: 56)
+            }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Tint.panel))
+        .foregroundStyle(Tint.text).padding(18).plate(tone)
     }
 
     private func facts(_ system: WidgetFeed.System) -> some View {
@@ -597,15 +563,13 @@ struct MacPage: View {
             if let tokens = mac.tokens, tokens.today > 0 {
                 fact("number", Words.t("%@ tokens today", Say.tokens(tokens.today)), Tint.text)
             }
-            Spacer(minLength: 0)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Tint.panel))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18).plate(Ink.sky)
     }
 
     private func fact(_ symbol: String, _ text: String, _ color: Color) -> some View {
-        Label(text, systemImage: symbol).font(.dash(wide ? 20 : 18, .bold)).foregroundStyle(color).lineLimit(1)
+        Label(text, systemImage: symbol).font(.dash(17, .bold)).foregroundStyle(color).lineLimit(1)
             .minimumScaleFactor(0.7)
     }
 }
@@ -822,7 +786,7 @@ struct StandByView: View {
                     .frame(width: (g.size.width - gap) * 0.44)
                     .contentShape(Rectangle())
                     .onTapGesture { model.step(-1) }
-                card
+                card(short: g.size.height < 355)
                     .contentShape(Rectangle())
                     .onTapGesture { model.step(1) }
             }
@@ -844,7 +808,8 @@ struct StandByView: View {
                 Spacer()
                 Freshness(model: model, size: 14)
                 Button { model.showSettings = true } label: {
-                    Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Tint.faint)
+                    Image(systemName: "gearshape").font(.system(size: 19)).foregroundStyle(Ink.muted)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel(Words.t("Settings"))
             }
@@ -871,7 +836,7 @@ struct StandByView: View {
         .padding(.vertical, 12)
     }
 
-    private var card: some View {
+    private func card(short: Bool) -> some View {
         let pages = model.pages
         let page = pages.isEmpty ? DisplayPage.overview : pages[min(model.page, pages.count - 1)]
         return VStack(spacing: 8) {
@@ -879,12 +844,16 @@ struct StandByView: View {
                 if let snapshot = model.snapshot {
                     switch page {
                     case .overview: MacList(snapshot: snapshot, now: model.now)
-                    case .agents: AgentsPage(snapshot: snapshot, now: model.now, wide: true, most: 4)
-                    case .limits: LimitsPage(snapshot: snapshot, now: model.now, wide: true, most: 4)
-                    case .tokens: TokensPage(snapshot: snapshot, now: model.now, wide: true, compact: true)
+                    case .agents: AgentsPage(snapshot: snapshot, now: model.now, short: short)
+                    case .limits: LimitsPage(snapshot: snapshot, now: model.now, short: short)
+                    case .tokens:
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(Words.t("Tokens")).font(.dash(20)).foregroundStyle(Ink.mint)
+                            TokensPage(snapshot: snapshot, now: model.now, compact: true)
+                        }
                     case .mac(let id):
                         if let mac = snapshot.macs.first(where: { $0.id == id }) {
-                            MacCard(mac: mac, now: snapshot.judged(model.now), big: true, history: true).padding(-14)
+                            MacCard(mac: mac, now: snapshot.judged(model.now), big: true, history: !short).padding(-14)
                         }
                     }
                 } else {
@@ -896,10 +865,12 @@ struct StandByView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if pages.count > 1 {
+            if pages.count > 12 {
+                Text("\(model.page + 1) / \(pages.count)").font(.dash(13)).foregroundStyle(Ink.muted)
+            } else if pages.count > 1 {
                 HStack(spacing: 6) {
                     ForEach(0..<pages.count, id: \.self) { i in
-                        Circle().fill(i == model.page ? Tint.text : Tint.faint).frame(width: 6, height: 6)
+                        Capsule().fill(i == model.page ? Ink.mint : Ink.muted.opacity(0.35)).frame(width: i == model.page ? 20 : 6, height: 6)
                     }
                 }
             }
@@ -916,11 +887,18 @@ struct MacList: View {
     let now: Date
 
     var body: some View {
-        let macs = Array(snapshot.shown(at: now).prefix(5))
+        let all = snapshot.shown(at: now)
+        let macs = Array(all.prefix(5))
         if macs.isEmpty {
             NoMacs(snapshot: snapshot)
         } else {
-            list(macs)
+            VStack(spacing: 4) {
+                list(macs)
+                let extra = all.count - macs.count
+                if extra > 0 {
+                    Text(Words.t("+%d more", extra)).font(.dash(14, .semibold)).foregroundStyle(Ink.muted)
+                }
+            }
         }
     }
 
@@ -928,8 +906,8 @@ struct MacList: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Text("CPU").frame(width: 84, alignment: .trailing)
-                Text(Words.t("Memory")).frame(width: 84, alignment: .trailing)
+                Text(Words.t("CPU")).frame(width: 62, alignment: .trailing)
+                Text(Words.t("Memory")).frame(width: 62, alignment: .trailing)
             }
             .font(.dash(13, .semibold)).foregroundStyle(Tint.secondary)
             ForEach(Array(macs.enumerated()), id: \.offset) { i, mac in
@@ -941,10 +919,10 @@ struct MacList: View {
 
     private func row(_ mac: RemoteStatus) -> some View {
         let offline = snapshot.offline(mac, at: now)
-        return HStack(spacing: 8) {
+        return HStack(spacing: 5) {
             Circle().fill(offline ? Tint.idle : (mac.agents?.waiting ?? 0) > 0 ? Tint.waiting : Tint.up)
                 .frame(width: 10, height: 10)
-            Text(mac.name).font(.dash(20, .heavy)).foregroundStyle(offline ? Tint.secondary : Tint.text)
+            Text(mac.name).font(.dash(18, .heavy)).foregroundStyle(offline ? Tint.secondary : Tint.text)
                 .lineLimit(1).minimumScaleFactor(0.7)
             if let w = mac.agents?.waiting, w > 0, !offline { WaitingBadge(count: w) }
             Spacer(minLength: 6)
@@ -952,15 +930,15 @@ struct MacList: View {
                 Text("\(Words.t("Offline")) · \(Say.ago(mac.written, now: now))").font(.dash(15, .medium))
                     .foregroundStyle(Tint.secondary).lineLimit(1).fixedSize()
             } else if let system = mac.system {
-                figure(system.cpu ?? 0)
+                figure(system.cpu)
                 figure(system.memory)
             }
         }
     }
 
-    private func figure(_ share: Double) -> some View {
-        Text(Say.percent(share)).font(.dash(30, .heavy)).foregroundStyle(Tint.load(share))
-            .lineLimit(1).fixedSize().frame(width: 84, alignment: .trailing)
+    private func figure(_ share: Double?) -> some View {
+        Text(share.map(Say.percent) ?? "—").font(.dash(25, .heavy)).foregroundStyle(share.map(Tint.load) ?? Ink.muted)
+            .lineLimit(1).minimumScaleFactor(0.75).frame(width: 62, alignment: .trailing)
     }
 }
 
@@ -1023,18 +1001,18 @@ struct Freshness: View {
 struct TokensPage: View {
     let snapshot: PhoneSnapshot
     let now: Date
-    let wide: Bool
     /// The card on its side: today and the agents, no Macs.
     var compact = false
 
     var body: some View {
         let t = snapshot.tokens(at: now)
         let agents = t.agents(week: t.today == 0)
-        VStack(alignment: .leading, spacing: compact ? 12 : 18) {
+        let rows = compact ? (t.today == 0 ? 2 : 3) : agents.count
+        VStack(alignment: .leading, spacing: compact ? 9 : 18) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(Words.t("Today")).font(.dash(16, .semibold)).foregroundStyle(Tint.secondary)
-                    Text(Say.tokens(t.today)).font(.dash(compact ? 54 : 72, .heavy)).foregroundStyle(Tint.text)
+                    Text(Say.tokens(t.today)).font(.dash(compact ? 48 : 52, .heavy)).foregroundStyle(Tint.text)
                         .lineLimit(1).minimumScaleFactor(0.5)
                 }
                 Spacer(minLength: 12)
@@ -1044,42 +1022,44 @@ struct TokensPage: View {
                         .lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
-            if !compact { Spacer(minLength: 0) }
+
             let total = max(1, agents.reduce(0) { $0 + $1.tokens })
             GeometryReader { g in
                 HStack(spacing: 3) {
                     ForEach(agents, id: \.agent) { a in
                         Rectangle().fill(Self.tint(a.agent))
-                            .frame(width: max(4, (g.size.width - CGFloat(agents.count - 1) * 3) * CGFloat(a.tokens) / CGFloat(total)))
+                            .frame(width: max(0, g.size.width - CGFloat(agents.count - 1) * 3) * CGFloat(a.tokens) / CGFloat(total))
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 6))
             }
             .frame(height: compact ? 14 : 22)
             VStack(spacing: compact ? 6 : 14) {
-                ForEach(agents, id: \.agent) { a in
+                ForEach(agents.prefix(rows), id: \.agent) { a in
                     HStack(spacing: 10) {
                         Circle().fill(Self.tint(a.agent)).frame(width: 14, height: 14)
-                        Text(Self.name(a.agent)).font(.dash(compact ? 17 : 24, .heavy)).foregroundStyle(Tint.text)
+                        Text(Self.name(a.agent)).font(.dash(compact ? 17 : 19, .heavy)).foregroundStyle(Tint.text)
                         Spacer(minLength: 8)
-                        Text(Say.tokens(a.tokens)).font(.dash(compact ? 19 : 28, .heavy)).foregroundStyle(Tint.text)
+                        Text(Say.tokens(a.tokens)).font(.dash(compact ? 19 : 21, .heavy)).foregroundStyle(Tint.text)
                         Text(Say.percent(Double(a.tokens) / Double(total))).font(.dash(15, .semibold))
                             .foregroundStyle(Tint.secondary).frame(width: 50, alignment: .trailing)
                     }
                     .lineLimit(1)
                 }
             }
+            if agents.count > rows {
+                Text(Words.t("+%d more", agents.count - rows)).font(.dash(14, .semibold)).foregroundStyle(Ink.muted)
+            }
             if t.today == 0 {
                 Text(Words.t("No tokens yet today: the last 7 days by agent.")).font(.dash(14, .medium))
                     .foregroundStyle(Tint.secondary)
             }
             if !compact, t.macs.count > 1 {
-                Spacer(minLength: 0)
                 Text(t.today > 0 ? Words.t("Today, by Mac") : Words.t("7 days, by Mac")).font(.dash(16, .semibold))
                     .foregroundStyle(Tint.secondary)
                 let most = max(1, t.macs.map { t.today > 0 ? $0.today : $0.week }.max() ?? 1)
                 VStack(spacing: 10) {
-                    ForEach(Array(t.macs.filter { (t.today > 0 ? $0.today : $0.week) > 0 }.prefix(wide ? 3 : 5).enumerated()),
+                    ForEach(Array(t.macs.filter { (t.today > 0 ? $0.today : $0.week) > 0 }.enumerated()),
                             id: \.offset) { _, mac in
                         let n = t.today > 0 ? mac.today : mac.week
                         VStack(alignment: .leading, spacing: 6) {
@@ -1099,9 +1079,9 @@ struct TokensPage: View {
                     }
                 }
             }
-            if compact || t.macs.count <= 1 { Spacer(minLength: 0) }
+
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     static func tint(_ agent: String) -> Color {

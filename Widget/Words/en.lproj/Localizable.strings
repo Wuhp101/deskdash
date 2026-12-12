@@ -624,3 +624,7 @@
 "Previous version restored · %@" = "Previous version restored · %@";
 "Update failed · %@" = "Update failed · %@";
 "Updates paused · %@" = "Updates paused · %@";
+
+/* Portrait dashboard */
+"[portrait] Sessions · %d" = "Sessions · %d";
+"[portrait] Needs attention" = "Needs attention";

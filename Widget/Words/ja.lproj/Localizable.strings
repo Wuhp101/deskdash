@@ -634,3 +634,7 @@
 "Previous version restored · %@" = "以前のバージョンに復元 · %@";
 "Update failed · %@" = "更新失敗 · %@";
 "Updates paused · %@" = "更新を一時停止中 · %@";
+
+/* Portrait dashboard */
+"[portrait] Sessions · %d" = "%d 件のセッション";
+"[portrait] Needs attention" = "対応待ち";

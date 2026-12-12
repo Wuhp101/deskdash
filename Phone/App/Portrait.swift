@@ -1,0 +1,356 @@
+import SwiftUI
+
+// These cards belong to the handheld display. StandBy and WidgetKit keep their own layouts.
+enum Ink {
+    static let mint = Color(red: 0.32, green: 0.89, blue: 0.75)
+    static let sky = Color(red: 0.45, green: 0.74, blue: 1)
+    static let amber = Color(red: 1, green: 0.76, blue: 0.38)
+    static let muted = Color(red: 0.65, green: 0.71, blue: 0.79)
+    static let panel = Color(red: 0.081, green: 0.106, blue: 0.145)
+    static let line = Color.white.opacity(0.085)
+
+    static func tone(_ state: String) -> Color {
+        switch state {
+        case "waiting": amber
+        case "working": sky
+        case "done": mint
+        default: muted
+        }
+    }
+}
+
+extension View {
+    func plate(_ accent: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return background {
+            shape.fill(Ink.panel)
+                .overlay(shape.fill(LinearGradient(colors: [accent.opacity(0.075), .clear],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .overlay(shape.strokeBorder(Ink.line))
+        }
+    }
+}
+
+struct PortraitHeading: View {
+    @ObservedObject var model: PhoneModel
+    let page: DisplayPage
+
+    private var title: String {
+        switch page {
+        case .overview: Words.t("Your Macs")
+        case .agents: Words.t("Agents")
+        case .tokens: Words.t("Tokens")
+        case .limits: Words.t("Plan limits")
+        case .mac(let id): model.snapshot?.macs.first { $0.id == id }?.name ?? Words.t("System")
+        }
+    }
+
+    var body: some View {
+        let now = model.now
+        let snapshot = model.snapshot
+        let online = snapshot.map { data in data.shown(at: now).filter { !data.offline($0, at: now) }.count } ?? 0
+        let waiting: Int = {
+            if case .mac(let id) = page {
+                return snapshot?.macs.first { $0.id == id }?.agents?.waiting ?? 0
+            }
+            return snapshot?.waiting(at: now) ?? 0
+        }()
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Text(now, format: .dateTime.hour().minute()).font(.dash(19)).monospacedDigit()
+                if snapshot?.demo == true {
+                    Text(Words.t("SAMPLE")).font(.dash(11)).foregroundStyle(Ink.muted)
+                        .padding(.horizontal, 8).padding(.vertical, 3).background(Ink.line, in: Capsule())
+                }
+                Spacer(minLength: 0)
+                Freshness(model: model, size: 12)
+                Button { model.showSettings = true } label: {
+                    Image(systemName: "gearshape").font(.system(size: 19, weight: .medium))
+                        .frame(width: 36, height: 36).background(Ink.line, in: Circle())
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel(Words.t("Settings"))
+            }
+            HStack(alignment: .center, spacing: 10) {
+                Text(title)
+                    .font(.dash(32, .heavy)).minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+                if waiting > 0 && page != .agents {
+                    Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
+                        .foregroundStyle(Ink.amber)
+                }
+                if page == .overview {
+                    HStack(spacing: 5) {
+                        Circle().fill(online == 0 ? Ink.muted : Ink.mint).frame(width: 7, height: 7)
+                        Text(Words.t("%d online", online))
+                    }.foregroundStyle(Ink.muted)
+                } else if page == .agents {
+                    Text(Words.t("[portrait] Sessions · %d", snapshot?.sessions(at: now).count ?? 0))
+                        .foregroundStyle(Ink.muted)
+                }
+            }
+            .lineLimit(1).font(.dash(14, .semibold)).minimumScaleFactor(0.75)
+        }
+        .foregroundStyle(Tint.text).padding(.horizontal, 3).padding(.bottom, 7)
+    }
+}
+
+struct PortraitMacs: View {
+    let snapshot: PhoneSnapshot
+    let now: Date
+
+    var body: some View {
+        let macs = snapshot.shown(at: now)
+        if macs.isEmpty {
+            NoMacs(snapshot: snapshot)
+        } else {
+            GeometryReader { bounds in
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(macs) { mac in
+                            PortraitDevice(mac: mac, now: now, offline: snapshot.offline(mac, at: now),
+                                           roomy: macs.count <= 3 && bounds.size.height > 560)
+                        }
+                    }
+                    .padding(.bottom, 6)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+    }
+}
+
+private struct PortraitDevice: View {
+    let mac: RemoteStatus
+    let now: Date
+    let offline: Bool
+    let roomy: Bool
+
+    var body: some View {
+        let tone = offline ? Ink.muted : Ink.mint
+        let waiting = mac.agents?.waiting ?? 0
+        let working = mac.agents?.working ?? 0
+        VStack(alignment: .leading, spacing: roomy ? 19 : 13) {
+            HStack(spacing: 11) {
+                Image(systemName: mac.battery == nil ? "desktopcomputer" : "laptopcomputer")
+                    .font(.system(size: 21, weight: .medium)).foregroundStyle(tone)
+                    .frame(width: 40, height: 40).background(tone.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(mac.name).font(.dash(19)).foregroundStyle(offline ? Ink.muted : Tint.text)
+                        .lineLimit(2).minimumScaleFactor(0.82)
+                    HStack(spacing: 7) {
+                        Text(SettingsView.ago(mac.written, now: now))
+                        if !offline {
+                            if let battery = mac.battery {
+                                Label(Say.percent(battery.level), systemImage: battery.onPower ? "battery.100.bolt" : "battery.50")
+                                    .foregroundStyle(!battery.onPower && battery.level < 0.2 ? Ink.amber : Ink.muted)
+                            }
+                            if let t = mac.system?.temperature {
+                                Label("\(Int(t.rounded()))°", systemImage: "thermometer.medium")
+                                    .foregroundStyle(t >= 85 ? Tint.down : t >= 70 ? Ink.amber : Ink.muted)
+                            }
+                        }
+                    }
+                    .font(.dash(12, .medium)).foregroundStyle(Ink.muted).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                if offline {
+                    Label(Words.t("Offline"), systemImage: "icloud.slash").foregroundStyle(Ink.muted)
+                } else {
+                    HStack(spacing: 7) {
+                        if working > 0 {
+                            Label("\(working)", systemImage: "gearshape.2.fill").foregroundStyle(Ink.sky)
+                                .accessibilityLabel(Words.t("%d working", working))
+                        }
+                        if waiting > 0 {
+                            Label("\(waiting)", systemImage: "hand.raised.fill")
+                                .foregroundStyle(Ink.amber).padding(.horizontal, 9).padding(.vertical, 6)
+                                .background(Ink.amber.opacity(0.13), in: Capsule())
+                                .accessibilityLabel(Words.t("%d waiting", waiting))
+                        }
+                    }
+                }
+            }
+            .font(.dash(14, .bold))
+            if !offline, let system = mac.system {
+                HStack(alignment: .bottom, spacing: 16) {
+                    metric(Words.t("CPU"), system.cpu, tone: Ink.mint)
+                    metric(Words.t("Memory"), system.memory, tone: Ink.sky)
+                    if system.cpuHistory.compactMap({ $0 }).count > 1 {
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(Words.t("CPU, 10 MIN")).font(.dash(11, .semibold)).foregroundStyle(Ink.muted)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                            PortraitTrend(values: system.cpuHistory).frame(height: roomy ? 49 : 35)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+        .padding(roomy ? 19 : 16).plate(offline ? .clear : Ink.sky)
+    }
+
+    private func metric(_ title: String, _ share: Double?, tone: Color) -> some View {
+        let fraction = min(1, max(0, share ?? 0))
+        let tint = fraction >= 0.9 ? Tint.down : fraction >= 0.7 ? Ink.amber : tone
+        return VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.dash(12, .semibold)).foregroundStyle(Ink.muted)
+            Text(share.map(Say.percent) ?? "—").font(.dash(roomy ? 31 : 26)).foregroundStyle(Tint.text)
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+            GeometryReader { g in
+                Capsule().fill(Ink.line).overlay(alignment: .leading) {
+                    Capsule().fill(tint).frame(width: g.size.width * fraction)
+                }
+            }.frame(height: 4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct PortraitTrend: View {
+    let values: [Double?]
+    var color = Ink.mint
+    var body: some View {
+        GeometryReader { g in
+            let points = values.enumerated().compactMap { i, v in
+                v.map { CGPoint(x: g.size.width * CGFloat(i) / CGFloat(max(1, values.count - 1)),
+                                y: g.size.height * (1 - min(1, max(0, $0)))) }
+            }
+            if let first = points.first, let last = points.last {
+                Path { path in
+                    path.move(to: first)
+                    path.addLines(points)
+                    path.addLine(to: CGPoint(x: last.x, y: g.size.height))
+                    path.addLine(to: CGPoint(x: first.x, y: g.size.height))
+                    path.closeSubpath()
+                }.fill(LinearGradient(colors: [color.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
+                Spark(values: values, color: color)
+            }
+        }
+    }
+}
+
+struct PortraitWork: View {
+    let snapshot: PhoneSnapshot
+    let now: Date
+
+    var body: some View {
+        let sessions = snapshot.sessions(at: now)
+        let states = ["waiting", "working", "done", "idle"]
+        let groups = Dictionary(grouping: sessions) { states.contains($0.session.state) ? $0.session.state : "idle" }
+        ScrollView {
+            VStack(spacing: 22) {
+                ForEach(states, id: \.self) { state in
+                    if let items = groups[state] {
+                        let tone = Ink.tone(state)
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                Image(systemName: symbol(state))
+                                Text(state == "waiting" ? Words.t("[portrait] Needs attention") : Say.state(state))
+                                Text("\(items.count)").font(.dash(13))
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(tone.opacity(0.12), in: Capsule())
+                            }
+                            .font(.dash(17)).foregroundStyle(tone).padding(.leading, 5)
+                            .accessibilityAddTraits(.isHeader)
+                            VStack(spacing: 0) {
+                                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                                    if index > 0 { Rectangle().fill(Ink.line).frame(height: 1).padding(.leading, 48) }
+                                    row(item.mac, item.session, tone: tone)
+                                }
+                            }
+                            .padding(.horizontal, 15).plate(tone)
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 6)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func symbol(_ state: String) -> String {
+        switch state {
+        case "waiting": "hand.raised.fill"
+        case "working": "waveform"
+        case "done": "checkmark.circle.fill"
+        default: "pause.circle.fill"
+        }
+    }
+
+    private func row(_ mac: String, _ session: WidgetFeed.Session, tone: Color) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: session.kind == "claude" ? "sparkles" : "terminal")
+                .font(.system(size: 17, weight: .semibold)).foregroundStyle(tone)
+                .frame(width: 36, height: 36).background(tone.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel(session.kind)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(session.name).font(.dash(18)).foregroundStyle(Tint.text)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(session.project.isEmpty ? mac : "\(mac) · \(session.project)")
+                    .font(.dash(14, .medium)).foregroundStyle(Ink.muted).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Text(Say.ago(session.since, now: now)).font(.dash(13, .semibold))
+                .foregroundStyle(session.state == "waiting" ? tone : Ink.muted).fixedSize()
+        }
+        .padding(.vertical, 17)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct PortraitPager: View {
+    @ObservedObject var model: PhoneModel
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 20) {
+            Button { model.step(-1) } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel(Words.t("Back"))
+            if count <= 10 {
+                HStack(spacing: 6) {
+                    ForEach(0..<count, id: \.self) { i in
+                        Capsule().fill(i == model.page ? Ink.mint : Ink.muted.opacity(0.35))
+                            .frame(width: i == model.page ? 20 : 6, height: 6)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(model.page + 1) / \(count)")
+            } else {
+                Text("\(model.page + 1) / \(count)").font(.dash(14))
+            }
+            Button { model.step(1) } label: {
+                Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel(Words.t("Next"))
+        }
+        .font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.muted)
+    }
+}
+
+struct PortraitLimits: View {
+    let snapshot: PhoneSnapshot
+    let now: Date
+
+    var body: some View {
+        let meters = snapshot.meters.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
+        ScrollView {
+            VStack(spacing: 12) {
+                ForEach(Array(meters.enumerated()), id: \.offset) { _, meter in
+                    VStack(alignment: .leading, spacing: 9) {
+                        MeterBar(meter: meter, now: now, size: 17)
+                        if let reset = meter.resetsAt, reset > now {
+                            let date = reset.formatted(.dateTime.locale(Words.locale).month().day().hour().minute())
+                            Label(Words.t("Resets %@", date), systemImage: "clock")
+                                .font(.dash(13, .medium)).foregroundStyle(Ink.muted)
+                        }
+                    }
+                    .padding(16).plate(Tint.level(meter.reading(at: now).level))
+                }
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
