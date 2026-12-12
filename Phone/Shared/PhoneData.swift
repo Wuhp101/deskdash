@@ -173,7 +173,7 @@ enum PhoneShared {
         guard let folder = folder() else { return nil }
         let accessing = folder.startAccessingSecurityScopedResource()
         defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
-        listFromCloud(folder)
+        bringDown(folder)
         let scan = RemoteFolder.scan(folder, ownID: nil)
         guard scan.listed else { return nil }
         var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).map { ($0.id, $0) },
@@ -187,8 +187,34 @@ enum PhoneShared {
                              downloading: scan.downloading, problems: scan.problems)
     }
 
+    /// Brings every Mac's file down from iCloud at once, so the scan after reads them from the iPhone: read one by
+    /// one, each file not yet here held the next back until its download ended, about a minute for three Macs. A folder
+    /// with no status file listed is first asked for its list. Waits at most 15 s, however many Macs.
+    private static func bringDown(_ folder: URL) {
+        func files() -> [URL] {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            return names.compactMap { name in
+                switch RemoteFolder.entry(name) {
+                case .status(let id)?, .placeholder(let id)?: folder.appendingPathComponent(RemoteFolder.fileName(id))
+                case nil: nil
+                }
+            }
+        }
+        var urls = files()
+        if urls.isEmpty {
+            listFromCloud(folder)
+            urls = files()
+        }
+        for url in urls { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
+        DispatchQueue.concurrentPerform(iterations: urls.count) { i in
+            let current = try? urls[i].resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+            if current == .current { return }
+            _ = try? RemoteFolder.contents(urls[i], wait: 15)
+        }
+    }
+
     /// Asks the iCloud Drive provider for the folder's current list, as the Files app does on opening it: a folder no
-    /// one has opened on this iPhone lists empty, or stale, until then. Waits at most 10 s.
+    /// one has opened on this iPhone lists empty until then. Waits at most 10 s.
     private static func listFromCloud(_ folder: URL) {
         let done = DispatchSemaphore(value: 0)
         let coordinator = NSFileCoordinator(filePresenter: nil)
