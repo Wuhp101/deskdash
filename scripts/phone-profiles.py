@@ -139,12 +139,19 @@ soon = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=30
 for ident in args.ids:
     name = f"deskdash {args.kind} {ident}"
     content = None
+    # A profile made before the App ID got iCloud stays "active" for a while without it: not that one.
+    kinds = {c["attributes"].get("capabilityType") for c in get_all(f"bundleIds/{bundle[ident]}/bundleIdCapabilities")}
+    icloud = "ICLOUD" in kinds
+    if os.environ.get("PHONE_PROFILES_DEBUG"):
+        print(ident, sorted(k or "" for k in kinds), file=sys.stderr)
     for p in get_all("profiles?" + q({"filter[name]": name, "include": "certificates,devices", "limit": 50})):
         a = p["attributes"]
         rel = p.get("relationships", {})
         has = lambda r: {x["id"] for x in rel.get(r, {}).get("data", [])}
         expires = datetime.datetime.fromisoformat(a["expirationDate"].replace("Z", "+00:00"))
-        if a["profileState"] == "ACTIVE" and expires > soon and cert in has("certificates") and set(devices) <= has("devices"):
+        current = not icloud or b"icloud-container-identifiers" in base64.b64decode(a["profileContent"])
+        if (a["profileState"] == "ACTIVE" and expires > soon and cert in has("certificates") and set(devices) <= has("devices")
+                and current):
             content = a["profileContent"]
         else:
             call("DELETE", f"profiles/{p['id']}")

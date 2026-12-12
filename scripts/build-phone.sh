@@ -161,7 +161,7 @@ sign() { # BUNDLE ID
   # iPhone's folder by themselves. Without one the app asks for a folder in Files, as before.
   icloud=""
   container=$(security cms -D -i "$1/embedded.mobileprovision" 2>/dev/null |
-    plutil -extract Entitlements.com\.apple\.developer\.icloud-container-identifiers.0 raw - 2>/dev/null || true)
+    plutil -extract 'Entitlements.com\.apple\.developer\.icloud-container-identifiers.0' raw - 2>/dev/null || true)
   case "$container" in
     iCloud.*)
       if $debug; then environment=Development; else environment=Production; fi
