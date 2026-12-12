@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>deskdash｜跨裝置體驗升級計畫</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f6f2;color:#172625;margin:0;font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif}main,header{width:min(1120px,92vw);margin:auto}header,nav,.bar,.line{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}header{padding:20px 0;border-bottom:1px solid #cdd5d1}header strong{font:800 24px system-ui;letter-spacing:-1px}a{color:#006354;text-underline-offset:4px}nav a{text-decoration:none;font-size:14px}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(33px,5vw,61px);line-height:1.2;letter-spacing:-.035em;margin:14px 0 18px}h2{font-size:clamp(24px,3vw,35px);line-height:1.28;margin:6px 0 18px}h3{font-size:19px;line-height:1.45;margin:6px 0 10px}p,li,figcaption{color:#445653}p+p{margin-top:10px}.k{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.09em;color:#006452}.lead{font-size:19px;max-width:800px}section{padding:42px 0;border-bottom:1px solid #cdd5d1}.hero{padding-bottom:24px;border:0}.grid,.duo,.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0}.duo{grid-template-columns:1fr 1fr}.photos{grid-template-columns:repeat(4,minmax(0,1fr))}article,details,figure{background:white;border:1px solid #dce2db;padding:20px;border-radius:18px}figure{padding:12px}img{display:block;width:100%;border-radius:9px}figcaption{font-size:14px;padding:10px 3px 4px}.photos img{height:315px;object-fit:contain;background:#080808}.demo{background:#0c181c;border:0;border-radius:26px;padding:clamp(16px,3vw,36px);color:#f6f8f6}.demo .k,.demo small{color:#93dfca}.demo p{color:#c3d4d6}button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;background:#223439;color:white;border:1px solid #456063;padding:6px 14px}button[aria-pressed=true]{background:#a7f0d7;color:#12221e;border-color:transparent}button:focus-visible,summary:focus-visible{outline:3px solid #e69526;outline-offset:4px}.demo nav{gap:6px;justify-content:flex-start}.demo-layout{display:grid;grid-template-columns:1.6fr 1fr;gap:28px;margin-top:28px}.panel{background:#14272d;border-radius:18px;overflow:hidden;padding:18px}.line{border-top:1px solid #34494e;padding:14px 0;line-height:1.45}.line:last-child{padding-bottom:2px}.line small{display:block;color:#a9c0c6}.pill{color:#a7f0d7;font-weight:600}.warn{color:#ffd078}.demo aside{align-self:center}.demo h3{font-size:23px}.demo aside button{margin-top:15px}.demo .bar{margin-bottom:18px}.demo .hint{font-size:13px;color:#afc3c4;margin-top:20px}details{margin:12px 0}summary{font-weight:700;cursor:pointer;font-size:18px}details p{margin-top:12px}code{font-size:14px;overflow-wrap:anywhere}.check{border-left:4px solid #158167;padding-left:14px;margin-top:14px}.note{background:#e4eee8;border-radius:14px;padding:18px}footer{padding:28px 0 60px;font-size:14px;color:#556560}ol,ul{padding-left:21px}li+li{margin-top:7px}
+@media(max-width:760px){.grid,.duo,.demo-layout{grid-template-columns:1fr}.photos{grid-template-columns:1fr 1fr;gap:9px}.photos img{height:260px}.photos figure{padding:6px}.demo-layout{gap:18px}.line{font-size:14px}.demo nav button{font-size:14px;padding:6px 10px}.hero{padding-top:28px}.lead{font-size:16px}section{padding:30px 0}}
+@media print{body{background:white;font-size:12px}.demo{color:#111;background:white;border:1px solid #bbb}.demo *{color:#111!important;background:white!important}nav,button{display:none!important}article,figure,details,.demo{break-inside:avoid}section{padding:16px 0}}
+</style>
+<header><strong>deskdash</strong><nav><a href="#try">情境試用</a><a href="#audit">畫面檢視</a><a href="#plan">開發順序</a><a href="#test">驗收</a></nav></header>
+<main>
+<section class="hero"><div class="k">PRODUCT REVIEW　/　2026.12.13　/　升級提案</div>
+<h1>哪台 Mac 需要我？<br>看一眼，就知道下一步。</h1>
+<p class="lead">讓小螢幕負責提醒，Mac 負責管理，iPhone 負責追蹤。先把「資料有多新、更新到哪裡、誰在等我」說清楚，再加入更多資訊。</p></section>
+<section id="try" class="demo"><div class="bar"><div class="k">01　概念試用 · 虛構資料</div><nav id="choices"><button aria-pressed="true">平常</button><button>等你處理</button><button>資料過期</button><button>更新失敗</button></nav></div>
+<div class="demo-layout" aria-live="polite"><div class="panel"><div class="bar"><b>我的 Mac</b><small id="count"></small></div><div id="rows"></div></div><aside><small id="tag"></small><h3 id="title"></h3><p id="body"></p><button id="action"></button><p id="detail" class="hint" hidden></p></aside></div>
+<p class="hint">切換情境，試按右側動作。這裡只示範資訊和導覽，不連線、不讀取裝置、不會安裝更新。</p></section>
+<section id="audit"><div class="k">02　現況檢視</div><h2>同一件事，三個使用距離</h2>
+<div class="grid"><article><div class="k">遠看　/　5 吋儀表板</div><h3>先看到異常，再看細節</h3><p>保留大字、黑底、低頻更新。每頁只突出一項異常。時鐘留在原位，重要提醒占用固定區域，避免整頁突然換掉。</p></article>
+<article><div class="k">桌前　/　Mac 主程式</div><h3>把選配與故障分開</h3><p>未選照片和天氣地點屬於選配。只有已開啟卻無法使用的功能才列入「需要處理」。把版本、服務、權限和復原集中在裝置詳細資料。</p></article>
+<article><div class="k">手持　/　iPhone</div><h3>點到哪裡，就打開哪裡</h3><p>卡片開啟單機，等待數字開啟工作清單，額度開啟對應方案。使用者主動查看時暫停輪播，提供清楚的返回及繼續按鈕。</p></article></div>
+<h3>儀表板與 Mac 小工具</h3>
+<div class="grid"><figure><img src="../clock.png" alt="時鐘示範"><figcaption>時鐘層級清楚。底部數字密集，保留異常值和單位，其餘留在系統頁。</figcaption></figure>
+<figure><img src="../system.png" alt="四格系統資訊"><figcaption>四張圖的重要性相近。溫度或容量異常時，加文字和符號說明哪個值需要注意。</figcaption></figure>
+<figure><img src="../limits.png" alt="方案額度示範"><figcaption>大百分比值得保留。統一寫「剩餘」或「已用」，顯示重設時間，預測值加「預估」。</figcaption></figure></div>
+<figure><img src="../widgets/widget-limits.png" alt="不同尺寸額度小工具"><figcaption>小尺寸優先顯示最緊的額度，中尺寸並排兩個常用方案，大尺寸才增加趨勢。點擊後保留原本的方案與時間範圍。</figcaption></figure>
+<h3 style="margin-top:28px">Mac 設定介面</h3><div class="grid">
+<figure><img src="tab-zh-overview.png" alt="Mac 總覽示範"><figcaption>總覽可把背景服務異常與尚未選配的項目分成兩組。錯誤旁直接提供修復入口。</figcaption></figure>
+<figure><img src="tab-zh-pages.png" alt="輪播頁面示範"><figcaption>保留縮圖排序。將股票代號移到資料來源，讓這頁專注於選頁、順序、預覽與秒數。</figcaption></figure>
+<figure><img src="tab-zh-iphone.png" alt="Mac 管理 iPhone 示範"><figcaption>「尚未讀取」仍提示手選資料夾。依自動容器、舊資料夾和示範模式分別提示，優先顯示上次讀取和設定同步結果。</figcaption></figure></div>
+<h3>iPhone 與鎖定畫面</h3><div class="photos">
+<figure><img src="overview.png" alt="手機總覽"><figcaption>總覽的四張卡片目前共用翻頁手勢。三台時最後一格留白，可讓有警示的裝置占滿首列，其餘兩台並排。</figcaption></figure>
+<figure><img src="sessions.png" alt="工作列表"><figcaption>等待、進行、完成混在一頁。將等待置頂，標出哪台、等多久、上次回報時間，點選後顯示詳情。</figcaption></figure>
+<figure><img src="machine.png" alt="單機詳細頁"><figcaption>單機頁有清楚的大數字。把等待工作移到 CPU 圖上方，補上趨勢時間範圍；過期資料顯示最後一次讀值。</figcaption></figure>
+<figure><img src="widgets.png" alt="主畫面與鎖定畫面小工具"><figcaption>既有六種尺寸。保留圓形計數，矩形可選最低額度，單行顯示狀態和資料時間。鎖定時預設隱藏工作名稱。</figcaption></figure>
+</div>
+<p class="note">檢視依據包括專案的儀表板示範圖、Mac 設定離屏渲染、iPhone 17 Pro 模擬器示範模式及程式碼。Mac 側欄黑塊、灰色開關是離屏渲染限制。橫向待機、夜間、VoiceOver、真機鎖定畫面仍待實測。這份計畫沒有使用真實工作紀錄。</p>
+</section>
+<section id="plan"><div class="k">03　建議開發順序</div><h2>先讓狀態可信，再縮短操作路徑</h2>
+<p>每個階段可拆成一天內的工作。下列天數為開發估算，不含等待 Apple 公證、使用者驗收或 TestFlight 審核的時間。</p>
+<details open><summary>第一階段　自動更新與資料可信度 · 3 天</summary>
+<p>第 1 天先完成舊機移轉，驗證一台儀表板、一台小工具及一台全新安裝。現有舊版沒有更新程式，先透過既有授權管道安裝一次。新版由登入服務啟用，尊重使用者暫停設定。私人 iCloud 通道只適合同帳號裝置。公開版另需設計由發布者管理的簽章版本清單及下載位置。</p>
+<p>第 2 天整合 Mac「總覽 → 裝置 → 詳細資料」。每列分開顯示裝置最後寫入、目前執行版本、目標版本及最近一次安裝結果。缺少回報時標「尚未確認」，舊的成功紀錄不能覆蓋後續失敗。版本號和診斷明細放在第二層。</p>
+<p>第 3 天加入來源識別。轉寫保留原始時間，另記直接寫入或代轉；舊檔顯示「來源未知」。在使用自動 iCloud 容器時，「其他 Mac」清單與 iPhone 設定採一致的資料來源說明。檢查暫停、離線、iCloud 延遲、權限待允許及回復舊版。</p>
+<p class="check">驗收目標：第二次發布後，三台已啟用的 Mac 在下一次成功檢查後顯示實際執行版本。工作中的視窗不搶焦點。關閉代轉來源後，另外兩台各自持續送出至少兩次新時間戳記。</p></details>
+<details open><summary>第二階段　iPhone 導覽與小工具 · 4 天</summary>
+<p>第 1 天建立共用目的地，涵蓋總覽、裝置、等待工作、方案額度與 Token。第 2 天讓手持模式支援點卡片、左右滑動、頁碼與暫停，橫放待機保留大時鐘和左右點按。主動查看工作時，新提醒先以橫幅呈現。</p>
+<p>第 3 天將固定小工具改為可選 Mac、內容及是否隱藏私密資訊。第 4 天補齊三種鎖定畫面和三種主畫面尺寸的連結，測試冷啟動、已開啟、裝置被隱藏或已移除。失效連結返回總覽並說明原因，不顯示其他裝置的資料。</p>
+<p class="check">驗收目標：從總覽到指定等待清單只需一次點按。六種尺寸在冷、熱啟動都能進入預期畫面。離線的舊快照仍有時間標示，不顯示「剛剛」。</p></details>
+<details open><summary>第三階段　桌面可讀性與共用設定 · 3 天</summary>
+<p>第 1 天試做 1280 × 720 的時鐘和額度頁，主要文字至少 60 pt，底部 60 pt 保留給代理狀態。第 2 天重新整理總覽與設定側欄，區分「需要處理、正常、可選功能」，裝置頁保留手動檢查及暫停。</p>
+<p>第 3 天在兩端顯示共用設定最後修改時間和來源。沿用整份設定較新者優先，若編輯中收到新版本，先保留草稿並提供比較，避免直接覆蓋。Mac 不因新增提示而保持喚醒或發出聲音。</p>
+<p class="check">驗收目標：在實際閱讀距離，5 秒內說出最需要注意的裝置和原因。未選配功能不亮警示。以相同負載比較 60 秒 CPU 使用量，確認沒有新增持續動畫或高頻輪詢。</p></details>
+<details open><summary>第四階段　選配資訊與 TestFlight · 3 天</summary>
+<p>依序處理選配天氣、行情與上線前測試。預設關閉，地點與代號沿用使用者選擇。斷線時保留時間與來源，行情標明延遲。共用設定只同步選項，不同步授權資料。完成多語與無障礙回歸後，再由帳號持有人建立 App 紀錄、簽章及上傳。</p>
+<p class="check">驗收目標：未啟用時沒有新增網路請求；開啟後即使服務失敗也不遮住裝置與工作提醒。所有實機阻斷問題結案後才進 TestFlight。</p></details>
+</section>
+<section id="test"><div class="k">04　測試與交付</div><h2>用六個任務驗收</h2>
+<div class="duo"><article><h3>裝置與可靠性</h3><ol><li>只有一台 Mac 暫停更新，其餘兩台繼續。重新登入後暫停仍有效。</li><li>讓筆電睡眠，再喚醒。沿用一般 5 分鐘、低頻 7 分鐘的狀態門檻，區分「尚在讀取」及「未收到新資料」。</li><li>模擬映像檔未到、雜湊不符及新版啟動失敗，分別顯示等待、拒絕安裝和回復結果。檢查原設定與歷史。</li></ol></article>
+<article><h3>互動與無障礙</h3><ol start="4"><li>以 1、3、4、6 台裝置測試排序、長名稱及沒有工作時的畫面。閱讀期間避免自動換位。</li><li>在繁中、英文、日文，以大字級、VoiceOver、減少動態效果與夜間模式檢查。主要觸控範圍至少 44 × 44 pt，狀態同時有圖示、文字和顏色。</li><li>在鎖定時收到工作提醒，確認名稱隱藏。解鎖後能開到正確工作，返回原畫面後輪播狀態保留。</li></ol></article></div>
+<p class="note">第一版交付物為三台 Mac 的更新紀錄、裝置頁正常與異常畫面，以及一段由小工具進入等待清單的真機操作。先找 3 位未看過操作說明的人試用，記錄首次成功時間、誤點與求助次數。以上均為驗收設計，尚未進行使用者測試。</p>
+</section>
+<footer>deskdash · 設計提案與示範資料　／　程式檢視範圍：MacsTab、PhoneTab、SettingsWindow、PhoneApp、Phone/Widgets、RemoteStatus、Updater。</footer></main>
+<script>
+const cases=[
+['3 台都在線','狀態正常','Studio Mac','剛剛回報，已執行最新版本。下次在背景檢查，不需要打開設定。','查看同步資訊','最後寫入 10:20，手機讀取 10:21。更新檢查與資料同步各自計時。','已更新','剛剛'],
+['2 項工作等你','優先處理','Studio Mac 有 2 項工作','最久一項已等待 8 分鐘。點選等待數就能打開這台 Mac 的工作清單。','查看 2 項工作','設計稿確認 · 8 分鐘前　／　測試結果待確認 · 2 分鐘前。返回時仍選取 Studio Mac。','2 項等待','剛剛'],
+['2 台在線 · 1 台待確認','資料狀態','Studio Mac 已有 18 分鐘沒回報','上一次讀到的數值已過期。可能正在休眠，也可能是 iCloud 同步延遲。','查看最後一次回報','最後寫入 10:03，手機讀取 10:21。上次 CPU 42%，目前負載未知。請勿用舊值觸發新警報。','資料過期','18 分鐘前'],
+['3 台在線 · 1 台需處理','更新狀態','Studio Mac 已回復舊版','新版啟動後未通過檢查。原本的版本仍在運作，這次發布不會反覆重試。','查看復原紀錄','10:17 驗證完成 → 10:18 啟動失敗 → 10:19 恢復 A 版。等待下一個已修正的版本。','已回復舊版','1 分鐘前']];
+const el=id=>document.getElementById(id);
+function show(i){const c=cases[i];['count','tag','title','body','action','detail'].forEach((k,j)=>el(k).textContent=c[j]);el('detail').hidden=true;el('action').setAttribute('aria-expanded',false);
+el('rows').innerHTML=[[c[2].split(' 有')[0].split(' 已')[0],c[7],c[6]],['Mac mini','30 秒前','已更新'],['MacBook Air','3 分鐘前','已更新']].map(([n,t,s],j)=>'<div class="line"><div>'+n+'<small>最後回報　'+t+'</small></div><span class="pill '+(i&&j===0?'warn':'')+'">'+s+'</span></div>').join('');
+document.querySelectorAll('#choices button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
+document.querySelectorAll('#choices button').forEach((b,i)=>b.onclick=()=>show(i));el('action').onclick=()=>{el('detail').hidden=!el('detail').hidden;el('action').setAttribute('aria-expanded',!el('detail').hidden)};show(0)
+</script></html>
