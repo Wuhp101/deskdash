@@ -29,7 +29,7 @@ struct SettingsView: View {
         ("pages", t("Pages")), ("boards", t("Boards")),
         ("weather", t("Clock & Weather")), ("photos", t("Photos")), ("agents", t("Agents")), ("meters", t("Limits")),
         ("tokens", t("Tokens")),
-        ("macs", t("Macs")), ("general", t("General")),
+        ("macs", t("Macs")), ("iphone", t("iPhone")), ("general", t("General")),
     ] }
 
     static var sections: [SettingsSection] { [
@@ -37,7 +37,7 @@ struct SettingsView: View {
         SettingsSection(id: "widgets", title: t("Widgets"), symbol: "rectangle.3.group", tabs: ["pages", "boards"]),
         SettingsSection(id: "sources", title: t("Sources"), symbol: "antenna.radiowaves.left.and.right",
                         tabs: ["weather", "photos", "agents", "meters", "tokens"]),
-        SettingsSection(id: "macs", title: t("Other Macs"), symbol: "laptopcomputer", tabs: ["macs"]),
+        SettingsSection(id: "macs", title: t("Other Macs"), symbol: "laptopcomputer", tabs: ["macs", "iphone"]),
         SettingsSection(id: "general", title: t("General"), symbol: "gearshape", tabs: ["general"]),
     ] }
 
@@ -95,6 +95,7 @@ struct SectionView: View {
                 case "tokens": TokensTab(model: model)
                 case "boards": BoardsTab()
                 case "macs": MacsTab(model: model)
+                case "iphone": PhoneTab(model: model)
                 default: PagesTab(model: model)
                 }
             }

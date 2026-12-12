@@ -1,0 +1,215 @@
+import SwiftUI
+
+// The iPhone tab (Other Macs › iPhone): the settings the iPhone app reads from the shared folder, as settings/phone.json
+// (Sources/deskdash/PhoneSettings.swift, docs/iphone.md). The iPhone changes the same file from its own settings; the
+// newer change wins, whole. Also when the iPhone last read the folder (settings/phone-seen.json).
+
+/// The shared settings as last read from the folder, and this tab's changes, written straight back.
+final class PhoneSettingsStore: ObservableObject {
+    @Published var settings = PhoneSettings()
+    @Published var seen: PhoneSeen?
+    @Published var macs: [RemoteStatus] = []
+    @Published var read: Date?
+    @Published var error: String?
+    private var folder: URL?
+
+    /// Reads `path` off the main thread (iCloud may make a read wait while it brings a file down).
+    func load(_ path: String) {
+        guard !path.isEmpty else {
+            (folder, read) = (nil, nil)
+            return
+        }
+        let url = URL(fileURLWithPath: RemoteFolder.expand(path), isDirectory: true)
+        folder = url
+        DispatchQueue.global(qos: .utility).async {
+            let settings = PhoneSettings.read(from: url)
+            let seen = PhoneSeen.read(from: url)
+            let scan = RemoteFolder.scan(url, ownID: nil)
+            DispatchQueue.main.async {
+                guard self.folder == url else { return }
+                // Kept when newer: a change made here a moment ago may not be back from the folder yet.
+                self.settings = PhoneSettings.newer(self.settings, settings) ?? PhoneSettings()
+                (self.seen, self.macs, self.read) = (seen, scan.macs, Date())
+            }
+        }
+    }
+
+    /// A change made here: written into the folder at once, for the iPhone's next read.
+    func change(by name: String, _ edit: (inout PhoneSettings) -> Void) {
+        guard let folder else { return }
+        var s = settings
+        edit(&s)
+        s.changed = Date()
+        s.changedBy = name
+        settings = s
+        do {
+            try s.write(to: folder)
+            error = nil
+        } catch {
+            self.error = t("Could not write the iPhone's settings into the folder: %@", error.localizedDescription)
+        }
+    }
+}
+
+struct PhoneTab: View {
+    @ObservedObject var model: SettingsModel
+    @StateObject private var store = PhoneSettingsStore()
+
+    private var folder: String { model.config.value("share", "folder") as? String ?? "" }
+    private var name: String {
+        let set = model.config.value("share", "name") as? String ?? ""
+        return set.isEmpty ? MacsTab.computerName : set
+    }
+
+    var body: some View {
+        Form {
+            if folder.isEmpty {
+                Section { Note(t("Choose the shared folder in the Macs tab first: the iPhone reads the same folder.")) }
+            } else {
+                status
+                pages
+                display
+                macs
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { store.load(folder) }
+        .onChange(of: folder) { _, new in store.load(new) }
+    }
+
+    private var status: some View {
+        Section(t("iPhone")) {
+            let now = Date()
+            if let seen = store.seen {
+                LabeledContent(t("Last read the folder")) {
+                    Text(t("%@ · %d Macs", MacsTab.ago(seen.read, now), seen.macs))
+                        .foregroundStyle(now.timeIntervalSince(seen.read) < 900 ? .green : .secondary)
+                }
+            } else if store.read != nil {
+                Note(t("No iPhone has read this folder yet. On the iPhone: deskdash › Choose the deskdash folder › iCloud Drive › deskdash."))
+            }
+            if store.settings.changed > .distantPast {
+                LabeledContent(t("Last changed")) {
+                    Text("\(MacsTab.ago(store.settings.changed, now)) · \(store.settings.changedBy)")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let error = store.error { Note(error) }
+            HStack {
+                Note(t("The same settings are on the iPhone (the gear): a change on either side reaches the other at its next read, the later change winning."))
+                Spacer()
+                Button(t("Look again")) { store.load(folder) }
+            }
+        }
+    }
+
+    private var pages: some View {
+        Section(t("Pages")) {
+            let ordered = store.settings.ordered
+            ForEach(Array(ordered.enumerated()), id: \.element) { i, page in
+                HStack {
+                    Toggle(PhoneSettings.name(page), isOn: Binding(
+                        get: { !store.settings.off.contains(page) },
+                        set: { on in change { s in
+                            s.off.removeAll { $0 == page }
+                            if !on { s.off.append(page) }
+                        } }))
+                    Spacer()
+                    Button { move(page, by: -1) } label: { Image(systemName: "chevron.up") }
+                        .buttonStyle(.borderless).disabled(i == 0)
+                        .accessibilityLabel(t("Earlier"))
+                    Button { move(page, by: 1) } label: { Image(systemName: "chevron.down") }
+                        .buttonStyle(.borderless).disabled(i == ordered.count - 1)
+                        .accessibilityLabel(t("Later"))
+                }
+            }
+            Note(t("A page with nothing to show is skipped."))
+        }
+    }
+
+    private var display: some View {
+        Section(t("Display")) {
+            Toggle(t("Turn pages by themselves"), isOn: binding(\.turns))
+            Picker(t("Each page"), selection: binding(\.seconds)) {
+                ForEach([8.0, 10, 15, 20, 30, 60], id: \.self) { Text(t("%d seconds", Int($0))).tag($0) }
+                if ![8.0, 10, 15, 20, 30, 60].contains(store.settings.seconds) {
+                    Text(t("%d seconds", Int(store.settings.seconds))).tag(store.settings.seconds)
+                }
+            }
+            .disabled(!store.settings.turns)
+            Toggle(t("Keep the screen on"), isOn: binding(\.keepAwake))
+            Toggle(t("A sound when a session needs you"), isOn: binding(\.sound))
+            Toggle(t("Dim at night"), isOn: Binding(get: { !store.settings.night.isEmpty },
+                                                    set: { on in change { $0.night = on ? quietOrDefault : "" } }))
+            if let (from, to) = PhoneSettings.window(store.settings.night) {
+                HStack {
+                    DatePicker(t("From"), selection: nightEnd(from, start: true), displayedComponents: .hourAndMinute)
+                    DatePicker(t("Until"), selection: nightEnd(to, start: false), displayedComponents: .hourAndMinute)
+                }
+                if let quiet = quiet, quiet != store.settings.night {
+                    Button(t("Use this Mac's quiet hours (%@)", quiet)) { change { $0.night = quiet } }
+                }
+            }
+            Picker(t("Language"), selection: binding(\.language)) {
+                Text(t("The iPhone's")).tag("")
+                ForEach(Words.available, id: \.self) { Text(Words.name(of: $0)).tag($0) }
+            }
+        }
+    }
+
+    private var macs: some View {
+        Section(t("Macs on the iPhone")) {
+            let macs = store.macs.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            ForEach(macs, id: \.id) { mac in
+                Toggle(mac.name, isOn: Binding(
+                    get: { !store.settings.hidden.contains(mac.id) },
+                    set: { on in change { s in
+                        s.hidden.removeAll { $0 == mac.id }
+                        if !on { s.hidden.append(mac.id) }
+                    } }))
+            }
+            if macs.isEmpty { Note(t("No Mac has written here yet. A Mac writes within a minute of its folder being set.")) }
+            Note(t("A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others."))
+        }
+    }
+
+    // MARK: helpers
+
+    private func change(_ edit: (inout PhoneSettings) -> Void) { store.change(by: name, edit) }
+
+    private func binding<T>(_ key: WritableKeyPath<PhoneSettings, T>) -> Binding<T> {
+        Binding(get: { store.settings[keyPath: key] }, set: { value in change { $0[keyPath: key] = value } })
+    }
+
+    private func move(_ page: String, by step: Int) {
+        change { s in
+            var order = s.ordered
+            guard let i = order.firstIndex(of: page), order.indices.contains(i + step) else { return }
+            order.swapAt(i, i + step)
+            s.order = order
+        }
+    }
+
+    /// This Mac's quiet hours (config `schedule.quiet`), when it has some in the same shape.
+    private var quiet: String? {
+        let q = (model.config.value("schedule", "quiet") as? String ?? "").replacingOccurrences(of: " ", with: "")
+        return PhoneSettings.window(q) == nil ? nil : q
+    }
+
+    private var quietOrDefault: String { quiet ?? "22:00-07:00" }
+
+    /// One end of the night hours as a time of day today, for a picker.
+    private func nightEnd(_ minutes: Int, start: Bool) -> Binding<Date> {
+        Binding(get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(minutes) * 60) },
+                set: { date in
+                    let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                    let picked = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+                    change { s in
+                        guard let (from, to) = PhoneSettings.window(s.night) else { return }
+                        let other = start ? to : from
+                        let kept = String(format: "%02d:%02d", other / 60, other % 60)
+                        s.night = start ? "\(picked)-\(kept)" : "\(kept)-\(picked)"
+                    }
+                })
+    }
+}

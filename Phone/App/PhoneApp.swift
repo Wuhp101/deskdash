@@ -66,14 +66,8 @@ final class PhoneModel: ObservableObject {
     @Published var alert: Alert?
     /// Whether this iPhone reads the folder right now.
     @Published private(set) var reading = false
-    /// A short sound with an alert, while the app shows (the ring/silent switch silences it).
-    @Published var sound: Bool { didSet { PhoneShared.defaults.set(sound, forKey: "alertSound") } }
-    /// Turn the pages by themselves, every `pageSeconds`.
-    @Published var turns: Bool { didSet { PhoneShared.defaults.set(!turns, forKey: "holdPage") } }
-    @Published var keepAwake: Bool {
-        didSet { PhoneShared.defaults.set(!keepAwake, forKey: "letSleep"); applyAwake() }
-    }
-    let pageSeconds: TimeInterval = 15
+    /// The settings shared with the Macs (settings/phone.json in the folder; Sources/deskdash/PhoneSettings.swift).
+    @Published private(set) var settings: PhoneSettings
 
     private var timer: Timer?
     /// What has already called for the person: each waiting session and each tight meter, so each calls once.
@@ -83,9 +77,8 @@ final class PhoneModel: ObservableObject {
     private var lastWidgetPresence: [String] = []
 
     init() {
-        turns = !PhoneShared.defaults.bool(forKey: "holdPage")
-        keepAwake = !PhoneShared.defaults.bool(forKey: "letSleep")
-        sound = PhoneShared.defaults.bool(forKey: "alertSound")
+        settings = PhoneShared.settings
+        Words.use(settings.language)
         PhoneSnapshot.judgesAtRead = true
         if ProcessInfo.processInfo.arguments.contains("-demo") {
             PhoneShared.demo = true
@@ -95,6 +88,31 @@ final class PhoneModel: ObservableObject {
     }
 
     var hasSource: Bool { PhoneShared.demo || PhoneShared.hasFolder }
+
+    /// A change made here: kept, written into the folder for the Macs, and applied.
+    func change(_ edit: (inout PhoneSettings) -> Void) {
+        apply(PhoneShared.change(edit))
+    }
+
+    /// A binding to one setting, for the settings' controls.
+    func binding<T>(_ key: WritableKeyPath<PhoneSettings, T>) -> Binding<T> {
+        Binding(get: { self.settings[keyPath: key] }, set: { value in self.change { $0[keyPath: key] = value } })
+    }
+
+    private func apply(_ s: PhoneSettings) {
+        guard s != settings else { return }
+        let language = s.language != settings.language
+        settings = s
+        if language {
+            Words.use(s.language)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        applyAwake()
+        page = min(page, max(0, pages.count - 1))
+    }
+
+    /// Whether the display dims now (the night hours).
+    var night: Bool { settings.isNight(at: now) }
 
     // MARK: running
 
@@ -114,12 +132,14 @@ final class PhoneModel: ObservableObject {
         PhoneAppDelegate.schedule()
     }
 
-    private func applyAwake() { UIApplication.shared.isIdleTimerDisabled = keepAwake && hasSource }
+    private func applyAwake() { UIApplication.shared.isIdleTimerDisabled = settings.keepAwake && hasSource }
 
     private func tick() {
         now = Date()
         if let alert, now >= alert.until { self.alert = nil }
-        if turns, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= pageSeconds { step(1, user: false) }
+        if settings.turns, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= settings.seconds {
+            step(1, user: false)
+        }
         // Every 15 s; every 3 s while files are still coming down from iCloud.
         let every: TimeInterval = (snapshot?.downloading?.isEmpty == false) ? 3 : 15
         if now.timeIntervalSince(lastRead) >= every { refresh() }
@@ -152,6 +172,7 @@ final class PhoneModel: ObservableObject {
                 if let fresh {
                     model.snapshot = fresh
                     model.problem = nil
+                    model.apply(PhoneShared.settings)
                     model.reloadWidgets(fresh)
                     model.callForAttention(fresh)
                 } else {
@@ -194,7 +215,7 @@ final class PhoneModel: ObservableObject {
             page = i
             lastTurn = now.addingTimeInterval(45)
         }
-        if sound { AudioServicesPlaySystemSound(kind == .waiting ? 1007 : 1013) }
+        if settings.sound { AudioServicesPlaySystemSound(kind == .waiting ? 1007 : 1013) }
     }
 
     struct Alert: Equatable {
@@ -237,16 +258,23 @@ final class PhoneModel: ObservableObject {
 
     // MARK: pages
 
-    /// The display's pages: every Mac together, the sessions, the plan limits, the tokens, then each Mac on its own.
+    /// The display's pages, in the order the settings give, the ones with nothing to show left out: every Mac
+    /// together, the sessions, the plan limits, the tokens, each Mac on its own. Every Mac together when all are off.
     var pages: [DisplayPage] {
         guard let snapshot else { return [] }
-        let macs = snapshot.shown(at: now)
-        var out: [DisplayPage] = [.overview]
-        if !snapshot.sessions(at: now).isEmpty { out.append(.agents) }
-        if !snapshot.meters.isEmpty { out.append(.limits) }
-        if snapshot.tokens(at: now).week > 0 { out.append(.tokens) }
-        out += macs.filter { !snapshot.offline($0, at: now) && $0.system != nil }.map { .mac($0.id) }
-        return out
+        var out: [DisplayPage] = []
+        for page in settings.shown {
+            switch page {
+            case "overview": out.append(.overview)
+            case "agents": if !snapshot.sessions(at: now).isEmpty { out.append(.agents) }
+            case "limits": if !snapshot.meters.isEmpty { out.append(.limits) }
+            case "tokens": if snapshot.tokens(at: now).week > 0 { out.append(.tokens) }
+            case "macs":
+                out += snapshot.shown(at: now).filter { !snapshot.offline($0, at: now) && $0.system != nil }.map { .mac($0.id) }
+            default: break
+            }
+        }
+        return out.isEmpty ? [.overview] : out
     }
 }
 
@@ -267,7 +295,13 @@ struct RootView: View {
             if ProcessInfo.processInfo.arguments.contains("-gallery") {
                 WidgetGallery(snapshot: model.snapshot, now: model.now)
             } else if model.hasSource {
-                DisplayView(model: model)
+                // At night grey first, then red (below), so every color keeps its brightness in red, as StandBy does.
+                DisplayView(model: model).grayscale(model.night ? 1 : 0)
+                if model.night {
+                    // As StandBy at night: everything red and dim, by multiplying, so nothing moves.
+                    Color(red: 1, green: 0.16, blue: 0.1).blendMode(.multiply).ignoresSafeArea().allowsHitTesting(false)
+                    Color.black.opacity(0.35).ignoresSafeArea().allowsHitTesting(false)
+                }
                 if let alert = model.alert, Int(model.now.timeIntervalSince1970) % 2 == 0 {
                     RoundedRectangle(cornerRadius: 44).strokeBorder(alert.color, lineWidth: 8)
                         .ignoresSafeArea().allowsHitTesting(false)
@@ -571,29 +605,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                source
+                if !PhoneShared.demo, PhoneShared.hasFolder { status }
+                display
                 Section {
-                    LabeledContent(Words.t("Folder"), value: PhoneShared.demo ? Words.t("Sample Macs")
-                                   : PhoneShared.folderName ?? Words.t("None"))
-                    Button(Words.t("Choose the deskdash folder")) {
-                        model.showSettings = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.pickingFolder = true }
-                    }
-                    if PhoneShared.demo {
-                        Button(Words.t("Stop showing sample Macs")) { model.stopDemo() }
+                    NavigationLink(Words.t("Pages")) { PagesSettings(model: model) }
+                    NavigationLink(Words.t("Macs")) { MacsSettings(model: model) }
+                    Picker(Words.t("Language"), selection: model.binding(\.language)) {
+                        Text(Words.t("The iPhone's")).tag("")
+                        ForEach(Words.available, id: \.self) { Text(Words.name(of: $0)).tag($0) }
                     }
                 } header: {
-                    Text(Words.t("Where the Macs write"))
-                } footer: {
-                    Text(Words.t("In Files: iCloud Drive › deskdash, then Open."))
-                }
-                Section {
-                    Toggle(Words.t("Turn pages by themselves"), isOn: $model.turns)
-                    Toggle(Words.t("Keep the screen on"), isOn: $model.keepAwake)
-                    Toggle(Words.t("A sound when a session needs you"), isOn: $model.sound)
-                } header: {
-                    Text(Words.t("Display"))
-                } footer: {
-                    Text(Words.t("For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page."))
+                    Text(Words.t("What it shows"))
                 }
                 Section {
                     Text(Words.t("Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large."))
@@ -605,6 +628,154 @@ struct SettingsView: View {
             .toolbar { Button(Words.t("Done")) { model.showSettings = false } }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var source: some View {
+        Section {
+            LabeledContent(Words.t("Folder"), value: PhoneShared.demo ? Words.t("Sample Macs")
+                           : PhoneShared.folderName ?? Words.t("None"))
+            Button(Words.t("Choose the deskdash folder")) {
+                model.showSettings = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.pickingFolder = true }
+            }
+            if PhoneShared.demo {
+                Button(Words.t("Stop showing sample Macs")) { model.stopDemo() }
+            }
+        } header: {
+            Text(Words.t("Where the Macs write"))
+        } footer: {
+            Text(Words.t("In Files: iCloud Drive › deskdash, then Open."))
+        }
+    }
+
+    /// When the folder was last read and what each Mac's file said, as the investigation of a slow start needed.
+    private var status: some View {
+        Section {
+            if let s = model.snapshot {
+                LabeledContent(Words.t("Last read"), value: Self.ago(s.written, now: model.now))
+                ForEach(s.macs.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }, id: \.id) { mac in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(mac.name).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(s.offline(mac, at: model.now) ? "\(Words.t("Offline")) · \(Self.ago(mac.written, now: model.now))"
+                             : Words.t("Wrote %@", Self.ago(mac.written, now: model.now)))
+                            .font(.footnote).foregroundStyle(s.offline(mac, at: model.now) ? Tint.secondary : Tint.up)
+                    }
+                }
+                if let n = s.downloading?.count, n > 0 {
+                    LabeledContent(Words.t("Coming from iCloud"), value: "\(n)")
+                }
+                ForEach((s.problems ?? [:]).keys.sorted(), id: \.self) { file in
+                    LabeledContent(file, value: s.problems?[file] ?? "")
+                }
+            } else {
+                Text(model.problem ?? Words.t("Reading the folder…"))
+            }
+        } header: {
+            Text(Words.t("Data"))
+        } footer: {
+            Text(Words.t("For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded."))
+        }
+    }
+
+    /// "Just now" for the last 10 s (and for a time a moment ahead of the clock), else "2 min ago".
+    static func ago(_ date: Date, now: Date) -> String {
+        now.timeIntervalSince(date) < 10 ? Words.t("Just now") : Say.ago(date, now: now)
+    }
+
+    private var display: some View {
+        Section {
+            Toggle(Words.t("Turn pages by themselves"), isOn: model.binding(\.turns))
+            if model.settings.turns {
+                Picker(Words.t("Each page"), selection: model.binding(\.seconds)) {
+                    ForEach([8.0, 10, 15, 20, 30, 60], id: \.self) { Text(Words.t("%d seconds", Int($0))).tag($0) }
+                    if ![8.0, 10, 15, 20, 30, 60].contains(model.settings.seconds) {
+                        Text(Words.t("%d seconds", Int(model.settings.seconds))).tag(model.settings.seconds)
+                    }
+                }
+            }
+            Toggle(Words.t("Keep the screen on"), isOn: model.binding(\.keepAwake))
+            Toggle(Words.t("A sound when a session needs you"), isOn: model.binding(\.sound))
+            Toggle(Words.t("Dim at night"), isOn: Binding(get: { !model.settings.night.isEmpty },
+                                                          set: { on in model.change { $0.night = on ? "22:00-07:00" : "" } }))
+            if let (from, to) = PhoneSettings.window(model.settings.night) {
+                DatePicker(Words.t("From"), selection: nightEnd(from, start: true), displayedComponents: .hourAndMinute)
+                DatePicker(Words.t("Until"), selection: nightEnd(to, start: false), displayedComponents: .hourAndMinute)
+            }
+        } header: {
+            Text(Words.t("Display"))
+        } footer: {
+            Text(Words.t("For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does."))
+        }
+    }
+
+    /// One end of the night hours as a time of day today, for a picker.
+    private func nightEnd(_ minutes: Int, start: Bool) -> Binding<Date> {
+        Binding(get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(minutes) * 60) },
+                set: { date in
+                    let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                    let picked = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+                    model.change { s in
+                        guard let (from, to) = PhoneSettings.window(s.night) else { return }
+                        let other = String(format: "%02d:%02d", (start ? to : from) / 60, (start ? to : from) % 60)
+                        s.night = start ? "\(picked)-\(other)" : "\(other)-\(picked)"
+                    }
+                })
+    }
+}
+
+/// Which pages show, and in what order: dragged by their handles, each switched on or off. Shared with the Macs.
+struct PagesSettings: View {
+    @ObservedObject var model: PhoneModel
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(model.settings.ordered, id: \.self) { page in
+                    Toggle(PhoneSettings.name(page), isOn: Binding(
+                        get: { !model.settings.off.contains(page) },
+                        set: { on in model.change { s in
+                            s.off.removeAll { $0 == page }
+                            if !on { s.off.append(page) }
+                        } }))
+                }
+                .onMove { from, to in
+                    model.change { s in
+                        var order = s.ordered
+                        order.move(fromOffsets: from, toOffset: to)
+                        s.order = order
+                    }
+                }
+            } footer: {
+                Text(Words.t("Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone."))
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle(Words.t("Pages"))
+    }
+}
+
+/// Which Macs show on this iPhone. Shared with the Macs.
+struct MacsSettings: View {
+    @ObservedObject var model: PhoneModel
+
+    var body: some View {
+        List {
+            Section {
+                let macs = (model.snapshot?.macs ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                ForEach(macs, id: \.id) { mac in
+                    Toggle(mac.name, isOn: Binding(
+                        get: { !model.settings.hidden.contains(mac.id) },
+                        set: { on in model.change { s in
+                            s.hidden.removeAll { $0 == mac.id }
+                            if !on { s.hidden.append(mac.id) }
+                        } }))
+                }
+                if macs.isEmpty { Text(Words.t("No Mac has written here yet")) }
+            } footer: {
+                Text(Words.t("A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others."))
+            }
+        }
+        .navigationTitle(Words.t("Macs"))
     }
 }
 

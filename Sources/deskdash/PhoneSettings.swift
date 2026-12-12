@@ -1,0 +1,162 @@
+import Foundation
+
+// What the iPhone app shows (docs/iphone.md), kept beside the Macs' status files in the shared folder, as
+// settings/phone.json, so deskdash Widgets on a Mac (Other Macs › iPhone) and the iPhone change the same settings. The
+// newer change wins, whole: each side writes every setting with the time it changed. A folder, not a .json at the
+// folder's top, because RemoteFolder takes every one of those for a Mac's status. Foundation only: compiled into the
+// package, the Mac's widgets app and the iPhone app.
+
+struct PhoneSettings: Codable, Equatable, Sendable {
+    static let folder = "settings"
+    static let fileName = "phone.json"
+    /// What the iPhone last read, for the Mac to show (`PhoneSeen`).
+    static let seenName = "phone-seen.json"
+    /// The display's pages: every Mac together, the sessions, the plan limits, the tokens, each Mac on its own.
+    static let allPages = ["overview", "agents", "limits", "tokens", "macs"]
+
+    /// When a person last changed these, and where ("iPhone", or the Mac's name).
+    var changed: Date = .distantPast
+    var changedBy = ""
+    /// Every page, once each, in the order set; and the pages left out.
+    var order: [String] = PhoneSettings.allPages
+    var off: [String] = []
+    /// How long a page shows before the next, while they turn by themselves.
+    var seconds: Double = 15
+    var turns = true
+    var keepAwake = true
+    /// A short sound with an alert.
+    var sound = false
+    /// The Macs left off the iPhone, by id (RemoteStatus.id).
+    var hidden: [String] = []
+    /// A table in Widget/Words ("zh-Hant"); "" follows the iPhone's languages.
+    var language = ""
+    /// "HH:MM-HH:MM": the hours the display dims, red, as StandBy does at night; "" never.
+    var night = ""
+
+    init() {}
+
+    /// The pages to show, in order: every known page once, a page the order lacks (a newer app's) at its end.
+    var shown: [String] {
+        let known = order.filter(Self.allPages.contains)
+        var seen = Set<String>()
+        return (known + Self.allPages).filter { seen.insert($0).inserted && !off.contains($0) }
+    }
+
+    /// Every page in the order set, the ones left out among them.
+    var ordered: [String] {
+        var seen = Set<String>()
+        return (order.filter(Self.allPages.contains) + Self.allPages).filter { seen.insert($0).inserted }
+    }
+
+    /// A page's name in the chosen language.
+    static func name(_ page: String) -> String {
+        switch page {
+        case "overview": Words.t("Every Mac")
+        case "agents": Words.t("Agents")
+        case "limits": Words.t("Plan limits")
+        case "tokens": Words.t("Tokens")
+        case "macs": Words.t("Each Mac")
+        default: page
+        }
+    }
+
+    /// Whether `date` falls in the night hours (`night`), which may run past midnight.
+    func isNight(at date: Date, calendar: Calendar = .current) -> Bool {
+        guard let (from, to) = Self.window(night) else { return false }
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        let now = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        return from <= to ? (now >= from && now < to) : (now >= from || now < to)
+    }
+
+    /// "22:30-07:00" as minutes since midnight, or nil when it is not that shape or empty.
+    static func window(_ text: String) -> (Int, Int)? {
+        let ends = text.split(separator: "-").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard ends.count == 2, let from = minutes(ends[0]), let to = minutes(ends[1]), from != to else { return nil }
+        return (from, to)
+    }
+
+    private static func minutes(_ text: String) -> Int? {
+        let parts = text.split(separator: ":")
+        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), (0..<24).contains(h), (0..<60).contains(m)
+        else { return nil }
+        return h * 60 + m
+    }
+
+    // MARK: the file
+
+    static func url(in folder: URL) -> URL {
+        folder.appendingPathComponent(Self.folder, isDirectory: true).appendingPathComponent(fileName)
+    }
+
+    /// The settings in `folder`, or nil when there are none yet or they cannot be read.
+    static func read(from folder: URL) -> PhoneSettings? {
+        guard let data = try? RemoteFolder.contents(url(in: folder), wait: 5) else { return nil }
+        return try? coder().1.decode(PhoneSettings.self, from: data)
+    }
+
+    /// Writes these into `folder`, making its settings folder where there is none.
+    func write(to folder: URL) throws {
+        let dir = folder.appendingPathComponent(Self.folder, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Self.coder().0.encode(self).write(to: Self.url(in: folder), options: .atomic)
+    }
+
+    /// Of two sets, the one changed last.
+    static func newer(_ a: PhoneSettings?, _ b: PhoneSettings?) -> PhoneSettings? {
+        guard let a else { return b }
+        guard let b else { return a }
+        return b.changed > a.changed ? b : a
+    }
+
+    static func coder() -> (JSONEncoder, JSONDecoder) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (encoder, decoder)
+    }
+
+    /// A missing or misshapen setting keeps its default, not the whole file: an older or newer side may lack one.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = PhoneSettings()
+        func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+        }
+        changed = get(.changed, d.changed)
+        changedBy = get(.changedBy, d.changedBy)
+        order = get(.order, d.order)
+        off = get(.off, d.off)
+        seconds = min(300, max(5, get(.seconds, d.seconds)))
+        turns = get(.turns, d.turns)
+        keepAwake = get(.keepAwake, d.keepAwake)
+        sound = get(.sound, d.sound)
+        hidden = get(.hidden, d.hidden)
+        language = get(.language, d.language)
+        night = get(.night, d.night)
+    }
+}
+
+/// What the iPhone app last read, written beside its settings at most every few minutes, so the Mac can say whether
+/// it is reading.
+struct PhoneSeen: Codable, Equatable, Sendable {
+    var read: Date
+    var macs: Int
+    var build: String?
+
+    static func url(in folder: URL) -> URL {
+        folder.appendingPathComponent(PhoneSettings.folder, isDirectory: true).appendingPathComponent(PhoneSettings.seenName)
+    }
+
+    static func read(from folder: URL) -> PhoneSeen? {
+        guard let data = try? RemoteFolder.contents(url(in: folder), wait: 5) else { return nil }
+        return try? PhoneSettings.coder().1.decode(PhoneSeen.self, from: data)
+    }
+
+    func write(to folder: URL) throws {
+        let dir = folder.appendingPathComponent(PhoneSettings.folder, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try PhoneSettings.coder().0.encode(self).write(to: Self.url(in: folder), options: .atomic)
+    }
+}

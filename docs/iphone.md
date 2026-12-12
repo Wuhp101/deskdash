@@ -41,6 +41,19 @@ seconds. A tap turns the page and ends it. What was already so when the app open
 short sound (the ring/silent switch silences it), turns off the page turning and the screen staying on; plug the
 iPhone in if you leave it on.
 
+## Settings, shared with the Macs
+
+The gear opens the settings, and deskdash Widgets on any Mac has the same ones under Other Macs › iPhone. They are kept
+in the shared folder as `settings/phone.json` (Sources/deskdash/PhoneSettings.swift): the pages and their order, how
+long each shows, which Macs to leave off, the language, the night hours (the display turns dim and red, as StandBy
+does; the Mac offers its own quiet hours), the screen staying on, the sound. Each side writes all of them with the time
+it changed them, and the other takes them at its next read when they are newer: the later change wins, whole. A folder,
+because every `.json` at the folder's top is taken for a Mac's status.
+
+The iPhone also writes `settings/phone-seen.json` (when it last read the folder, and how many Macs it found) at most
+every 5 minutes, so the Mac's tab can say whether the iPhone is reading. Settings › Data on the iPhone shows when it
+last read the folder and when each Mac last wrote.
+
 ## The widgets
 
 One widget, **Your Macs**, in every size:

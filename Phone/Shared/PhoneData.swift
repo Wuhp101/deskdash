@@ -34,7 +34,8 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
 
     /// The Macs to show: heard from within a month, online first, then the ones waiting on the person, then by name.
     func shown(at now: Date) -> [RemoteStatus] {
-        macs.filter { now.timeIntervalSince($0.written) < RemoteStatus.forgetAfter }
+        let hidden = PhoneShared.settings.hidden
+        return macs.filter { now.timeIntervalSince($0.written) < RemoteStatus.forgetAfter && !hidden.contains($0.id) }
             .sorted { a, b in
                 let (ao, bo) = (offline(a, at: now), offline(b, at: now))
                 if ao != bo { return !ao }
@@ -204,6 +205,8 @@ enum PhoneShared {
         let late = bringDown(folder)
         let scan = RemoteFolder.scan(folder, ownID: nil)
         guard scan.listed else { return nil }
+        syncSettings(folder)
+        markSeen(folder, macs: scan.macs.count)
         var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).map { ($0.id, $0) },
                               uniquingKeysWith: { a, _ in a })
         for mac in scan.macs {
@@ -213,6 +216,98 @@ enum PhoneShared {
         let items = (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count
         return PhoneSnapshot(written: Date(), macs: Array(byID.values), items: items,
                              downloading: Array(Set(scan.downloading + late)).sorted(), problems: scan.problems)
+    }
+
+    // MARK: the settings
+
+    private static let settingsLock = NSLock()
+    nonisolated(unsafe) private static var cached: PhoneSettings?
+
+    /// The shared settings (Sources/deskdash/PhoneSettings.swift) as this iPhone has them: the newer of its own and
+    /// the folder's, as of its last read. Kept with the snapshot, so the widgets have them too.
+    static var settings: PhoneSettings {
+        settingsLock.lock()
+        defer { settingsLock.unlock() }
+        if let cached { return cached }
+        let loaded = loadSettings()
+        cached = loaded
+        return loaded
+    }
+
+    /// Forgets the copy in memory, for a process that runs on while the app changes them (the widgets).
+    static func reloadSettings() {
+        settingsLock.lock()
+        cached = nil
+        settingsLock.unlock()
+    }
+
+    private static func loadSettings() -> PhoneSettings {
+        if let data = SharedStore.data("settings"),
+           let kept = try? PhoneSettings.coder().1.decode(PhoneSettings.self, from: data) {
+            return kept
+        }
+        // The first run with shared settings: the switches as this iPhone had them.
+        var s = PhoneSettings()
+        s.turns = !defaults.bool(forKey: "holdPage")
+        s.keepAwake = !defaults.bool(forKey: "letSleep")
+        s.sound = defaults.bool(forKey: "alertSound")
+        return s
+    }
+
+    private static func keep(_ s: PhoneSettings) {
+        if let data = try? PhoneSettings.coder().0.encode(s) { SharedStore.set(data, "settings") }
+        settingsLock.lock()
+        cached = s
+        settingsLock.unlock()
+    }
+
+    /// A change made on this iPhone: kept, and written into the folder for the Macs, off the main thread.
+    @discardableResult
+    static func change(_ edit: (inout PhoneSettings) -> Void) -> PhoneSettings {
+        var s = settings
+        edit(&s)
+        s.changed = Date()
+        s.changedBy = "iPhone"
+        keep(s)
+        DispatchQueue.global(qos: .utility).async {
+            guard let folder = folder() else { return }
+            let accessing = folder.startAccessingSecurityScopedResource()
+            defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
+            try? s.write(to: folder)
+        }
+        return s
+    }
+
+    /// The folder's settings replace this iPhone's when they changed later (on a Mac, or on another iPhone); this
+    /// iPhone's go into the folder when they changed later (a change made while the folder could not be written).
+    private static func syncSettings(_ folder: URL) {
+        let url = PhoneSettings.url(in: folder)
+        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        let until = Date().addingTimeInterval(3)
+        var probe = url
+        while Date() < until {
+            probe.removeAllCachedResourceValues()
+            let status = try? probe.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+            if status == nil || status == .current { break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        let there = PhoneSettings.read(from: folder)
+        let mine = settings
+        if let there, there.changed > mine.changed {
+            keep(there)
+        } else if mine.changed > (there?.changed ?? .distantPast) {
+            try? mine.write(to: folder)
+        }
+    }
+
+    nonisolated(unsafe) private static var lastSeen = Date.distantPast
+
+    /// Tells the Macs this iPhone reads the folder (settings/phone-seen.json), at most every 5 minutes.
+    private static func markSeen(_ folder: URL, macs: Int) {
+        guard Date().timeIntervalSince(lastSeen) >= 300 else { return }
+        lastSeen = Date()
+        let build = Bundle.main.object(forInfoDictionaryKey: "DeskdashCommit") as? String
+        try? PhoneSeen(read: lastSeen, macs: macs, build: build).write(to: folder)
     }
 
     /// Brings every Mac's newest file down from iCloud at once, so the scan after reads them from the iPhone. A folder
@@ -271,7 +366,11 @@ enum PhoneShared {
     }
 
     /// What to show now: made-up Macs, the folder read now, or the last snapshot.
+    /// Also takes up the settings as the app last kept them, and their language (for the widgets, whose process may
+    /// outlive a change in the app).
     static func current(readFolder: Bool) -> PhoneSnapshot? {
+        reloadSettings()
+        Words.use(settings.language)
         if demo { return .demo(Date()) }
         let last = readSnapshot()
         if readFolder, let fresh = read(after: last) {
