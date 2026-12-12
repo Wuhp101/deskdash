@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 // deskdash on the iPhone (docs/iphone.md): the Macs' status files from the folder they already share (iCloud Drive's
 // deskdash folder, docs/other-macs.md), read by the app and handed to its widgets. No server and no ports: the folder
@@ -63,69 +64,99 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
     }
 }
 
-/// The app group the app and its widgets share: the folder's bookmark, the last snapshot, the settings.
-enum PhoneShared {
-    /// From the Info.plist (`DeskdashAppGroup`), which a device build sets to the group of its own IDs
-    /// (scripts/build-phone.sh --device).
-    static let group = Bundle.main.object(forInfoDictionaryKey: "DeskdashAppGroup") as? String ?? "group.local.deskdash.phone"
-    static let snapshotFile = "snapshot.json"
+/// What the app and its widgets share: the folder's bookmark, the last snapshot. Through the app group the Info.plist
+/// names (`DeskdashAppGroup`), or, when it names a keychain access group instead (`DeskdashKeychainGroup`, for a build
+/// whose App IDs have no app group, which only the developer website can make), through the keychain.
+enum SharedStore {
+    static let appGroup = Bundle.main.object(forInfoDictionaryKey: "DeskdashAppGroup") as? String
+    static let keychainGroup = Bundle.main.object(forInfoDictionaryKey: "DeskdashKeychainGroup") as? String
 
-    static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
-
-    static var container: URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    static func data(_ key: String) -> Data? {
+        if let group = keychainGroup {
+            var query = item(key, group)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            var found: CFTypeRef?
+            return SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess ? found as? Data : nil
+        }
+        return appDefaults.data(forKey: key)
     }
+
+    static func set(_ data: Data?, _ key: String) {
+        if let group = keychainGroup {
+            let query = item(key, group)
+            guard let data else { SecItemDelete(query as CFDictionary); return }
+            let change: [String: Any] = [kSecValueData as String: data,
+                                         kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+            if SecItemUpdate(query as CFDictionary, change as CFDictionary) == errSecItemNotFound {
+                SecItemAdd(query.merging(change) { $1 } as CFDictionary, nil)
+            }
+            return
+        }
+        if let data { appDefaults.set(data, forKey: key) } else { appDefaults.removeObject(forKey: key) }
+    }
+
+    /// The app group's defaults, or the app's own (the settings only the app reads go here either way).
+    static var appDefaults: UserDefaults { appGroup.flatMap { UserDefaults(suiteName: $0) } ?? .standard }
+
+    private static func item(_ key: String, _ group: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "deskdash",
+         kSecAttrAccount as String: key, kSecAttrAccessGroup as String: group]
+    }
+}
+
+enum PhoneShared {
+    /// The app's own settings.
+    static var defaults: UserDefaults { SharedStore.appDefaults }
 
     // MARK: the snapshot
 
     static func readSnapshot() -> PhoneSnapshot? {
         let (_, decoder) = RemoteStatus.coder()
-        guard let data = try? Data(contentsOf: container.appendingPathComponent(snapshotFile)) else { return nil }
+        guard let data = SharedStore.data("snapshot") else { return nil }
         return try? decoder.decode(PhoneSnapshot.self, from: data)
     }
 
     static func write(_ snapshot: PhoneSnapshot) {
         let (encoder, _) = RemoteStatus.coder()
-        try? FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
         guard let data = try? encoder.encode(snapshot) else { return }
-        try? data.write(to: container.appendingPathComponent(snapshotFile), options: .atomic)
+        SharedStore.set(data, "snapshot")
     }
 
     // MARK: the folder
 
     /// The chosen folder's name, for the settings.
-    static var folderName: String? { defaults.string(forKey: "folderName") }
+    static var folderName: String? { SharedStore.data("folderName").flatMap { String(data: $0, encoding: .utf8) } }
 
     static func remember(folder url: URL) throws {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
-        defaults.set(bookmark, forKey: "folder")
-        defaults.set(url.lastPathComponent, forKey: "folderName")
-        defaults.removeObject(forKey: "demo")
+        SharedStore.set(bookmark, "folder")
+        SharedStore.set(Data(url.lastPathComponent.utf8), "folderName")
+        demo = false
     }
 
     static func forgetFolder() {
-        defaults.removeObject(forKey: "folder")
-        defaults.removeObject(forKey: "folderName")
+        SharedStore.set(nil, "folder")
+        SharedStore.set(nil, "folderName")
     }
 
-    static var hasFolder: Bool { defaults.data(forKey: "folder") != nil }
+    static var hasFolder: Bool { SharedStore.data("folder") != nil }
 
     /// Showing made-up Macs (the welcome's "Look first" button), until a folder is chosen.
     static var demo: Bool {
-        get { defaults.bool(forKey: "demo") }
-        set { defaults.set(newValue, forKey: "demo") }
+        get { SharedStore.data("demo") != nil }
+        set { SharedStore.set(newValue ? Data([1]) : nil, "demo") }
     }
 
     static func folder() -> URL? {
-        guard let bookmark = defaults.data(forKey: "folder") else { return nil }
+        guard let bookmark = SharedStore.data("folder") else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
         else { return nil }
         if stale, let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
-            defaults.set(fresh, forKey: "folder")
+            SharedStore.set(fresh, "folder")
         }
         return url
     }

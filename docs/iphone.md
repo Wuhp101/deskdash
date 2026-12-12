@@ -71,19 +71,28 @@ files unchanged (`RemoteStatus.swift`, `Meter.swift`, `Words.swift`...), and the
 
 ## On a real iPhone
 
-A simulator build needs no account. A real iPhone needs an Apple Developer account:
+A simulator build needs no account. A real iPhone needs an Apple Developer account and its App Store Connect API key
+(Users and Access › Integrations, role Admin or App Manager), kept outside the repository.
 
-1. Put your team and an app ID of your own in `Phone/device.env` (gitignored):
+1. Put your team, an app ID of your own and the key in `Phone/device.env` (gitignored); `scripts/build-phone.sh --help`
+   lists every line:
 
    ```sh
    TEAM=ABCDE12345
    BUNDLE_ID=com.example.deskdash
+   ASC_ENV=~/.appstoreconnect/team.env     # ASC_KEY_ID=, ASC_ISSUER_ID=, ASC_KEY_PATH=
+   DEVICES="Your iPhone"                   # registered iPhones, by name; all of them if left out
    ```
 
-2. Sign Xcode in to that account (Xcode › Settings › Accounts). Connect the iPhone once, tap Trust on it, and turn on
-   Developer Mode (Settings › Privacy & Security › Developer Mode).
-3. `scripts/build-phone.sh --device`. The first time, Xcode makes the App IDs (`BUNDLE_ID`, `BUNDLE_ID.widgets`), the
-   app group (`group.BUNDLE_ID`) and a development profile for each, through a stub project under
-   `.build/phone/provision`; the script signs the app with them and installs it on the connected iPhone.
+2. Either:
+   - `scripts/build-phone.sh --adhoc`, with `ADHOC_DIR` (a folder your web server serves over HTTPS) and `ADHOC_URL`
+     (its address) in the file. It writes an install page there; open it in Safari on the iPhone and tap Install. No
+     cable, no Developer Mode.
+   - `scripts/build-phone.sh --device`, with the iPhone connected and Developer Mode on (Settings › Privacy & Security ›
+     Developer Mode). It installs and opens the app.
 
-A development profile lasts a year; run the script again to renew it.
+`scripts/phone-profiles.py` makes what is missing through the API: the App IDs `BUNDLE_ID` and `BUNDLE_ID.widgets` and
+a profile for each (reused while valid, made again a month before it runs out). An iPhone must already be registered
+with the team: connect it to Xcode once, or add it on the developer website. The app and its widgets share their data
+through the keychain group `TEAM.BUNDLE_ID.shared`, which every profile allows, because an app group can only be made on
+the developer website. An ad hoc profile lasts a year: run the script again to renew it.

@@ -6,18 +6,24 @@
 #   scripts/build-phone.sh --install [ID]  and install it on a simulator (the booted one, or the UDID given) and open it
 #   scripts/build-phone.sh --demo [ID]     the same, opened with sample Macs
 #   scripts/build-phone.sh --gallery [ID]  the same, showing every widget size with sample Macs (for screenshots)
-#   scripts/build-phone.sh --device [ID]   for a real iPhone: .build/phone/device/deskdash.app, signed for development,
-#                                          and installed and opened on the iPhone given (or the only one connected)
+#   scripts/build-phone.sh --adhoc         for your iPhones, signed for ad hoc distribution: an install page (the .ipa, its
+#                                          manifest and index.html) in ADHOC_DIR, to open at ADHOC_URL on the iPhone
+#   scripts/build-phone.sh --device [ID]   for an iPhone connected to this Mac, signed for development, and installed
+#                                          and opened there (the iPhone given, or the only one connected)
 #
-# A device build signs with your own Apple Developer team and IDs, from Phone/device.env (gitignored):
+# A build for real iPhones signs with your own Apple Developer team and IDs, from Phone/device.env (gitignored):
 #
-#   TEAM=ABCDE12345                  the team ID
-#   BUNDLE_ID=com.example.deskdash   the app's ID; the widgets get BUNDLE_ID.widgets, the app group group.BUNDLE_ID
+#   TEAM=ABCDE12345                       the team ID
+#   BUNDLE_ID=com.example.deskdash        the app's ID; the widgets get BUNDLE_ID.widgets
+#   ASC_ENV=~/.appstoreconnect/team.env   the team's App Store Connect API key: ASC_KEY_ID=, ASC_ISSUER_ID=, ASC_KEY_PATH=
+#   DEVICES="Name's iPhone"               optional: which registered iPhones (by name) the profiles list; all of them if unset
+#   ADHOC_DIR=/path/served/at/ADHOC_URL   for --adhoc: a folder a web server serves over HTTPS
+#   ADHOC_URL=https://example.com/deskdash-install
 #
-# Xcode, signed in to that team's account (Xcode › Settings › Accounts), makes the App IDs, the app group and the
-# development profiles itself: the script builds a stub project with those IDs under .build/phone/provision with
-# -allowProvisioningUpdates, then signs the real build with the profiles Xcode made. The iPhone must be registered with
-# the team (connected once to Xcode) and have Developer Mode on.
+# scripts/phone-profiles.py makes the App IDs and the profiles through the API with that key. The app and its widgets
+# share their data through a keychain access group (TEAM.BUNDLE_ID.shared), which every profile allows, so no app
+# group (which only the developer website can make) is needed. A development build also needs Developer Mode on the
+# iPhone; an ad hoc one does not.
 set -eu
 cd "$(dirname "$0")/.."
 . scripts/widget-sources.sh
@@ -25,120 +31,60 @@ cd "$(dirname "$0")/.."
 install=false
 demo=false
 gallery=false
-real=false
+mode=sim
 device=
 for arg in "$@"; do
   case $arg in
     --install) install=true ;;
     --demo) install=true; demo=true ;;
     --gallery) install=true; demo=true; gallery=true ;;
-    --device) real=true ;;
+    --adhoc) mode=adhoc ;;
+    --device) mode=device ;;
     -h|--help) sed -n '2,/^set -eu/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "build-phone.sh: unknown option '$arg' (try --help)" >&2; exit 2 ;;
     *) device=$arg ;;
   esac
 done
 
-if $real; then
-  [ -f Phone/device.env ] || { echo "build-phone.sh: --device needs Phone/device.env with TEAM= and BUNDLE_ID= (try --help)" >&2; exit 2; }
-  . ./Phone/device.env
-  app_id=$BUNDLE_ID
-  sdk_name=iphoneos
-  target=arm64-apple-ios17.0
-  out=.build/phone/device
-  platform=iPhoneOS
-else
+if [ $mode = sim ]; then
   app_id=local.deskdash.phone
   sdk_name=iphonesimulator
   target=arm64-apple-ios17.0-simulator
   out=.build/phone/sim
   platform=iPhoneSimulator
+else
+  [ -f Phone/device.env ] || { echo "build-phone.sh: --$mode needs Phone/device.env (try --help)" >&2; exit 2; }
+  DEVICES=
+  . ./Phone/device.env
+  app_id=$BUNDLE_ID
+  sdk_name=iphoneos
+  target=arm64-apple-ios17.0
+  out=.build/phone/$mode
+  platform=iPhoneOS
 fi
 widgets_id=$app_id.widgets
-group=group.$app_id
 sdk=$(xcrun --sdk $sdk_name --show-sdk-path)
 app="$out/deskdash.app"
 appex="$app/PlugIns/DeskDashPhoneWidgets.appex"
 rm -rf "$app"
 mkdir -p "$appex"
 
-# The app group both share (Phone/Shared/PhoneData.swift reads its name from the Info.plist).
+# The Foundation-only sources the Macs share (RemoteStatus, Meter, Words...), the demo Macs, and the phone's own.
+shared="$WIDGET_SHARED Widget/Extension/Demo.swift Phone/Shared/*.swift"
+# The simulator's app group (Phone/Shared/PhoneData.swift reads its name from the Info.plist). The simulator takes a
+# program's entitlements from a section of the binary, as Xcode puts them there.
 entitlements="$out/deskdash.entitlements"
-cat > "$entitlements" <<EOF
+entitle=
+if [ $mode = sim ]; then
+  cat > "$entitlements" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-	<key>com.apple.security.application-groups</key><array><string>$group</string></array>
+	<key>com.apple.security.application-groups</key><array><string>group.$app_id</string></array>
 </dict></plist>
 EOF
-
-# For a device, Xcode makes the App IDs, the group and the profiles, through a stub project with the same IDs: two app
-# targets, one per ID, of which only the signing matters.
-profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-provision_project() {
-  p=.build/phone/provision
-  rm -rf "$p"
-  mkdir -p "$p/Provision.xcodeproj"
-  cp "$entitlements" "$p/Stub.entitlements"
-  cat > "$p/Stub.swift" <<'EOF'
-import SwiftUI
-@main struct Stub: App { var body: some Scene { WindowGroup { Text("deskdash") } } }
-EOF
-  target_objects() { # DIGIT BUNDLE_ID NAME
-    cat <<EOF
-		B0000000000000000000000$1 /* $3.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = $3.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		C0000000000000000000000$1 /* Stub.swift */ = {isa = PBXBuildFile; fileRef = A00000000000000000000001; };
-		D0000000000000000000000$1 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C0000000000000000000000$1); runOnlyForDeploymentPostprocessing = 0; };
-		E0000000000000000000000$1 /* $3 */ = {isa = PBXNativeTarget; buildConfigurationList = F0000000000000000000000$1; buildPhases = (D0000000000000000000000$1); buildRules = (); dependencies = (); name = $3; productName = $3; productReference = B0000000000000000000000$1; productType = "com.apple.product-type.application"; };
-		F0000000000000000000000$1 = {isa = XCConfigurationList; buildConfigurations = (F1000000000000000000000$1); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
-		F1000000000000000000000$1 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
-			CODE_SIGN_ENTITLEMENTS = Stub.entitlements; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = $TEAM;
-			GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.1.0;
-			PRODUCT_BUNDLE_IDENTIFIER = "$2"; PRODUCT_NAME = "\$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1;
-		}; name = Debug; };
-EOF
-  }
-  {
-    cat <<EOF
-// !\$*UTF8*\$!
-{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
-		A00000000000000000000001 /* Stub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stub.swift; sourceTree = "<group>"; };
-		A00000000000000000000002 /* Stub.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Stub.entitlements; sourceTree = "<group>"; };
-		A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000001, A00000000000000000000002, A00000000000000000000004); sourceTree = "<group>"; };
-		A00000000000000000000004 /* Products */ = {isa = PBXGroup; children = (B00000000000000000000001, B00000000000000000000002); name = Products; sourceTree = "<group>"; };
-		A00000000000000000000005 /* Project object */ = {isa = PBXProject; buildConfigurationList = A00000000000000000000006; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = A00000000000000000000003; productRefGroup = A00000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (E00000000000000000000001, E00000000000000000000002); };
-		A00000000000000000000006 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000007); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
-		A00000000000000000000007 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; }; name = Debug; };
-EOF
-    target_objects 1 "$app_id" DeskdashApp
-    target_objects 2 "$widgets_id" DeskdashWidgets
-    echo '	}; rootObject = A00000000000000000000005; }'
-  } > "$p/Provision.xcodeproj/project.pbxproj"
-  echo "asking Xcode for the App IDs, the app group and the profiles (team $TEAM)"
-  xcodebuild -quiet -project "$p/Provision.xcodeproj" -target DeskdashApp -target DeskdashWidgets -configuration Debug \
-    -sdk iphoneos -allowProvisioningUpdates -allowProvisioningDeviceRegistration SYMROOT="$PWD/$p/build" build
-}
-# profile_for ID: the newest development profile Xcode keeps for that ID, or nothing.
-profile_for() {
-  best=
-  best_date=0
-  for f in "$profiles"/*.mobileprovision "$profiles"/*.provisionprofile; do
-    [ -f "$f" ] || continue
-    security cms -D -i "$f" > "$out/profile.plist" 2>/dev/null || continue
-    [ "$(plutil -extract Entitlements.application-identifier raw "$out/profile.plist" 2>/dev/null)" = "$TEAM.$1" ] || continue
-    [ "$(plutil -extract Entitlements.get-task-allow raw "$out/profile.plist" 2>/dev/null)" = true ] || continue
-    d=$(date -j -u -f %Y-%m-%dT%H:%M:%SZ "$(plutil -extract CreationDate raw "$out/profile.plist")" +%s)
-    if [ "$d" -gt "$best_date" ]; then best=$f; best_date=$d; fi
-  done
-  rm -f "$out/profile.plist"
-  echo "$best"
-}
-
-# The Foundation-only sources the Macs share (RemoteStatus, Meter, Words...), the demo Macs, and the phone's own.
-shared="$WIDGET_SHARED Widget/Extension/Demo.swift Phone/Shared/*.swift"
-# The simulator takes a program's entitlements (the app group) from a section of the binary, as Xcode puts them there.
-entitle=
-$real || entitle="-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker $entitlements"
+  entitle="-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker $entitlements"
+fi
 echo "building the app"
 # The app also carries the widgets' views (-D WIDGET_PREVIEW leaves out their @main), for its `-gallery` of every size.
 xcrun --sdk $sdk_name swiftc -O -parse-as-library -D WIDGET_PREVIEW -target "$target" -sdk "$sdk" -module-name deskdash $entitle \
@@ -167,14 +113,21 @@ plutil -replace CFBundleIdentifier -string "$app_id" "$app/Info.plist"
 plutil -replace CFBundleIdentifier -string "$widgets_id" "$appex/Info.plist"
 copy_words "$app" "$app/Info.plist"
 copy_words "$appex" "$appex/Info.plist"
+build_number=$(date +%Y%m%d%H%M)
 for plist in "$app/Info.plist" "$appex/Info.plist"; do
   plutil -replace CFBundleSupportedPlatforms -json "[\"$platform\"]" "$plist"
-  plutil -replace DeskdashAppGroup -string "$group" "$plist"
+  if [ $mode = sim ]; then
+    plutil -replace DeskdashAppGroup -string "group.$app_id" "$plist"
+  else
+    plutil -remove DeskdashAppGroup "$plist"
+    plutil -replace DeskdashKeychainGroup -string "$TEAM.$app_id.shared" "$plist"
+    plutil -replace CFBundleVersion -string "$build_number" "$plist"
+  fi
   stamp "$plist"
   plutil -lint -s "$plist"
 done
 
-if ! $real; then
+if [ $mode = sim ]; then
   codesign --force --sign - --entitlements "$entitlements" "$appex"
   codesign --force --sign - --entitlements "$entitlements" "$app"
   echo "built $app"
@@ -193,49 +146,81 @@ if ! $real; then
   exit 0
 fi
 
-# A device. The profiles: made by Xcode when there are none yet.
-app_profile=$(profile_for "$app_id")
-widgets_profile=$(profile_for "$widgets_id")
-if [ -z "$app_profile" ] || [ -z "$widgets_profile" ]; then
-  provision_project
-  app_profile=$(profile_for "$app_id")
-  widgets_profile=$(profile_for "$widgets_id")
-fi
-if [ -z "$app_profile" ] || [ -z "$widgets_profile" ]; then
-  echo "build-phone.sh: Xcode made no development profile for $app_id and $widgets_id (is Xcode signed in to team $TEAM?)" >&2
-  exit 1
-fi
-# The identity: the profile's development certificate that this Mac's keychain holds.
-security cms -D -i "$app_profile" > "$out/profile.plist"
-identity=
-i=0
-while plutil -extract DeveloperCertificates.$i raw "$out/profile.plist" > "$out/cert.b64" 2>/dev/null; do
-  sha=$(base64 -D -i "$out/cert.b64" | shasum -a 1 | cut -d' ' -f1 | tr a-f A-F)
-  if security find-identity -v -p codesigning | grep -q "$sha"; then identity=$sha; break; fi
-  i=$((i + 1))
-done
-rm -f "$out/cert.b64" "$out/profile.plist"
-[ -n "$identity" ] || { echo "build-phone.sh: no certificate of $app_profile is in this Mac's keychain" >&2; exit 1; }
-sign() { # BUNDLE PROFILE ID
-  cp "$2" "$1/embedded.mobileprovision"
+# A real iPhone. The identity: this Mac's certificate of the team, for distribution or development.
+if [ $mode = adhoc ]; then kind="Apple Distribution"; else kind="Apple Development"; fi
+identity=$(security find-identity -v -p codesigning | grep "\"$kind: .*($TEAM)\"" | head -1 | awk '{print $2}')
+[ -n "$identity" ] || { echo "build-phone.sh: no \"$kind\" identity of team $TEAM in this Mac's keychain" >&2; exit 1; }
+# The profiles, made or reused through the API.
+profiles=$out/profiles
+python3 -I scripts/phone-profiles.py --env "$ASC_ENV" --kind $( [ $mode = adhoc ] && echo adhoc || echo development ) \
+  --cert-sha1 "$identity" --devices "$DEVICES" --out "$profiles" "$app_id" "$widgets_id"
+if [ $mode = adhoc ]; then debug=false; else debug=true; fi
+sign() { # BUNDLE ID
+  cp "$profiles/$2.mobileprovision" "$1/embedded.mobileprovision"
   cat > "$out/sign.entitlements" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-	<key>application-identifier</key><string>$TEAM.$3</string>
+	<key>application-identifier</key><string>$TEAM.$2</string>
 	<key>com.apple.developer.team-identifier</key><string>$TEAM</string>
-	<key>get-task-allow</key><true/>
-	<key>com.apple.security.application-groups</key><array><string>$group</string></array>
+	<key>get-task-allow</key><$debug/>
+	<key>keychain-access-groups</key><array><string>$TEAM.$app_id.shared</string></array>
 </dict></plist>
 EOF
   codesign --force --sign "$identity" --entitlements "$out/sign.entitlements" --timestamp=none "$1"
 }
-sign "$appex" "$widgets_profile" "$widgets_id"
-sign "$app" "$app_profile" "$app_id"
+sign "$appex" "$widgets_id"
+sign "$app" "$app_id"
 rm -f "$out/sign.entitlements"
 echo "built $app"
 
-# The iPhone: the one named, or the only one connected.
+if [ $mode = adhoc ]; then
+  # The install page: the .ipa, the manifest iOS reads, and a page with the link that opens it.
+  page=$out/page
+  rm -rf "$page" "$out/Payload"
+  mkdir -p "$page" "$out/Payload"
+  ditto "$app" "$out/Payload/deskdash.app"
+  (cd "$out" && zip -qry page/deskdash.ipa Payload)
+  rm -rf "$out/Payload"
+  version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
+  sips -Z 180 "$icons/icon-1024.png" --out "$page/icon.png" >/dev/null
+  cat > "$page/manifest.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>items</key><array><dict>
+	<key>assets</key><array>
+		<dict><key>kind</key><string>software-package</string><key>url</key><string>$ADHOC_URL/deskdash.ipa</string></dict>
+		<dict><key>kind</key><string>display-image</string><key>url</key><string>$ADHOC_URL/icon.png</string></dict>
+	</array>
+	<key>metadata</key><dict>
+		<key>bundle-identifier</key><string>$app_id</string>
+		<key>bundle-version</key><string>$version</string>
+		<key>kind</key><string>software</string>
+		<key>title</key><string>deskdash</string>
+	</dict>
+</dict></array></dict></plist>
+EOF
+  manifest=$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$ADHOC_URL/manifest.plist")
+  cat > "$page/index.html" <<EOF
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>deskdash</title>
+<style>body{font:17px -apple-system,sans-serif;background:#000;color:#eee;text-align:center;padding:48px 24px}
+img{width:120px;border-radius:27px}a.b{display:inline-block;margin:28px 0 18px;padding:14px 34px;border-radius:14px;
+background:#30d158;color:#000;font-weight:700;text-decoration:none}p{color:#9a9a9a;line-height:1.5;max-width:420px;margin:8px auto}</style>
+</head><body><img src="icon.png" alt=""><h1>deskdash</h1>
+<p>$version ($build_number)</p>
+<a class="b" href="itms-services://?action=download-manifest&amp;url=$manifest">安裝 · Install</a>
+<p>在 iPhone 的 Safari 打開這頁再點。裝好後到主畫面找 deskdash。<br>Open this page in Safari on the iPhone, then tap.</p>
+</body></html>
+EOF
+  mkdir -p "$ADHOC_DIR"
+  cp "$page/deskdash.ipa" "$page/manifest.plist" "$page/index.html" "$page/icon.png" "$ADHOC_DIR/"
+  echo "install page: $ADHOC_URL/"
+  exit 0
+fi
+
+# Development: the iPhone named, or the only one connected.
 if [ -z "$device" ]; then
   xcrun devicectl list devices --json-output "$out/devices.json" >/dev/null 2>&1 || true
   device=$(python3 -I -c 'import json, sys
