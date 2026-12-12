@@ -157,8 +157,8 @@ final class RemoteFolderTests: XCTestCase {
 
     func testNames() {
         let cases: [(String, RemoteFolder.Entry?)] = [
-            ("a2bc6a4831162ec8.json", .status("a2bc6a4831162ec8")),
-            (".a2bc6a4831162ec8.json.icloud", .placeholder("a2bc6a4831162ec8")),
+            ("5f0c1e9a7b3d2468.json", .status("5f0c1e9a7b3d2468")),
+            (".5f0c1e9a7b3d2468.json.icloud", .placeholder("5f0c1e9a7b3d2468")),
             ("a2bc 2.json", .status("a2bc 2")),  // a sync's conflict copy: the id inside decides
             ("studio.json", .status("studio")),
             (".DS_Store", nil),

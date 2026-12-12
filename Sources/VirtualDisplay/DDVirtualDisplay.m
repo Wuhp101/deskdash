@@ -4,7 +4,8 @@
 #error "DDVirtualDisplay.m needs ARC"
 #endif
 
-// CoreGraphics' private virtual display classes, as declared in DeskPad's CGVirtualDisplayPrivate.h (MIT, Khaos Tian),
+// CoreGraphics' private virtual display classes, as declared in DeskPad's CGVirtualDisplayPrivate.h (by Khaos Tian;
+// DeskPad is MIT, Bastian Andelefski: THIRD-PARTY-NOTICES.md),
 // trimmed to what is used here. The classes are looked up at run time, so a macOS without them gets nil, not a crash.
 
 @interface CGVirtualDisplayMode : NSObject

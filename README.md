@@ -1,5 +1,7 @@
 # deskdash
 
+> This is [Wuhp101/deskdash](https://github.com/Wuhp101/deskdash), a fork of [xyzlabsplt/deskdash](https://github.com/xyzlabsplt/deskdash) by xyzlabsplt. The fork adds deskdash Widgets, the desktop widgets below. It is not the original author's release: report problems with the widgets here, not upstream.
+
 A glanceable dashboard for the 5" 1280×720 screen on the Wokyis M5, the dock that sits under a Mac mini. It is sized to be read from the chair: a 300 pt clock, 120 pt prices, and colors that carry the meaning even when the text is too far away to read.
 
 One native Swift binary, no dependencies, about 1 KB/s of network, nothing listening on a port. It covers only the screen whose name contains `Wokyis` (Settings can pick another), and hides if that screen goes away. Everything personal, like your city, tickers, channels and purifier, is set in its Settings window and stays on your Mac.
@@ -319,4 +321,4 @@ macOS opens windows and dialogs on the main display, so while the dock screen is
 
 ## License
 
-[MIT](LICENSE). deskdash is not affiliated with Wokyis, Dyson, Hyperliquid, Telegram, Spotify, or Apple.
+[MIT](LICENSE): the original by xyzlabsplt, the fork's changes by Wuhp101. Code and data from others, and their licenses, are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); a release carries both files. deskdash is not affiliated with Wokyis, Dyson, Hyperliquid, Telegram, Spotify, Yahoo, Anthropic, OpenAI, or Apple.

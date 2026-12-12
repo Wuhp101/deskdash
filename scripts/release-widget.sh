@@ -13,6 +13,7 @@
 #   Contents/Helpers/deskdash Feeder.app                            `deskdash widgets`, which gathers their data
 #   Contents/Library/LaunchAgents/local.deskdash.widgets.agent.plist  the feeder at login, registered by the app on
 #                                                                   its first run (SMAppService), not by a script
+#   Contents/Resources/LICENSE, THIRD-PARTY-NOTICES.md              the licenses, also beside the app in the zip
 # The version and build number come from VERSION. Every binary is arm64 + x86_64, built for macOS 14 or later, with
 # the hardened runtime, and the entitlements in Widget/*.entitlements.
 #
@@ -154,6 +155,8 @@ cp -R "$work/arm64/metadata/Metadata.appintents" "$appex/Contents/Resources/"
 
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"
 cp Widget/Icon/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# MIT asks that every copy carry the license: the app holds it, and so does the zip (below).
+cp LICENSE THIRD-PARTY-NOTICES.md "$app/Contents/Resources/"
 # The welcome's picture, and the two scripts it puts in ~/.local/state/deskdash/hooks for Claude's plan limits.
 cp Widget/Host/Resources/*.png "$app/Contents/Resources/"
 mkdir -p "$app/Contents/Resources/hooks"
@@ -218,7 +221,13 @@ spctl --assess --type execute --verbose=2 "$app"
 
 zip="$dist/deskdash-Widgets-$version.zip"
 rm -f "$zip" "$zip.sha256"
-ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
+# The zip holds the app with the license and notices beside it (Archive Utility unzips them into one folder).
+pack="$work/zip"
+rm -rf "$pack"; mkdir -p "$pack"
+ditto "$app" "$pack/deskdash Widgets.app"
+cp LICENSE "$pack/LICENSE.txt"
+cp THIRD-PARTY-NOTICES.md "$pack/THIRD-PARTY-NOTICES.md"
+ditto -c -k --sequesterRsrc "$pack" "$zip"
 (cd "$dist" && shasum -a 256 "$(basename "$zip")" > "$(basename "$zip").sha256")
 echo "ready: $zip
        $(cat "$zip.sha256")

@@ -62,4 +62,5 @@ Developer account, certificate and keychain, or publish under the owner's name. 
   `Widget/Feeder.entitlements`, `Widget/Extension.entitlements` and `Widget/Host.entitlements`, and verifies the
   signature.
 - Notarizes (`notarytool submit --wait`), staples, checks with `stapler validate` and `spctl`, and zips with `ditto`
-  plus a SHA-256. It publishes nothing.
+  plus a SHA-256. The app carries `LICENSE` and `THIRD-PARTY-NOTICES.md` in `Contents/Resources`, and the zip carries
+  them beside the app: the MIT license asks that every copy include it. It publishes nothing.
