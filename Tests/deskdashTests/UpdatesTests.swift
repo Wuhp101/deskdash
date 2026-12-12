@@ -1,0 +1,92 @@
+import XCTest
+@testable import UpdateCore
+@testable import deskdash
+
+final class UpdatesTests: XCTestCase {
+    func testRelease() throws {
+        let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        for (build, hash, allowed) in [(20261213010000, digest, true), (0, digest, false), (-1, digest, false),
+            (100000000000000, digest, false), (1, "../", false), (1, String(repeating: "g", count: 64), false)] {
+            let input = Data("{\"build\":\(build),\"sha256\":\"\(hash)\"}".utf8)
+            let release = try? Release.parse(input)
+            XCTAssertEqual(release != nil, allowed)
+            if let release {
+                XCTAssertEqual(release.filename, "deskdash-20261213010000.dmg")
+                try release.verify(Data("abc".utf8))
+                XCTAssertThrowsError(try release.verify(Data("xyz".utf8)))
+            }
+        }
+    }
+
+    func testDestinations() {
+        let home = "/Users/example"
+        let widget = home + "/Applications/deskdash Widgets.app"
+        let dock = "/Volumes/Example Disk/Apps/deskdash.app"
+        for (kind, path, args, expected): (Component, String, [String], String?) in [
+            (.widgets, widget, ["widgets"], widget), (.widgets, widget, [], nil),
+            (.widgets, dock, ["widgets"], nil), (.dock, dock, [], dock), (.dock, widget, [], nil),
+            (.dock, "../deskdash.app", [], nil)] {
+            XCTAssertEqual(kind.destination(home: home, arguments: [path + kind.executable] + args)?.path, expected)
+        }
+        for (id, allowed) in [("0123456789abcdef", true), ("../", false), ("", false), ("0123456789abcdef\n", false)] {
+            XCTAssertEqual(UpdateReceipt.file(home: home, id: id) != nil, allowed)
+        }
+    }
+
+    func testRunningService() {
+        let live = URL(fileURLWithPath: "/Example Disk/deskdash.app")
+        let program = "program = " + live.path + Component.dock.executable
+        for (text, expected): (String, Int?) in [
+            ("\t" + program + "\n\tpid = 42\n", 42), (program, nil),
+            (program + ".old\npid = 12", nil), (program + "\npid = 0", nil),
+            ("program = /other\npid = 42", nil), (program + "\nparent pid = 5", nil)
+        ] {
+            XCTAssertEqual(Component.dock.pid(in: text, live: live), expected)
+        }
+    }
+
+    func testPolicy() {
+        for (build, installed, expected): (Int, Int, InstallState.Plan) in [
+            (2, 1, .blocked), (3, 1, .blocked), (4, 4, .current), (4, 5, .blocked), (5, 4, .install)] {
+            XCTAssertEqual(InstallState(highest: 3, rejected: 3).plan(build: build, installed: installed), expected)
+        }
+        XCTAssertEqual(InstallState(pending: "old").plan(build: 2, installed: 1), .recover)
+    }
+
+    func testExchangeAndRecovery() throws {
+        let fm = FileManager.default
+        for mode in ["success", "restart fails", "before swap", "after swap", "wrong version", "rollback fails"] {
+            let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let live = dir.appendingPathComponent("live.app"), staged = dir.appendingPathComponent("stage.app")
+            for (folder, value) in [(live, "1"), (staged, "2")] {
+                try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Data(value.utf8).write(to: folder.appendingPathComponent("version"))
+            }
+            var starts = 0
+            let tx = Transaction(live: live, journal: dir.appendingPathComponent("journal"), restart: {
+                starts += 1
+                if (mode == "restart fails" && starts == 1) || (mode == "rollback fails" && starts <= 2) {
+                    throw Problem.unavailable
+                }
+            }, version: { try Int(String(contentsOf: $0.appendingPathComponent("version"), encoding: .utf8)) ?? 0 })
+            switch mode {
+            case "success": try tx.install(staged, build: 2)
+            case "before swap", "after swap":
+                try tx.save(InstallState(highest: 2, pending: staged.path))
+                if mode == "after swap" { try exchange(live, staged) }
+                try tx.recover()
+            case "wrong version": XCTAssertThrowsError(try tx.install(staged, build: 3))
+            default:
+                XCTAssertThrowsError(try tx.install(staged, build: 2))
+                if mode == "rollback fails" {
+                    XCTAssertNotNil(try tx.read().pending)
+                    try tx.recover()
+                }
+            }
+            XCTAssertEqual(try tx.version(live), mode == "success" ? 2 : 1, mode)
+            XCTAssertEqual(try tx.version(staged), mode == "success" ? 1 : 2, mode)
+            XCTAssertNil(try tx.read().pending)
+            if mode != "success" && mode != "wrong version" { XCTAssertEqual(try tx.read().rejected, 2) }
+        }
+    }
+}

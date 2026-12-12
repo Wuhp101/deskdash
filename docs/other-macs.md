@@ -91,3 +91,8 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
 - Another Mac's agent waiting for you shows on this Mac's clock page too, in amber, and the feeder redraws within
   `urgentEvery` (10 s, a minute on battery) of the file showing it. An offline Mac's "OFFLINE · …" turns grey after an
   hour.
+
+## Automatic updates
+
+For Macs with the script-installed services on the same iCloud account, see [Private Mac updates](mac-updates.md).
+Once enrolled, they report the last update result alongside the running build in Other Macs.

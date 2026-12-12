@@ -612,3 +612,18 @@
 "The iPhone's iCloud folder (by itself)" = "iPhone 的 iCloud 資料夾（自動）";
 "Also reads" = "也讀取";
 "Stop reading this folder" = "不再讀取這個資料夾";
+
+/* Automatic updates */
+"Automatic deskdash updates" = "自動更新 deskdash";
+"Check iCloud Drive at login and hourly. Replace only installed deskdash apps and share update results using this Mac’s deskdash ID." = "登入時和每小時檢查 iCloud 雲碟，只更新已安裝的 deskdash 程式，並用這台 Mac 的 deskdash 識別碼分享更新結果。";
+"Enable and check now" = "啟用並立即檢查";
+"Cancel" = "取消";
+"Pause updates" = "暫停更新";
+"Updates enabled. See Other Macs for results." = "已啟用更新。請到「其他 Mac」查看結果。";
+"Could not change update settings." = "無法變更更新設定。";
+"No deskdash login service found." = "找不到 deskdash 登入服務。";
+"Update verified · %@" = "已確認更新 · %@";
+"Waiting to update · %@" = "等待更新 · %@";
+"Previous version restored · %@" = "已回復上一版 · %@";
+"Update failed · %@" = "更新失敗 · %@";
+"Updates paused · %@" = "已暫停更新 · %@";

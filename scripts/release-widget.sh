@@ -26,10 +26,12 @@ set -eu
 cd "$(dirname "$0")/.."
 . scripts/widget-sources.sh
 
+fleet=false
 unsigned=false
 check_only=false
 for arg in "$@"; do
   case $arg in
+    --fleet) fleet=true ;;  # owner only, through Publish Updates.command
     --unsigned) unsigned=true ;;
     --check) check_only=true ;;
     -h|--help) sed -n '2,/^set -eu/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; exit 0 ;;
@@ -42,6 +44,12 @@ version=$(field version)
 build=$(field build)
 case $version in ''|*[!0-9.]*) echo "VERSION: version= must be like 1.2.3, not '$version'" >&2; exit 1 ;; esac
 case $build in ''|*[!0-9]*) echo "VERSION: build= must be a whole number, not '$build'" >&2; exit 1 ;; esac
+
+if $fleet; then
+  if $unsigned || $check_only; then exit 2; fi
+  . scripts/fleet.sh
+  prepare_fleet
+fi
 
 profile=${DESKDASH_NOTARY_PROFILE:-deskdash-notary}
 identity=
@@ -103,11 +111,15 @@ toolchain=$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")
 xcode=$(xcodebuild -version | awk '/Build version/ { print $3 }')
 work=.build/release-widget
 dist=dist
+if $fleet; then
+  work=$release_root/work
+  dist=$release_root/apps
+fi
 app="$dist/deskdash Widgets.app"
 appex="$app/Contents/PlugIns/DeskDashWidgets.appex"
 feeder="$app/Contents/Helpers/deskdash Feeder.app"
 archs="arm64 x86_64"
-rm -rf "$work" "$app"
+if ! $fleet; then rm -rf "$work" "$app"; fi
 mkdir -p "$work" "$dist"
 
 # Each part once per architecture, the same steps as scripts/build-widget.sh, then joined with lipo.
@@ -116,7 +128,9 @@ for arch in $archs; do
   w=$work/$arch
   mkdir -p "$w/intents"
   echo "building for $arch"
-  spm="swift build -c release --triple $arch-apple-macosx14.0 --scratch-path $work/swiftpm-$arch"
+  scratch=$work/swiftpm-$arch
+  if $fleet; then scratch=.build/fleet-swiftpm-$arch; fi
+  spm="swift build -c release --triple $arch-apple-macosx14.0 --scratch-path $scratch"
   $spm
   cp "$($spm --show-bin-path)/deskdash" "$w/deskdash"  # where it lands differs between SwiftPM's build systems
   [ "$(lipo -archs "$w/deskdash")" = "$arch" ] || { echo "the feeder built for $arch is $(lipo -archs "$w/deskdash")" >&2; exit 1; }
@@ -174,6 +188,7 @@ for plist in "$app/Contents/Info.plist" "$appex/Contents/Info.plist" "$feeder/Co
   plutil -replace CFBundleShortVersionString -string "$version" "$plist"
   plutil -replace CFBundleVersion -string "$build" "$plist"
   stamp "$plist"
+  if $fleet; then plutil -replace DeskdashRelease -integer "$build" "$plist"; fi
   plutil -lint -s "$plist"
 done
 plutil -lint -s "$app/Contents/Library/LaunchAgents/local.deskdash.widgets.agent.plist"
@@ -201,6 +216,11 @@ sign "$identity" Widget/Feeder.entitlements "$feeder"
 sign "$identity" Widget/Extension.entitlements "$appex"
 sign "$identity" Widget/Host.entitlements "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
+
+if $fleet; then
+  publish_fleet
+  exit 0
+fi
 
 # Notarize: send a zip of the app, wait for Apple's verdict, then staple the ticket to the app itself, so it opens
 # without asking Apple again (offline too).

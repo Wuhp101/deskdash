@@ -619,3 +619,18 @@
 "The iPhone's iCloud folder (by itself)" = "iPhone の iCloud フォルダ（自動）";
 "Also reads" = "あわせて読むフォルダ";
 "Stop reading this folder" = "このフォルダを読まない";
+
+/* Automatic updates */
+"Automatic deskdash updates" = "deskdash の自動アップデート";
+"Check iCloud Drive at login and hourly. Replace only installed deskdash apps and share update results using this Mac’s deskdash ID." = "ログイン時と毎時 iCloud Drive を確認し、インストール済みの deskdash アプリのみを更新します。この Mac の deskdash ID で更新結果を共有します。";
+"Enable and check now" = "有効にして今すぐ確認";
+"Cancel" = "キャンセル";
+"Pause updates" = "アップデートを一時停止";
+"Updates enabled. See Other Macs for results." = "有効にしました。「ほかの Mac」で結果を確認できます。";
+"Could not change update settings." = "アップデート設定を変更できませんでした。";
+"No deskdash login service found." = "deskdash ログインサービスが見つかりません。";
+"Update verified · %@" = "更新を確認済み · %@";
+"Waiting to update · %@" = "更新待ち · %@";
+"Previous version restored · %@" = "以前のバージョンに復元 · %@";
+"Update failed · %@" = "更新失敗 · %@";
+"Updates paused · %@" = "更新を一時停止中 · %@";

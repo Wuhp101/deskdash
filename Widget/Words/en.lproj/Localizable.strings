@@ -609,3 +609,18 @@
 "The iPhone's iCloud folder (by itself)" = "The iPhone's iCloud folder (by itself)";
 "Also reads" = "Also reads";
 "Stop reading this folder" = "Stop reading this folder";
+
+/* Automatic updates */
+"Automatic deskdash updates" = "Automatic deskdash updates";
+"Check iCloud Drive at login and hourly. Replace only installed deskdash apps and share update results using this Mac’s deskdash ID." = "Check iCloud Drive at login and hourly. Replace only installed deskdash apps and share update results using this Mac’s deskdash ID.";
+"Enable and check now" = "Enable and check now";
+"Cancel" = "Cancel";
+"Pause updates" = "Pause updates";
+"Updates enabled. See Other Macs for results." = "Updates enabled. See Other Macs for results.";
+"Could not change update settings." = "Could not change update settings.";
+"No deskdash login service found." = "No deskdash login service found.";
+"Update verified · %@" = "Update verified · %@";
+"Waiting to update · %@" = "Waiting to update · %@";
+"Previous version restored · %@" = "Previous version restored · %@";
+"Update failed · %@" = "Update failed · %@";
+"Updates paused · %@" = "Updates paused · %@";

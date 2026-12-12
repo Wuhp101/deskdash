@@ -9,6 +9,7 @@ import SwiftUI
 /// The folder as last read: the other Macs, this Mac's own file, what is still coming from iCloud, what cannot be read.
 final class MacsFinder: ObservableObject {
     @Published var scan = RemoteFolder.Scan()
+    @Published var receipts: [String: UpdateReceipt] = [:]
     @Published var own: RemoteStatus?
     @Published var error: String?
     @Published var read: Date?
@@ -24,10 +25,10 @@ final class MacsFinder: ObservableObject {
             return
         }
         DispatchQueue.global(qos: .utility).async {
-            let (scan, own) = Self.look(folder, ownID: RemoteFolder.ownID())
+            let (scan, own, updates) = Self.look(folder, ownID: RemoteFolder.ownID())
             DispatchQueue.main.async {
                 guard self.folderFor == folder else { return }
-                (self.scan, self.own, self.read) = (scan, own, Date())
+                (self.scan, self.own, self.receipts, self.read) = (scan, own, updates, Date())
             }
         }
     }
@@ -35,18 +36,22 @@ final class MacsFinder: ObservableObject {
     /// The same, at once, for drawing the tab offscreen.
     func loadNow(_ folder: String) {
         folderFor = folder
-        (scan, own) = Self.look(folder, ownID: ownID)
+        (scan, own, receipts) = Self.look(folder, ownID: ownID)
         read = Date()
     }
 
-    private static func look(_ folder: String, ownID: String?) -> (RemoteFolder.Scan, RemoteStatus?) {
+    private static func look(_ folder: String, ownID: String?) -> (RemoteFolder.Scan, RemoteStatus?, [String: UpdateReceipt]) {
         let url = URL(fileURLWithPath: RemoteFolder.expand(folder), isDirectory: true)
         let scan = RemoteFolder.scan(url, ownID: ownID)
         let own = ownID.flatMap { id in
             (try? Data(contentsOf: url.appendingPathComponent(RemoteFolder.fileName(id))))
                 .flatMap { try? RemoteFolder.coder().decode(RemoteStatus.self, from: $0) }
         }
-        return (scan, own)
+        var updates: [String: UpdateReceipt] = [:]
+        for id in scan.macs.map(\.id) + [ownID].compactMap({ $0 }) {
+            updates[id] = UpdateReceipt.read(home: WidgetFeed.home, id: id)
+        }
+        return (scan, own, updates)
     }
 }
 
@@ -153,12 +158,28 @@ struct MacsTab: View {
                 Text(Self.buildText(mac.build))
                     .font(.caption)
                     .foregroundStyle(behind ? Color.orange : Color.secondary)
+                if let receipt = finder.receipts[mac.id] {
+                    Text(Self.updateText(receipt, now: now))
+                        .font(.caption)
+                        .foregroundStyle(receipt.outcome == .installed ? Color.secondary : Color.orange)
+                }
             }
         } label: {
             HStack(spacing: 6) {
                 Circle().fill(offline ? Color.gray : Color.green).frame(width: 8, height: 8)
                 Text(label)
             }
+        }
+    }
+
+    static func updateText(_ receipt: UpdateReceipt, now: Date) -> String {
+        let ago = Self.ago(receipt.checked, now)
+        switch receipt.outcome {
+        case .installed: return Words.t("Update verified · %@", ago)
+        case .waiting: return Words.t("Waiting to update · %@", ago)
+        case .restored: return Words.t("Previous version restored · %@", ago)
+        case .failed: return Words.t("Update failed · %@", ago)
+        case .paused: return Words.t("Updates paused · %@", ago)
         }
     }
 

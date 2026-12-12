@@ -1,0 +1,25 @@
+# Private Mac updates
+
+Publish once from the development Mac. Enroll each Mac once, including the development Mac if it should run the same release. The updater only replaces an existing script-installed widget app or dock dashboard. It never installs a missing dashboard, changes the service arguments or needs a Git checkout on the receiving Mac. The dock app stays in its existing directory alongside its settings.
+
+## Publish
+
+1. On one designated release Mac, set up the Developer ID Application identity and the notarytool profile described in [releasing.md](releasing.md). Only the owner signs, submits to Apple and publishes. Use a private iCloud Drive shared by the same Apple Account on the Macs. Do not share the updates folder with other people.
+2. With committed changes on a clean `desktop-widget`, double-click [Publish Updates.command](../scripts/Publish%20Updates.command). Review the revision and type `PUBLISH` to authorize this release. No Git push is involved. The owner can run `scripts/release-widget.sh --check` separately to check signing prerequisites.
+3. Wait for “Published”. The script builds universal apps, signs and notarizes them, staples their tickets and signs and notarizes the disk image. It verifies the publisher and copies the image before replacing `iCloud Drive/deskdash Updates/latest.json`. A local copy there can still be waiting to upload. Keep the publisher clock correct and serialize releases.
+
+## Enroll once
+
+1. Keep the existing deskdash login service running. Open the new `deskdash-<build>.dmg` in iCloud Drive → deskdash Updates on each Mac. Check that it is your release and the expected developer. Double-click **deskdash Updates** inside the image. Do not launch the other apps from the image or drag them over your installation.
+2. Choose **Enable and check now**. Allow iCloud Drive and background items if macOS asks. Allow the installed app access to its existing resources if asked after the signing change. Eject the image after setup. This first run establishes trust in the publisher. The updater is copied to `~/Library/Application Support/deskdash Updates/` and runs as the current user. No root helper, Git, Xcode or private key is required on receiving Macs.
+3. Under **deskdash Widgets → Other Macs**, use **Look again** to check each reporting Mac’s build and last result. The update result and the Mac’s normal status travel separately. A sleeping Mac may have an old result. The first release of this UI must be running on the viewing Mac. A Mac without a shared machine ID has only a local result.
+
+Start with one Mac. Verify that its original settings, widgets and status survived, then enroll the rest. For later app releases only repeat Publish. Open the installed **deskdash Updates** again to check now or pause. To upgrade the updater itself, repeat enrollment from a newer release. A machine using only the standalone download’s SMAppService, without the script LaunchAgent, is outside this migration.
+
+## Operation and recovery
+
+- The per-user job `local.deskdash.updates` checks at login, on a change to the local index and hourly. iCloud can deliver the index first. A missing image triggers a download request and a later retry. A Mac with an unmounted installation volume or an intentionally quit service should be brought online before checking again.
+- The index carries only the numeric build and SHA-256. The agent derives the filename, checks the hash and verifies the signed disk image against the publisher team pinned in the local updater before mounting read-only. It verifies each staged app’s Developer ID, identifier, nested signatures, Gatekeeper assessment and signed release number. A build below the installed or recorded version cannot replace it.
+- An atomic exchange on the destination volume leaves the old app in a unique sibling `.deskdash-history` subdirectory. Keep these archives private. The previous app returns automatically if restart or the initial process stability check fails. A local journal allows recovery on the next check after interruption. Each component updates separately. A failure later in normal use needs a corrected release with a higher build. The process check cannot establish that every widget rendered or iCloud delivered data.
+- The existing app data, history and login jobs stay in place. The updater stores local state, `last.json` and `agent.log` in its Application Support directory. Enrollment also allows it to write the release number, outcome and check time under `deskdash Updates/receipts/<deskdash machine ID>.json`. This is independent of the dashboard's status sharing toggle. Pause to stop future checks. Archives and old disk images remain until the owner moves them to offline storage.
+- To test without signing or installing, run `swift test --filter UpdatesTests`. The tests use synthetic files and a fake restart. A real end-to-end check needs an owner-published image and an enrolled Mac.

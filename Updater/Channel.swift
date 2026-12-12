@@ -1,0 +1,118 @@
+import Foundation
+import CryptoKit
+
+enum Problem: Error { case invalid, unavailable, restart, busy, noService }
+
+struct Release: Codable {
+    let build: Int
+    let sha256: String
+    var filename: String { "deskdash-\(build).dmg" }
+
+    static func parse(_ data: Data) throws -> Self {
+        guard data.count < 4096, let value = try? JSONDecoder().decode(Self.self, from: data),
+              (1...99_999_999_999_999).contains(value.build), value.sha256.count == 64,
+              value.sha256.allSatisfy({ "0123456789abcdef".contains($0) }) else { throw Problem.invalid }
+        return value
+    }
+
+    func verify(_ data: Data) throws {
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        guard digest == sha256 else { throw Problem.invalid }
+    }
+}
+
+enum Component: String, CaseIterable, Codable {
+    case widgets, dock
+    var identifier: String { self == .widgets ? "local.deskdash.widgets" : "local.deskdash" }
+    var name: String { self == .widgets ? "deskdash Widgets.app" : "deskdash.app" }
+    var executable: String {
+        (self == .widgets ? "/Contents/Helpers/deskdash Feeder.app" : "") + "/Contents/MacOS/deskdash"
+    }
+
+    func pid(in report: String, live: URL) -> Int? {
+        let fields = report.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard fields.contains("program = " + live.path + executable),
+              let line = fields.first(where: { $0.hasPrefix("pid = ") }),
+              let value = Int(line.dropFirst(6)), value > 0 else { return nil }
+        return value
+    }
+
+    // Trust the existing local job, never a destination or a service name in the update.
+    func destination(home: String, arguments: [String]) -> URL? {
+        guard let path = arguments.first, path.hasPrefix("/"), path.hasSuffix("/" + name + executable) else { return nil }
+        let root = String(path.dropLast(executable.count))
+        if self == .widgets {
+            guard root == home + "/Applications/" + name, arguments.dropFirst().first == "widgets" else { return nil }
+        }
+        return URL(fileURLWithPath: root)
+    }
+}
+
+struct InstallState: Codable {
+    var highest = 0
+    var rejected = 0
+    var pending: String?
+
+    enum Plan { case install, recover, current, blocked }
+    func plan(build: Int, installed: Int) -> Plan {
+        if pending != nil { return .recover }
+        if build <= rejected { return .blocked }
+        if build < max(highest, installed) { return .blocked }
+        return installed == build ? .current : .install
+    }
+}
+
+func exchange(_ left: URL, _ right: URL) throws {
+    guard renamex_np(left.path, right.path, UInt32(RENAME_SWAP)) == 0 else {
+        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+}
+
+// The journal is on local storage, never in the update channel. A power loss after the swap
+// leaves the previous bundle at the recorded sibling path. Recovery runs before any cloud read.
+struct Transaction {
+    let live: URL
+    let journal: URL
+    let restart: () throws -> Void
+    let version: (URL) throws -> Int
+
+    func read() throws -> InstallState {
+        guard FileManager.default.fileExists(atPath: journal.path) else { return InstallState() }
+        return try JSONDecoder().decode(InstallState.self, from: Data(contentsOf: journal))
+    }
+
+    func save(_ state: InstallState) throws {
+        try JSONEncoder().encode(state).write(to: journal, options: .atomic)
+    }
+
+    func recover() throws {
+        var state = try read()
+        guard let path = state.pending else { return }
+        let previous = URL(fileURLWithPath: path)
+        if try version(live) == state.highest {
+            try exchange(live, previous)
+        }
+        try restart()
+        state.rejected = state.highest
+        state.pending = nil
+        try save(state)
+    }
+
+    func install(_ staged: URL, build: Int) throws {
+        var state = try read()
+        guard try state.plan(build: build, installed: version(live)) == .install,
+              try version(staged) == build else { throw Problem.invalid }
+        state.highest = build
+        state.pending = staged.path
+        try save(state)
+        do {
+            try exchange(live, staged)
+            try restart()
+            state.pending = nil
+            try save(state)
+        } catch {
+            try recover()
+            throw Problem.restart
+        }
+    }
+}

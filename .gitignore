@@ -10,3 +10,5 @@ deskdash.app.old/
 CLAUDE.local.md
 dist/
 Phone/device.env
+.deskdash-history/
+.build-widget.log
