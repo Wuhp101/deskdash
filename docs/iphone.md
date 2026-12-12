@@ -71,12 +71,19 @@ files unchanged (`RemoteStatus.swift`, `Meter.swift`, `Words.swift`...), and the
 
 ## On a real iPhone
 
-A simulator build needs no account. A real iPhone needs an Apple Developer account, and the steps only its owner can
-take:
+A simulator build needs no account. A real iPhone needs an Apple Developer account:
 
-1. In the developer portal, the app IDs `local.deskdash.phone` and `local.deskdash.phone.widgets` (or your own), both
-   with the App Groups capability and the group `group.local.deskdash.phone`.
-2. A development provisioning profile for each, with the iPhone registered in it. Or install it through Xcode with
-   automatic signing, or through TestFlight.
+1. Put your team and an app ID of your own in `Phone/device.env` (gitignored):
 
-The device build is not in `build-phone.sh` yet: it waits for those profiles.
+   ```sh
+   TEAM=ABCDE12345
+   BUNDLE_ID=com.example.deskdash
+   ```
+
+2. Sign Xcode in to that account (Xcode › Settings › Accounts). Connect the iPhone once, tap Trust on it, and turn on
+   Developer Mode (Settings › Privacy & Security › Developer Mode).
+3. `scripts/build-phone.sh --device`. The first time, Xcode makes the App IDs (`BUNDLE_ID`, `BUNDLE_ID.widgets`), the
+   app group (`group.BUNDLE_ID`) and a development profile for each, through a stub project under
+   `.build/phone/provision`; the script signs the app with them and installs it on the connected iPhone.
+
+A development profile lasts a year; run the script again to renew it.

@@ -65,7 +65,9 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
 
 /// The app group the app and its widgets share: the folder's bookmark, the last snapshot, the settings.
 enum PhoneShared {
-    static let group = "group.local.deskdash.phone"
+    /// From the Info.plist (`DeskdashAppGroup`), which a device build sets to the group of its own IDs
+    /// (scripts/build-phone.sh --device).
+    static let group = Bundle.main.object(forInfoDictionaryKey: "DeskdashAppGroup") as? String ?? "group.local.deskdash.phone"
     static let snapshotFile = "snapshot.json"
 
     static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }

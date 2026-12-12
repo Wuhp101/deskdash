@@ -10,6 +10,8 @@
 	<string>deskdash</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.deskdash.phone</string>
+	<key>DeskdashAppGroup</key>
+	<string>group.local.deskdash.phone</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
