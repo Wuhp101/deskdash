@@ -567,3 +567,7 @@
 "%d online" = "%d 台在線";
 "Your Macs" = "我的 Mac";
 "Your Macs' load, battery and the sessions that need you." = "你的 Mac 的負載、電量，以及等你回覆的工作。";
+"Bringing %d files down from iCloud…" = "正在從 iCloud 下載 %d 個檔案…";
+"%@ could not be read: %@" = "%@ 讀不到：%@";
+"This folder is empty. Is it the deskdash folder in iCloud Drive?" = "這個資料夾是空的。選的是 iCloud 雲碟裡的 deskdash 資料夾嗎？";
+"%d items here, none of them a Mac's status file." = "這裡有 %d 個項目，但沒有 Mac 的狀態檔。";

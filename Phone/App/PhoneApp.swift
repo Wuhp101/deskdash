@@ -108,7 +108,9 @@ final class PhoneModel: ObservableObject {
     private func tick() {
         now = Date()
         if turns, !showSettings, now.timeIntervalSince(lastTurn) >= pageSeconds { step(1, user: false) }
-        if now.timeIntervalSince(lastRead) >= 15 { refresh() }
+        // Every 15 s; every 3 s while files are still coming down from iCloud.
+        let every: TimeInterval = (snapshot?.downloading?.isEmpty == false) ? 3 : 15
+        if now.timeIntervalSince(lastRead) >= every { refresh() }
     }
 
     func step(_ by: Int, user: Bool = true) {
@@ -365,13 +367,7 @@ struct OverviewPage: View {
     var body: some View {
         let macs = snapshot.shown(at: now)
         if macs.isEmpty {
-            VStack(spacing: 10) {
-                Image(systemName: "desktopcomputer").font(.system(size: 48)).foregroundStyle(Tint.faint)
-                Text(Words.t("No Mac has written here yet")).font(.dash(20)).foregroundStyle(Tint.text)
-                Text(Words.t("On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive."))
-                    .font(.dash(15, .medium)).foregroundStyle(Tint.secondary).multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            NoMacs(snapshot: snapshot)
         } else {
             let columns = wide ? min(4, macs.count) : min(2, macs.count)
             let rows = Int(ceil(Double(macs.count) / Double(columns)))
@@ -667,6 +663,14 @@ struct MacList: View {
 
     var body: some View {
         let macs = Array(snapshot.shown(at: now).prefix(5))
+        if macs.isEmpty {
+            NoMacs(snapshot: snapshot)
+        } else {
+            list(macs)
+        }
+    }
+
+    private func list(_ macs: [RemoteStatus]) -> some View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
@@ -703,5 +707,37 @@ struct MacList: View {
     private func figure(_ share: Double) -> some View {
         Text(Say.percent(share)).font(.dash(30, .heavy)).foregroundStyle(Tint.load(share))
             .lineLimit(1).fixedSize().frame(width: 84, alignment: .trailing)
+    }
+}
+
+/// Why no Mac shows: the files still coming down from iCloud, a file that could not be read, an empty folder, or a
+/// folder with no Mac's file in it.
+struct NoMacs: View {
+    let snapshot: PhoneSnapshot
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if let downloading = snapshot.downloading, !downloading.isEmpty {
+                ProgressView().tint(Tint.secondary).scaleEffect(1.4).padding(.bottom, 6)
+                Text(Words.t("Bringing %d files down from iCloud…", downloading.count)).font(.dash(20)).foregroundStyle(Tint.text)
+            } else {
+                Image(systemName: "desktopcomputer").font(.system(size: 48)).foregroundStyle(Tint.faint)
+                Text(Words.t("No Mac has written here yet")).font(.dash(20)).foregroundStyle(Tint.text)
+                Group {
+                    if let problem = snapshot.problems?.sorted(by: { $0.key < $1.key }).first {
+                        Text(Words.t("%@ could not be read: %@", problem.key, problem.value))
+                    } else if snapshot.items == 0 {
+                        Text(Words.t("This folder is empty. Is it the deskdash folder in iCloud Drive?"))
+                    } else if let items = snapshot.items {
+                        Text(Words.t("%d items here, none of them a Mac's status file.", items))
+                    }
+                    Text(Words.t("On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive."))
+                }
+                .font(.dash(15, .medium)).foregroundStyle(Tint.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

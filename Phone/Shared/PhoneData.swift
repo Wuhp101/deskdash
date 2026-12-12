@@ -15,6 +15,11 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
     var macs: [RemoteStatus]
     /// Made-up Macs, for a first look before a folder is chosen.
     var demo: Bool? = nil
+    /// What the last pass over the folder saw, to say why no Mac shows: how many items it lists, the files still
+    /// coming down from iCloud, and the files that could not be read, with why.
+    var items: Int? = nil
+    var downloading: [String]? = nil
+    var problems: [String: String]? = nil
 
     /// The Macs to show: heard from within a month, online first, then the ones waiting on the person, then by name.
     func shown(at now: Date) -> [RemoteStatus] {
@@ -168,6 +173,7 @@ enum PhoneShared {
         guard let folder = folder() else { return nil }
         let accessing = folder.startAccessingSecurityScopedResource()
         defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
+        listFromCloud(folder)
         let scan = RemoteFolder.scan(folder, ownID: nil)
         guard scan.listed else { return nil }
         var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).map { ($0.id, $0) },
@@ -176,7 +182,22 @@ enum PhoneShared {
             if let kept = byID[mac.id], kept.written > mac.written { continue }
             byID[mac.id] = mac
         }
-        return PhoneSnapshot(written: Date(), macs: Array(byID.values))
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count
+        return PhoneSnapshot(written: Date(), macs: Array(byID.values), items: items,
+                             downloading: scan.downloading, problems: scan.problems)
+    }
+
+    /// Asks the iCloud Drive provider for the folder's current list, as the Files app does on opening it: a folder no
+    /// one has opened on this iPhone lists empty, or stale, until then. Waits at most 10 s.
+    private static func listFromCloud(_ folder: URL) {
+        let done = DispatchSemaphore(value: 0)
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        DispatchQueue.global(qos: .utility).async {
+            var error: NSError?
+            coordinator.coordinate(readingItemAt: folder, options: [], error: &error) { _ in }
+            done.signal()
+        }
+        if done.wait(timeout: .now() + 10) == .timedOut { coordinator.cancel() }
     }
 
     /// What to show now: made-up Macs, the folder read now, or the last snapshot.

@@ -574,3 +574,7 @@
 "%d online" = "%d 台オンライン";
 "Your Macs" = "自分の Mac";
 "Your Macs' load, battery and the sessions that need you." = "Mac の負荷、バッテリー、あなたを待っているセッション。";
+"Bringing %d files down from iCloud…" = "iCloud から %d 個のファイルをダウンロード中…";
+"%@ could not be read: %@" = "%@ を読めません：%@";
+"This folder is empty. Is it the deskdash folder in iCloud Drive?" = "このフォルダは空です。iCloud Drive の deskdash フォルダですか？";
+"%d items here, none of them a Mac's status file." = "%d 個の項目がありますが、Mac の状態ファイルはありません。";

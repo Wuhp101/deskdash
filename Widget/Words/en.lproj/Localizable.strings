@@ -564,3 +564,7 @@
 "%d online" = "%d online";
 "Your Macs" = "Your Macs";
 "Your Macs' load, battery and the sessions that need you." = "Your Macs' load, battery and the sessions that need you.";
+"Bringing %d files down from iCloud…" = "Bringing %d files down from iCloud…";
+"%@ could not be read: %@" = "%@ could not be read: %@";
+"This folder is empty. Is it the deskdash folder in iCloud Drive?" = "This folder is empty. Is it the deskdash folder in iCloud Drive?";
+"%d items here, none of them a Mac's status file." = "%d items here, none of them a Mac's status file.";
