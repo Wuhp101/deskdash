@@ -277,7 +277,18 @@ struct DisplayView: View {
 
     var body: some View {
         GeometryReader { g in
-            let wide = g.size.width > g.size.height
+            if g.size.width > g.size.height {
+                StandByView(model: model)
+            } else {
+                upright(g)
+            }
+        }
+    }
+
+    /// Upright: the time on a line, the page under it.
+    private func upright(_ g: GeometryProxy) -> some View {
+        Group {
+            let wide = false
             let pages = model.pages
             let page = pages.isEmpty ? DisplayPage.overview : pages[min(model.page, pages.count - 1)]
             VStack(spacing: 10) {
@@ -308,8 +319,8 @@ struct DisplayView: View {
                     model.step(tap.location.x < g.size.width / 3 ? -1 : 1)
                 })
             }
-            .padding(.horizontal, wide ? 24 : 16)
-            .padding(.vertical, wide ? 12 : 8)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
         }
     }
 
@@ -386,10 +397,11 @@ struct AgentsPage: View {
     let snapshot: PhoneSnapshot
     let now: Date
     let wide: Bool
+    var most: Int? = nil
 
     var body: some View {
         let sessions = snapshot.sessions(at: now)
-        let rows = wide ? 5 : 9
+        let rows = most ?? (wide ? 5 : 9)
         VStack(spacing: 0) {
             ForEach(Array(sessions.prefix(rows).enumerated()), id: \.offset) { i, item in
                 if i > 0 { Rectangle().fill(Tint.faint).frame(height: 1) }
@@ -421,11 +433,12 @@ struct LimitsPage: View {
     let snapshot: PhoneSnapshot
     let now: Date
     let wide: Bool
+    var most: Int? = nil
 
     var body: some View {
         let meters = snapshot.meters.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
-        let shown = Array(meters.prefix(wide ? 6 : 8))
-        let columns = wide && shown.count > 3 ? 2 : 1
+        let shown = Array(meters.prefix(most ?? (wide ? 6 : 8)))
+        let columns = most == nil && wide && shown.count > 3 ? 2 : 1
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: columns), spacing: wide ? 18 : 22) {
             ForEach(Array(shown.enumerated()), id: \.offset) { _, m in
                 MeterBar(meter: m, now: now, size: wide ? 18 : 17)
@@ -543,5 +556,152 @@ struct SettingsView: View {
             .toolbar { Button(Words.t("Done")) { model.showSettings = false } }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+// MARK: on its side
+
+/// On its side, as StandBy: a large clock on the left, and on the right one card at a time, turning by itself: every Mac
+/// in a list, the sessions, the plan limits, then each Mac with its rings. A tap on the clock goes back, on the card on.
+struct StandByView: View {
+    @ObservedObject var model: PhoneModel
+
+    var body: some View {
+        GeometryReader { g in
+            let gap: CGFloat = 12
+            HStack(spacing: gap) {
+                clock(height: g.size.height)
+                    .frame(width: (g.size.width - gap) * 0.44)
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.step(-1) }
+                card
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.step(1) }
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 6)
+    }
+
+    private func clock(height: CGFloat) -> some View {
+        let s = model.snapshot
+        let waiting = s?.waiting(at: model.now) ?? 0
+        let online = s.map { snap in snap.shown(at: model.now).filter { !$0.offline(at: model.now) }.count } ?? 0
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                if s?.demo == true {
+                    Text(Words.t("SAMPLE")).font(.dash(12, .heavy)).foregroundStyle(.black).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Tint.secondary))
+                }
+                Spacer()
+                Button { model.showSettings = true } label: {
+                    Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Tint.faint)
+                }
+                .accessibilityLabel(Words.t("Settings"))
+            }
+            Spacer(minLength: 0)
+            Text(model.now, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+                .font(.system(size: height * 0.42, weight: .heavy, design: .rounded)).monospacedDigit()
+                .foregroundStyle(Tint.text).lineLimit(1).minimumScaleFactor(0.4)
+            Text(model.now, format: .dateTime.weekday(.wide).month().day())
+                .font(.dash(22, .bold)).foregroundStyle(Tint.secondary).lineLimit(1).minimumScaleFactor(0.6)
+                .environment(\.locale, Words.locale)
+            Spacer(minLength: 0)
+            if s != nil {
+                if waiting > 0 {
+                    Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
+                        .font(.dash(26, .heavy)).foregroundStyle(Tint.waiting)
+                } else {
+                    Label(Words.t("%d online", online), systemImage: "desktopcomputer")
+                        .font(.dash(22, .bold)).foregroundStyle(online > 0 ? Tint.up : Tint.secondary)
+                }
+            }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+    }
+
+    private var card: some View {
+        let pages = model.pages
+        let page = pages.isEmpty ? DisplayPage.overview : pages[min(model.page, pages.count - 1)]
+        return VStack(spacing: 8) {
+            Group {
+                if let snapshot = model.snapshot {
+                    switch page {
+                    case .overview: MacList(snapshot: snapshot, now: model.now)
+                    case .agents: AgentsPage(snapshot: snapshot, now: model.now, wide: true, most: 4)
+                    case .limits: LimitsPage(snapshot: snapshot, now: model.now, wide: true, most: 4)
+                    case .mac(let id):
+                        if let mac = snapshot.macs.first(where: { $0.id == id }) {
+                            MacCard(mac: mac, now: model.now, big: true, history: true).padding(-14)
+                        }
+                    }
+                } else {
+                    VStack(spacing: 12) {
+                        ProgressView().tint(Tint.secondary)
+                        Text(model.problem ?? Words.t("Reading the folder…")).font(.dash(17, .medium))
+                            .foregroundStyle(model.problem == nil ? Tint.secondary : Tint.down)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if pages.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(0..<pages.count, id: \.self) { i in
+                        Circle().fill(i == model.page ? Tint.text : Tint.faint).frame(width: 6, height: 6)
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 28).fill(Tint.panel))
+    }
+}
+
+/// Every Mac on a line, for the card on its side: name, then CPU and memory, or offline and since when.
+struct MacList: View {
+    let snapshot: PhoneSnapshot
+    let now: Date
+
+    var body: some View {
+        let macs = Array(snapshot.shown(at: now).prefix(5))
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Text("CPU").frame(width: 84, alignment: .trailing)
+                Text(Words.t("Memory")).frame(width: 84, alignment: .trailing)
+            }
+            .font(.dash(13, .semibold)).foregroundStyle(Tint.secondary)
+            ForEach(Array(macs.enumerated()), id: \.offset) { i, mac in
+                if i > 0 { Rectangle().fill(Tint.faint).frame(height: 1) }
+                row(mac).frame(maxHeight: .infinity)
+            }
+        }
+    }
+
+    private func row(_ mac: RemoteStatus) -> some View {
+        let offline = mac.offline(at: now)
+        return HStack(spacing: 8) {
+            Circle().fill(offline ? Tint.idle : (mac.agents?.waiting ?? 0) > 0 ? Tint.waiting : Tint.up)
+                .frame(width: 10, height: 10)
+            Text(mac.name).font(.dash(20, .heavy)).foregroundStyle(offline ? Tint.secondary : Tint.text)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            if let w = mac.agents?.waiting, w > 0, !offline { WaitingBadge(count: w) }
+            Spacer(minLength: 6)
+            if offline {
+                Text("\(Words.t("Offline")) · \(Say.ago(mac.written, now: now))").font(.dash(15, .medium))
+                    .foregroundStyle(Tint.secondary).lineLimit(1).fixedSize()
+            } else if let system = mac.system {
+                figure(system.cpu ?? 0)
+                figure(system.memory)
+            }
+        }
+    }
+
+    private func figure(_ share: Double) -> some View {
+        Text(Say.percent(share)).font(.dash(30, .heavy)).foregroundStyle(Tint.load(share))
+            .lineLimit(1).fixedSize().frame(width: 84, alignment: .trailing)
     }
 }

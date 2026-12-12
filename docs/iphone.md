@@ -24,7 +24,11 @@ to the samples.
 
 Open the app with the iPhone on a stand. It shows every Mac together, then the sessions, then the plan limits, then
 each Mac on its own, turning a page every 15 seconds. Tap the left third to go back a page, anywhere else to go
-forward. Upright it shows two Macs a row; on its side, up to four, with dots for the pages.
+forward. Upright it shows two Macs a row.
+
+On its side, as StandBy does, a large clock fills the left, with the date and how many sessions wait for you (or how
+many Macs are online). The card on the right turns: every Mac on a line with its CPU and memory, the sessions, the plan
+limits, then each Mac with its rings. Tap the clock to go back a card, the card to go on.
 
 While it is open, it rereads the folder every 15 seconds and keeps the screen on. Settings turns off the page turning
 and the screen staying on; plug the iPhone in if you leave it on.
