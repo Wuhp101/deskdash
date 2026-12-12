@@ -46,8 +46,8 @@ logs. Claude Code's limits need its status line to write them down: from a copy 
 `~/.config/deskdash/config.json` (`config.example.json` lists every key).
 
 **Privacy.** No analytics, no account, no credentials read. It contacts Open-Meteo (weather, for the place you chose),
-Hyperliquid (default crypto prices), Yahoo Finance (only symbols you type), and Apple or Spotify (a playing song's
-cover); everything else stays on the Mac. [docs/privacy.md](docs/privacy.md) lists every call and every file read, and
+Hyperliquid (crypto prices), Finnhub (US stocks you type, with your own key), Yahoo Finance (only if you turn it on,
+for other symbols you type), and Apple or Spotify (a playing song's cover); everything else stays on the Mac. [docs/privacy.md](docs/privacy.md) lists every call and every file read, and
 how to turn each off.
 
 **Uninstall completely.**
@@ -301,7 +301,8 @@ deskdash has no account of its own and no server. It only talks to:
 - **Hyperliquid**: your symbols, over one WebSocket.
 - **Telegram**: the names of the public channels you watch, every 20 s.
 - **Spotify or Apple**: the playing track, once per album, while covers are on.
-- **Yahoo Finance**: the desktop widgets only, the market symbols you give them. [docs/privacy.md](docs/privacy.md) lists the widgets' calls and reads.
+- **Finnhub**: the desktop widgets only, the US stock symbols you give them, with the free key you paste in the app.
+- **Yahoo Finance**: the desktop widgets only, and only once you turn it on (experimental): the other market symbols you give them. [docs/privacy.md](docs/privacy.md) lists the widgets' calls and reads.
 - **Dyson**: your account email, the emailed code, and your password, once, and only if you connect the purifier through your account. After that, deskdash talks to the purifier on your own network only.
 
 ## When the dock screen is the main display

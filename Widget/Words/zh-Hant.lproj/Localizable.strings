@@ -185,7 +185,7 @@
 "deskdash pages" = "deskdash 輪播頁面";
 "deskdash markets" = "deskdash 市場";
 "Pages and their order: open the deskdash Widgets app." = "要播哪些頁、順序：打開 deskdash Widgets App 設定。";
-"Symbols as Yahoo Finance writes them, separated by commas." = "照 Yahoo 財經的寫法，用逗號分隔。";
+"Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas." = "代號例如 AAPL、2039.HK、BTC-USD，用逗號分隔。";
 "Turn pages by themselves" = "自動輪播";
 "Each page for" = "每頁停留";
 "Market symbols" = "市場代號（例：2039.HK, AAPL, BTC-USD）";
@@ -503,7 +503,7 @@
 "[limits] Read %@" = "%@讀到";
 
 /* S3: the pages gathered (SectionTabs.swift). */
-"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "依 Yahoo 財經的寫法，用逗號分開：香港 2039.HK、台股 2330.TW、美股 AAPL、加密貨幣 BTC-USD。給自己的「編輯」裡沒填代號的市場小工具和市場頁面用。這裡也空著的話，就顯示 deskdash 的 Hyperliquid 加密貨幣價格，也就是第二行，用 Hyperliquid 的名稱。";
+"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "用逗號分開：香港 2039.HK、台股 2330.TW、美股 AAPL、加密貨幣 BTC-USD。給自己的「編輯」裡沒填代號的市場小工具和市場頁面用。這裡也空著的話，就顯示 deskdash 的 Hyperliquid 加密貨幣價格，也就是第二行，用 Hyperliquid 的名稱。";
 "Cached input" = "快取讀取";
 "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "點一下頁面就能勾選或取消；拖曳或用箭頭調整順序。改了立刻生效。";
 "Input" = "輸入";
@@ -523,3 +523,16 @@
 "Build %@, %@" = "版本 %@（%@）";
 "Older build: update it on that Mac (%@)" = "版本較舊，請在那台 Mac 上更新（%@）";
 "OLDER BUILD" = "舊版";
+
+/* Price sources (QuoteSources, Widget/Extension/Quotes.swift) */
+"US stocks need your own free Finnhub key: click to add it." = "美股需要你自己的免費 Finnhub 金鑰：點一下去填。";
+"These symbols need Yahoo Finance (experimental): click to turn it on." = "這些代號需要 Yahoo 財經（實驗性）：點一下去打開。";
+"Finnhub key" = "Finnhub 金鑰";
+"For US stocks" = "美股用";
+"Yahoo Finance (experimental)" = "Yahoo 財經（實驗性）";
+"For Hong Kong, Taiwan and other symbols the sources above do not cover. Unofficial: Yahoo's terms do not allow this use, and it may stop working at any time." = "給港股、台股和上面來源沒有的其他代號用。非官方介面：Yahoo 的條款不允許這種用法，隨時可能失效。";
+"Price sources" = "報價來源";
+"Crypto pairs such as BTC-USD come from Hyperliquid, with no key. US stocks come from Finnhub with your own free key, for your own use, as its terms allow." = "BTC-USD 這類加密貨幣來自 Hyperliquid，不需要金鑰。美股來自 Finnhub，用你自己的免費金鑰、只給自己看，這是它條款允許的用法。";
+"Get a free Finnhub key" = "申請免費 Finnhub 金鑰";
+"Needs a Finnhub key" = "需要 Finnhub 金鑰";
+"Needs Yahoo Finance turned on" = "需要打開 Yahoo 財經";

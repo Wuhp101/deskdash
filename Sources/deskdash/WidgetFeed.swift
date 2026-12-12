@@ -308,3 +308,77 @@ struct WidgetPages: Codable, Equatable, Sendable {
         try encoder.encode(self).write(to: dir.appendingPathComponent(Self.fileName), options: .atomic)
     }
 }
+
+/// Where the widgets get prices for the symbols their settings name (Widget/Extension/Quotes.swift). Symbols are
+/// written as Yahoo Finance writes them ("AAPL, 2039.HK, BTC-USD"); each goes to a source whose terms allow it:
+/// - a crypto pair ("BTC-USD") to Hyperliquid's public API, which needs no key;
+/// - a US stock ("AAPL", "BRK-B") to Finnhub, with the person's own free key (Finnhub's free plan is personal use,
+///   US only: each person signs up and pastes theirs, so nobody's key or data is shared);
+/// - anything else (Hong Kong, Taiwan, indexes) only to Yahoo Finance, and only when it is turned on: an unofficial
+///   endpoint whose terms do not allow this use, so it is off unless the person chooses it, marked experimental.
+/// With Yahoo on, it is also the fallback when an official source has no answer.
+/// The settings app writes quotes.json (readable by its owner only, since it holds the key); the extension reads it.
+struct QuoteSources: Codable, Equatable, Sendable {
+    static let fileName = "quotes.json"
+
+    var finnhubKey: String? = nil
+    /// Yahoo Finance, experimental: off unless the person turns it on.
+    var yahoo: Bool? = nil
+
+    enum Source: String, Sendable { case hyperliquid, finnhub, yahoo }
+
+    /// Which official source a symbol belongs to, and the name that source knows it by; nil for Yahoo's only.
+    static func route(_ symbol: String) -> (source: Source, name: String)? {
+        let s = symbol.trimmingCharacters(in: .whitespaces).uppercased()
+        let parts = s.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        let letters = CharacterSet.uppercaseLetters
+        let alphanumeric = CharacterSet.uppercaseLetters.union(.decimalDigits)
+        func only(_ text: String, _ set: CharacterSet) -> Bool {
+            !text.isEmpty && text.unicodeScalars.allSatisfy { set.contains($0) && $0.isASCII }
+        }
+        if parts.count == 2, ["USD", "USDT", "USDC"].contains(parts[1]), only(parts[0], alphanumeric), parts[0].count <= 12 {
+            return (.hyperliquid, parts[0])
+        }
+        // US tickers: 1 to 5 letters, and a share class after a dash as Yahoo writes it (BRK-B), a dot as Finnhub does.
+        if (parts.count == 1 || (parts.count == 2 && parts[1].count == 1 && only(parts[1], letters))),
+           only(parts[0], letters), parts[0].count <= 5 {
+            return (.finnhub, parts.joined(separator: "."))
+        }
+        return nil
+    }
+
+    var hasFinnhubKey: Bool { !(finnhubKey ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+    var yahooOn: Bool { yahoo == true }
+
+    /// The sources to ask for `symbol`, in order: its official one where it can be asked, then Yahoo if it is on.
+    func sources(_ symbol: String) -> [Source] {
+        var out: [Source] = []
+        if let route = Self.route(symbol), route.source != .finnhub || hasFinnhubKey { out.append(route.source) }
+        if yahooOn { out.append(.yahoo) }
+        return out
+    }
+
+    /// Why `symbol` gets no price, where nothing can be asked for it; nil when something can.
+    enum Missing: Equatable, Sendable { case finnhubKey, yahooOff }
+    func missing(_ symbol: String) -> Missing? {
+        guard sources(symbol).isEmpty else { return nil }
+        return Self.route(symbol)?.source == .finnhub ? .finnhubKey : .yahooOff
+    }
+
+    static func read() -> QuoteSources {
+        let url = WidgetFeed.directory.appendingPathComponent(fileName)
+        guard let data = try? Data(contentsOf: url), let sources = try? JSONDecoder().decode(QuoteSources.self, from: data)
+        else { return QuoteSources() }
+        return sources
+    }
+
+    func write() throws {
+        let dir = WidgetFeed.directory
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(Self.fileName)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(self).write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+}

@@ -17,6 +17,8 @@ struct FeedEntry: TimelineEntry {
     var pages: [String]?
     /// Prices for the symbols in the widget's own settings, in place of deskdash's.
     var markets: [WidgetFeed.Market]?
+    /// Why some of those symbols have no price (Quotes.note): no Finnhub key, or Yahoo off.
+    var quoteNote: String?
 
     /// The feed is old: deskdash has stopped writing it (quit, or the Mac was asleep).
     var stale: Bool { feed.map { date.timeIntervalSince($0.written) > 15 * 60 } ?? true }

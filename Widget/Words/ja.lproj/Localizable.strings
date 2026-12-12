@@ -192,7 +192,7 @@
 "deskdash pages" = "deskdash ローテーションページ";
 "deskdash markets" = "deskdash マーケット";
 "Pages and their order: open the deskdash Widgets app." = "ページと順序：deskdash Widgets アプリで設定します。";
-"Symbols as Yahoo Finance writes them, separated by commas." = "Yahoo Finance の表記で、カンマ区切り。";
+"Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas." = "AAPL、2039.HK、BTC-USD のような銘柄を、カンマ区切りで。";
 "Turn pages by themselves" = "自動でページ送り";
 "Each page for" = "各ページの表示時間";
 "Market symbols" = "銘柄（例：2039.HK, AAPL, BTC-USD）";
@@ -510,7 +510,7 @@
 "[limits] Read %@" = "%@に読み取り";
 
 /* S3: the pages gathered (SectionTabs.swift). */
-"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "Yahoo ファイナンスの書き方で、カンマ区切り：香港 2039.HK、台湾 2330.TW、米国 AAPL、暗号資産 BTC-USD。自分の「編集」で銘柄を空けたマーケットのウィジェットとページに使います。ここも空なら deskdash の Hyperliquid の暗号資産価格を出します（2 行目、Hyperliquid の名前で）。";
+"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "カンマ区切り：香港 2039.HK、台湾 2330.TW、米国 AAPL、暗号資産 BTC-USD。自分の「編集」で銘柄を空けたマーケットのウィジェットとページに使います。ここも空なら deskdash の Hyperliquid の暗号資産価格を出します（2 行目、Hyperliquid の名前で）。";
 "Cached input" = "キャッシュ読み取り";
 "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "ページをクリックで選択／解除、ドラッグか矢印で並べ替え。すぐ反映されます。";
 "Input" = "入力";
@@ -530,3 +530,16 @@
 "Build %@, %@" = "ビルド %@（%@）";
 "Older build: update it on that Mac (%@)" = "古いビルドです。その Mac で更新してください（%@）";
 "OLDER BUILD" = "旧ビルド";
+
+/* Price sources (QuoteSources, Widget/Extension/Quotes.swift) */
+"US stocks need your own free Finnhub key: click to add it." = "米国株にはご自身の無料 Finnhub キーが必要です：クリックして追加。";
+"These symbols need Yahoo Finance (experimental): click to turn it on." = "これらの銘柄には Yahoo ファイナンス（実験的）が必要です：クリックしてオンに。";
+"Finnhub key" = "Finnhub キー";
+"For US stocks" = "米国株用";
+"Yahoo Finance (experimental)" = "Yahoo ファイナンス（実験的）";
+"For Hong Kong, Taiwan and other symbols the sources above do not cover. Unofficial: Yahoo's terms do not allow this use, and it may stop working at any time." = "香港、台湾など、上のソースにない銘柄用。非公式：Yahoo の規約はこの使い方を認めておらず、いつ使えなくなるかわかりません。";
+"Price sources" = "価格の取得元";
+"Crypto pairs such as BTC-USD come from Hyperliquid, with no key. US stocks come from Finnhub with your own free key, for your own use, as its terms allow." = "BTC-USD などの暗号資産は Hyperliquid から、キー不要。米国株は Finnhub から、ご自身の無料キーで、ご自身の利用に限って（規約の範囲内）。";
+"Get a free Finnhub key" = "無料の Finnhub キーを取得";
+"Needs a Finnhub key" = "Finnhub キーが必要";
+"Needs Yahoo Finance turned on" = "Yahoo ファイナンスをオンにする必要あり";

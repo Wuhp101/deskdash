@@ -112,8 +112,9 @@ struct BoardProvider: AppIntentTimelineProvider {
 
 /// Prices for a board's ticker tiles. A symbol deskdash's feed already has (its Hyperliquid tickers: "BTC", "ETH") comes
 /// from the feed, with no network call; Yahoo's "BTC" is a different thing altogether. Anything else is fetched as the
-/// Markets widget does (`Quotes.fetch`: Yahoo Finance, each symbol at most once a minute, the last price kept when
-/// offline), and where that fails a crypto pair falls back to the feed's quote ("BTC-USD" → "BTC").
+/// Markets widget does (`Quotes.fetch`: Hyperliquid, Finnhub or, when turned on, Yahoo Finance, each symbol at most once
+/// a minute, the last price kept when offline), and where that fails a crypto pair falls back to the feed's quote
+/// ("BTC-USD" → "BTC").
 enum BoardQuotes {
     static func prices(for board: WidgetBoard, feed: WidgetFeed?, fetch: Bool = true) async -> [String: WidgetFeed.Market] {
         let markets = feed?.markets ?? []

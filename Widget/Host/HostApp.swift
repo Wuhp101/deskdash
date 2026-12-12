@@ -117,6 +117,7 @@ struct Place: Identifiable, Decodable {
 
 final class SettingsModel: ObservableObject {
     @Published var pages = WidgetPages.read()
+    @Published var quotes = QuoteSources.read()
     @Published var config = ConfigFile.load()
     @Published var tab = "overview"
     /// The page last shown in each section, to come back to.
@@ -162,6 +163,12 @@ final class SettingsModel: ObservableObject {
 
     func savePages() {
         try? pages.write()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Where prices come from (QuoteSources): the Finnhub key and the Yahoo switch.
+    func saveQuotes() {
+        try? quotes.write()
         WidgetCenter.shared.reloadAllTimelines()
     }
 

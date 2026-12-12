@@ -125,12 +125,12 @@ struct RotationProvider: AppIntentTimelineProvider {
         return pages.isEmpty ? ["clock"] : pages
     }
 
-    /// The settings' own market symbols, fetched, for a markets page among `pages`.
-    static func markets(_ configuration: RotationSettings, _ pages: [String]) async -> [WidgetFeed.Market]? {
+    /// The settings' own market symbols, fetched, for a markets page among `pages`, and why some have no price.
+    static func markets(_ configuration: RotationSettings, _ pages: [String]) async -> ([WidgetFeed.Market]?, String?) {
         let own = Quotes.symbols(configuration.symbols)
         let symbols = own.isEmpty ? Quotes.symbols(WidgetPages.read().symbols) : own
-        guard pages.contains("markets"), !symbols.isEmpty else { return nil }
-        return await Quotes.fetch(symbols)
+        guard pages.contains("markets"), !symbols.isEmpty else { return (nil, nil) }
+        return (await Quotes.fetch(symbols), Quotes.note(symbols))
     }
 
     func placeholder(in context: Context) -> FeedEntry {
@@ -141,7 +141,7 @@ struct RotationProvider: AppIntentTimelineProvider {
         var e = FeedSource.entry(preview: context.isPreview)
         let pages = Self.pages(e.feed, order: configuration.order)
         e.pages = pages
-        e.markets = await Self.markets(configuration, pages)
+        (e.markets, e.quoteNote) = await Self.markets(configuration, pages)
         e.page = pages[Turn.current("\(context.family)", count: pages.count, every: configuration.interval.seconds,
                                     auto: configuration.turns, at: e.date)]
         return e
@@ -152,7 +152,7 @@ struct RotationProvider: AppIntentTimelineProvider {
         let every = configuration.interval.seconds
         let base = FeedSource.entry(at: now)
         let pages = Self.pages(base.feed, order: configuration.order)
-        let markets = await Self.markets(configuration, pages)
+        let (markets, quoteNote) = await Self.markets(configuration, pages)
         let key = "\(context.family)"
         _ = Turn.current(key, count: pages.count, every: every, auto: configuration.turns, at: now)
         // Paused, one entry: the page holds, and only the numbers on it change as the feed does.
@@ -160,6 +160,7 @@ struct RotationProvider: AppIntentTimelineProvider {
         let entries = dates.map { date -> FeedEntry in
             var e = FeedEntry(date: date, feed: base.feed, cover: base.cover, photo: base.photo)
             e.markets = markets
+            e.quoteNote = quoteNote
             e.pages = pages
             e.page = pages[Turn.index(key, at: date, count: pages.count, every: configuration.turns ? every : .infinity)]
             return e
@@ -297,7 +298,7 @@ struct MusicWidget: Widget {
 /// The markets widget's settings: the symbols to show, or deskdash's own when left empty.
 struct MarketSettings: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "deskdash markets"
-    static let description = IntentDescription("Symbols as Yahoo Finance writes them, separated by commas.")
+    static let description = IntentDescription("Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas.")
 
     @Parameter(title: "Market symbols", default: "") var symbols: String
 
@@ -313,11 +314,14 @@ struct MarketsProvider: AppIntentTimelineProvider {
         var e = FeedSource.entry(preview: context.isPreview)
         let own = Quotes.symbols(configuration.symbols)
         let symbols = own.isEmpty ? Quotes.symbols(WidgetPages.read().symbols) : own  // the app's, if this widget has none
-        if !symbols.isEmpty { e.markets = await Quotes.fetch(symbols) }
+        if !symbols.isEmpty {
+            e.markets = await Quotes.fetch(symbols)
+            e.quoteNote = Quotes.note(symbols)
+        }
         return e
     }
 
-    /// Prices again every few minutes: stocks move slower than the feed, and Yahoo is asked at most once a minute.
+    /// Prices again every few minutes: stocks move slower than the feed, and each symbol is asked at most once a minute.
     func timeline(for configuration: MarketSettings, in context: Context) async -> Timeline<FeedEntry> {
         let e = await snapshot(for: configuration, in: context)
         return Timeline(entries: [e], policy: .after(Date() + 5 * 60))

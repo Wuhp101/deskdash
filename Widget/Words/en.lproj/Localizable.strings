@@ -182,7 +182,7 @@
 "deskdash pages" = "deskdash pages";
 "deskdash markets" = "deskdash markets";
 "Pages and their order: open the deskdash Widgets app." = "Pages and their order: open the deskdash Widgets app.";
-"Symbols as Yahoo Finance writes them, separated by commas." = "Symbols as Yahoo Finance writes them, separated by commas.";
+"Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas." = "Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas.";
 "Turn pages by themselves" = "Turn pages by themselves";
 "Each page for" = "Each page for";
 "Market symbols" = "Market symbols";
@@ -500,7 +500,7 @@
 "[limits] Read %@" = "Read %@";
 
 /* S3: the pages gathered (SectionTabs.swift). */
-"As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names.";
+"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names.";
 "Cached input" = "Cached input";
 "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once.";
 "Input" = "Input";
@@ -520,3 +520,16 @@
 "Build %@, %@" = "Build %@, %@";
 "Older build: update it on that Mac (%@)" = "Older build: update it on that Mac (%@)";
 "OLDER BUILD" = "OLDER BUILD";
+
+/* Price sources (QuoteSources, Widget/Extension/Quotes.swift) */
+"US stocks need your own free Finnhub key: click to add it." = "US stocks need your own free Finnhub key: click to add it.";
+"These symbols need Yahoo Finance (experimental): click to turn it on." = "These symbols need Yahoo Finance (experimental): click to turn it on.";
+"Finnhub key" = "Finnhub key";
+"For US stocks" = "For US stocks";
+"Yahoo Finance (experimental)" = "Yahoo Finance (experimental)";
+"For Hong Kong, Taiwan and other symbols the sources above do not cover. Unofficial: Yahoo's terms do not allow this use, and it may stop working at any time." = "For Hong Kong, Taiwan and other symbols the sources above do not cover. Unofficial: Yahoo's terms do not allow this use, and it may stop working at any time.";
+"Price sources" = "Price sources";
+"Crypto pairs such as BTC-USD come from Hyperliquid, with no key. US stocks come from Finnhub with your own free key, for your own use, as its terms allow." = "Crypto pairs such as BTC-USD come from Hyperliquid, with no key. US stocks come from Finnhub with your own free key, for your own use, as its terms allow.";
+"Get a free Finnhub key" = "Get a free Finnhub key";
+"Needs a Finnhub key" = "Needs a Finnhub key";
+"Needs Yahoo Finance turned on" = "Needs Yahoo Finance turned on";

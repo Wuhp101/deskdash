@@ -46,16 +46,72 @@ struct PagesTab: View {
             } header: {
                 Text(t("[settings] Market symbols"))
             } footer: {
-                Note(t("As Yahoo Finance writes them, separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto "
-                       + "BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. "
+                Note(t("Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For "
+                       + "the Markets widgets and markets pages whose own Edit leaves the symbols empty. "
                        + "Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their "
                        + "Hyperliquid names."))
             }
+            PriceSources(model: model)
             Section {
                 Note(t("Whether a widget turns by itself, how long each page stays, and its own market symbols: right-click the widget → Edit."))
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Where the symbols' prices come from (QuoteSources): crypto pairs from Hyperliquid, US stocks from Finnhub with the
+/// person's own free key, and the rest from Yahoo Finance only if they turn it on, marked experimental. Each symbol
+/// typed above is listed with the source it gets, or what it still needs.
+struct PriceSources: View {
+    @ObservedObject var model: SettingsModel
+
+    private var symbols: [String] {
+        var out: [String] = []
+        for s in (model.pages.symbols ?? "").split(whereSeparator: { ",;，；、 \n".contains($0) }) {
+            let symbol = s.trimmingCharacters(in: .whitespaces).uppercased()
+            if !symbol.isEmpty, !out.contains(symbol) { out.append(symbol) }
+        }
+        return out
+    }
+
+    var body: some View {
+        Section {
+            SecureField(t("Finnhub key"), text: Binding(get: { model.quotes.finnhubKey ?? "" },
+                                                        set: { model.quotes.finnhubKey = $0.isEmpty ? nil : $0; model.saveQuotes() }),
+                        prompt: Text(t("For US stocks")))
+            Toggle(isOn: Binding(get: { model.quotes.yahooOn },
+                                 set: { model.quotes.yahoo = $0 ? true : nil; model.saveQuotes() })) {
+                Text(t("Yahoo Finance (experimental)"))
+                Text(t("For Hong Kong, Taiwan and other symbols the sources above do not cover. Unofficial: Yahoo's terms do not allow this use, and it may stop working at any time."))
+            }
+            .toggleStyle(.switch)
+            ForEach(symbols, id: \.self) { symbol in
+                HStack {
+                    Text(symbol).monospaced()
+                    Spacer()
+                    source(symbol)
+                }
+            }
+        } header: {
+            Text(t("Price sources"))
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Note(t("Crypto pairs such as BTC-USD come from Hyperliquid, with no key. US stocks come from Finnhub with your own free key, for your own use, as its terms allow."))
+                Link(t("Get a free Finnhub key"), destination: URL(string: "https://finnhub.io/register")!).font(.footnote)
+            }
+        }
+    }
+
+    @ViewBuilder private func source(_ symbol: String) -> some View {
+        switch model.quotes.sources(symbol).first {
+        case .hyperliquid: Text("Hyperliquid").foregroundStyle(.secondary)
+        case .finnhub: Text("Finnhub").foregroundStyle(.secondary)
+        case .yahoo: Text(t("Yahoo Finance (experimental)")).foregroundStyle(.orange)
+        case nil:
+            Text(model.quotes.missing(symbol) == .finnhubKey ? t("Needs a Finnhub key") : t("Needs Yahoo Finance turned on"))
+                .foregroundStyle(.red)
+        }
     }
 }
 

@@ -8,10 +8,12 @@ from the code. Each entry names the file and function that does it, so you can c
 ## In short
 
 - **No analytics, no telemetry, no crash reports, no accounts, no ads.** deskdash has no dependencies beyond the macOS
-  SDK (`Package.swift`), and the only places it connects to are those in the table below (Hyperliquid, Open-Meteo, Yahoo
-  Finance, Apple's iTunes Search and Spotify, and the cover images those last two point to).
+  SDK (`Package.swift`), and the only places it connects to are those in the table below (Hyperliquid, Open-Meteo, Finnhub,
+  Yahoo Finance if you turn it on, Apple's iTunes Search and Spotify, and the cover images those last two point to).
 - **It never reads a credential.** No passwords, API keys, tokens or cookies: it does not open `~/.codex/auth.json`
-  or Claude Code's session keys (`~/.claude/sessions/*.key`), and asks nothing to sign in.
+  or Claude Code's session keys (`~/.claude/sessions/*.key`), and asks nothing to sign in. The one key it holds is a
+  Finnhub key you paste in yourself, for US stock prices: kept in `~/.local/state/deskdash/widgets/quotes.json`,
+  readable by you only, and sent to Finnhub only, in a request header.
 - **What it reads stays on the Mac.** Your agents' logs, your photos, your system's numbers and the music you play
   are read locally and written only to files in your home folder for the widgets. None of it is sent anywhere,
   except the few things each network call below names (a city, coordinates, market symbols, a song's artist and
@@ -28,7 +30,9 @@ from the code. Each entry names the file and function that does it, so you can c
 | **Hyperliquid** (`wss://api.hyperliquid.xyz/ws`, `https://api.hyperliquid.xyz/info`) | The market symbols in `markets.symbols`: by default `BTC`, `ETH`, `SOL` | The feeder holds a WebSocket open while it runs, one subscription per symbol, and asks for 24 hours of 15-minute candles every 10 minutes. Paused in Low Power Mode | `"markets": { "symbols": [] }` in `~/.config/deskdash/config.json` |
 | **Open-Meteo forecast** (`https://api.open-meteo.com/v1/forecast`) | The latitude and longitude of the place you chose, and °C or °F | Every 15 minutes (2 after a failure), only once a place is chosen. No place is set until you choose one | Choose no place, or `"weather": { "enabled": false }` |
 | **Open-Meteo city search** (`https://geocoding-api.open-meteo.com/v1/search`) | The city name you typed, and English or Chinese | Only when you press Search in the app's Clock & Weather tab | Don't search |
-| **Yahoo Finance** (`https://query1.finance.yahoo.com/v8/finance/chart/<symbol>`) | One market symbol per request, with a generic `Mozilla/5.0 (Macintosh)` User-Agent | Only for symbols you typed (a widget's Edit sheet, or the app's Markets tab), while a markets page shows; at most once a minute per symbol, at most 8 symbols | Leave the symbols empty (the widgets then show Hyperliquid's prices from the feeder) |
+| **Hyperliquid, from the widgets** (`https://api.hyperliquid.xyz/info`) | Nothing of yours: every perp's prices, and 24 hours of candles for each crypto pair you typed (`BTC-USD`) | While a markets page shows; at most once a minute per symbol | Type no crypto pairs |
+| **Finnhub** (`https://finnhub.io/api/v1/quote`, `/stock/profile2`) | One US stock symbol per request, and your key in the `X-Finnhub-Token` header | Only for US symbols you typed, once you pasted a key; at most once a minute per symbol, the company's name once a week | Remove the key in the app's Pages tab, Price sources |
+| **Yahoo Finance** (`https://query1.finance.yahoo.com/v8/finance/chart/<symbol>`), experimental | One market symbol per request, with a generic `Mozilla/5.0 (Macintosh)` User-Agent | Only once you turn it on (Pages tab, Price sources; off by default), for symbols you typed that the sources above do not cover or do not answer, while a markets page shows; at most once a minute per symbol, at most 8 symbols | Turn it off: prices kept from it are dropped too |
 | **Apple iTunes Search** (`https://itunes.apple.com/search`), then the cover image it names | The artist and title of the song playing in Music | Once per album, when Music announces a track without a cover | `"music": { "artwork": false }` |
 | **Spotify oEmbed** (`https://open.spotify.com/oembed`), then the cover image it names | The Spotify track or episode ID playing | Once per album, when Spotify announces a track without a cover | `"music": { "artwork": false }` |
 
@@ -41,8 +45,11 @@ Where each is in the code:
 - Open-Meteo forecast: `Sources/deskdash/Weather.swift`, `WeatherService.apply` and `refresh`; nothing without
   `Config.Weather.coordinates` (enabled and a latitude and longitude), and `place` is empty by default.
 - Open-Meteo city search: `Widget/Host/HostApp.swift`, `SettingsModel.search`.
-- Yahoo Finance: `Widget/Extension/Quotes.swift`, `Quotes.download` (the request), `fetch` (8 symbols), `quote` (a
-  minute's cache); called from `Widget/Extension/Widgets.swift` only with a non-empty symbol list.
+- The widgets' prices: `Widget/Extension/Quotes.swift`, `Quotes.download` (which source, in order), `Hyperliquid`,
+  `Finnhub` and `Quotes.yahoo` (the requests), `fetch` (8 symbols), `quote` (a minute's cache, dropped when its source
+  is no longer allowed); called from `Widget/Extension/Widgets.swift` only with a non-empty symbol list. Which source a
+  symbol may use: `QuoteSources` in `Sources/deskdash/WidgetFeed.swift`, written by the app's `PriceSources`
+  (`Widget/Host/SectionTabs.swift`).
 - Covers: `Sources/deskdash/NowPlaying.swift`, `CoverLookup` and `NowPlayingService.lookUpCover`, which returns at
   once when `music.artwork` is off (`Config.Music.artwork`, on by default).
 
@@ -103,8 +110,8 @@ Everything here is read, not changed, unless it says "writes".
   from-source install) exists and when `feed.json` last changed (`Widget/Host/FeederService.swift`).
 
 **The widgets** (`Widget/Extension/`), sandboxed by macOS (`Widget/Extension.entitlements`): may read only
-`~/.local/state/deskdash/` (the feed, its pictures, `pages.json`, and `limits/claude.json`) and the network (Yahoo
-Finance, above). They keep a minute's market prices and which page each widget shows in their own container.
+`~/.local/state/deskdash/` (the feed, its pictures, `pages.json`, `quotes.json` and `limits/claude.json`) and the network (Hyperliquid, Finnhub
+and, if turned on, Yahoo Finance, above). They keep a minute's market prices and which page each widget shows in their own container.
 
 ## Other Macs: the shared folder
 

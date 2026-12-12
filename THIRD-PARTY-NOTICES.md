@@ -36,8 +36,13 @@ SOFTWARE.
 
 - Weather and place search: [Open-Meteo](https://open-meteo.com), whose data is under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Weather data by Open-Meteo.com.
-- Markets on the dock screen: Hyperliquid's public API.
-- Market symbols in the widgets (experimental): Yahoo Finance's chart endpoint, which is not an official, licensed API
-  and may stop working at any time. The numbers are for a glance, not for trading.
+- Crypto prices (the dock screen, and crypto pairs in the widgets): Hyperliquid's public API.
+- US stocks in the widgets: [Finnhub](https://finnhub.io), with each person's own free key. Finnhub's free plan is for
+  personal use and its data is not to be shared with others: deskdash shows it only on the Mac of the person whose key
+  it is, and sends it nowhere.
+- Other market symbols in the widgets (Hong Kong, Taiwan, indexes): Yahoo Finance's chart endpoint, off unless the
+  person turns it on, marked experimental. It is not an official, licensed API, Yahoo's terms do not allow this use,
+  and it may stop working at any time.
+- Market prices are for a glance, not for trading.
 
 deskdash bundles none of these services' code; it only asks them for data while it runs.
