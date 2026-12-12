@@ -176,7 +176,7 @@ enum PhoneShared {
         let began = Date()
         var log = ["read: cached \(Diagnostics.describe(previous?.macs ?? [], at: began))"]
         log.append("before: " + Diagnostics.files(folder))
-        bringDown(folder)
+        let late = bringDown(folder)
         log.append(String(format: "brought down in %.1f s: ", Date().timeIntervalSince(began)) + Diagnostics.files(folder))
         let scan = RemoteFolder.scan(folder, ownID: nil)
         log.append(String(format: "scanned in %.1f s: ", Date().timeIntervalSince(began))
@@ -192,13 +192,13 @@ enum PhoneShared {
         }
         let items = (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count
         return PhoneSnapshot(written: Date(), macs: Array(byID.values), items: items,
-                             downloading: scan.downloading, problems: scan.problems)
+                             downloading: Array(Set(scan.downloading + late)).sorted(), problems: scan.problems)
     }
 
-    /// Brings every Mac's file down from iCloud at once, so the scan after reads them from the iPhone: read one by
-    /// one, each file not yet here held the next back until its download ended, about a minute for three Macs. A folder
-    /// with no status file listed is first asked for its list. Waits at most 15 s, however many Macs.
-    private static func bringDown(_ folder: URL) {
+    /// Brings every Mac's newest file down from iCloud at once, so the scan after reads them from the iPhone. A folder
+    /// with no status file listed is first asked for its list. Waits at most 12 s, however many Macs.
+    @discardableResult
+    private static func bringDown(_ folder: URL) -> [String] {
         func files() -> [URL] {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
             return names.compactMap { name in
@@ -214,11 +214,28 @@ enum PhoneShared {
             urls = files()
         }
         for url in urls { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
-        DispatchQueue.concurrentPerform(iterations: urls.count) { i in
-            let current = try? urls[i].resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
-            if current == .current { return }
-            _ = try? RemoteFolder.contents(urls[i], wait: 15)
+        // A file iCloud has a newer version of reads as "downloaded", and reads at once: the old version, minutes old,
+        // which showed the Mac offline until a later pass. So wait, side by side, until each is current.
+        let until = Date().addingTimeInterval(12)
+        final class Late: @unchecked Sendable {
+            let lock = NSLock()
+            var names: [String] = []
         }
+        let late = Late()
+        DispatchQueue.concurrentPerform(iterations: urls.count) { i in
+            var url = urls[i]
+            while true {
+                url.removeAllCachedResourceValues()
+                let status = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+                if status == nil || status == .current { return }
+                if Date() >= until { break }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+            late.lock.lock()
+            late.names.append(url.lastPathComponent)
+            late.lock.unlock()
+        }
+        return late.names
     }
 
     /// Asks the iCloud Drive provider for the folder's current list, as the Files app does on opening it: a folder no
