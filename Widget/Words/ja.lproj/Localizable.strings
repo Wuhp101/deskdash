@@ -604,7 +604,6 @@
 "Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone." = "ハンドルをドラッグして順序を変えます。表示する内容がないページは飛ばします。Mac の deskdash Widgets（その他の Mac › iPhone）でも同じ設定を変更できます。";
 "A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others." = "ここでオフにした Mac はこの iPhone とそのウィジェットに表示されませんが、ほかのデバイス向けの書き込みは続けます。";
 "Could not write the iPhone's settings into the folder: %@" = "iPhone の設定をフォルダに書き込めませんでした：%@";
-"Choose the shared folder in the Macs tab first: the iPhone reads the same folder." = "まず「Mac」タブで共有フォルダを選んでください。iPhone も同じフォルダを読みます。";
 "iPhone" = "iPhone";
 "Last read the folder" = "最後にフォルダを読んだ時刻";
 "%@ · %d Macs" = "%@ · Mac %d 台";
@@ -614,3 +613,7 @@
 "A page with nothing to show is skipped." = "表示する内容がないページは飛ばします。";
 "Use this Mac's quiet hours (%@)" = "この Mac の静かな時間帯を使う（%@）";
 "Macs on the iPhone" = "iPhone に表示する Mac";
+"iCloud (by itself)" = "iCloud（自動）";
+"Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it." = "設定は不要です。同じ iCloud アカウントの Mac がこの iPhone のフォルダを見つけて書き込みます。";
+"Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "同じ iCloud アカウントの iPhone で deskdash を一度開くと、この Mac がそのフォルダを自動で見つけます。「Mac」タブで共有フォルダを選ぶこともできます。";
+"The iPhone's iCloud folder (by itself)" = "iPhone の iCloud フォルダ（自動）";

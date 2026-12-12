@@ -176,7 +176,25 @@ enum PhoneShared {
         SharedStore.set(nil, "folderName")
     }
 
-    static var hasFolder: Bool { SharedStore.data("folder") != nil }
+    static var hasFolder: Bool { usesCloud || SharedStore.data("folder") != nil }
+
+    /// Whether the app's own iCloud folder was there at the last look (`cloudFolder`).
+    static var usesCloud: Bool { SharedStore.data("cloud") != nil }
+
+    /// The app's own iCloud folder (its iCloud container's Documents), which the Macs find and write into by
+    /// themselves (`RemoteFolder.phoneFolder`), so nobody has to choose a folder. Nil when the build has no iCloud
+    /// container (the simulator, a profile without iCloud) or this iPhone is not signed in to iCloud Drive; then a
+    /// folder chosen in Files is read instead. Blocks while iCloud sets the container up: never on the main thread.
+    static func cloudFolder() -> URL? {
+        guard let container = FileManager.default.url(forUbiquityContainerIdentifier: nil) else {
+            if usesCloud { SharedStore.set(nil, "cloud") }
+            return nil
+        }
+        let documents = container.appendingPathComponent("Documents", isDirectory: true)
+        try? FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+        if !usesCloud { SharedStore.set(Data([1]), "cloud") }
+        return documents
+    }
 
     /// Showing made-up Macs (the welcome's "Look first" button), until a folder is chosen.
     static var demo: Bool {
@@ -184,7 +202,13 @@ enum PhoneShared {
         set { SharedStore.set(newValue ? Data([1]) : nil, "demo") }
     }
 
+    /// The app's own iCloud folder when there is one, else the folder chosen in Files.
     static func folder() -> URL? {
+        if let cloud = cloudFolder() { return cloud }
+        return chosenFolder()
+    }
+
+    private static func chosenFolder() -> URL? {
         guard let bookmark = SharedStore.data("folder") else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)

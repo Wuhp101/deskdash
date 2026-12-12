@@ -157,6 +157,20 @@ python3 -I scripts/phone-profiles.py --env "$ASC_ENV" --kind $( [ $mode = adhoc 
 if [ $mode = adhoc ]; then debug=false; else debug=true; fi
 sign() { # BUNDLE ID
   cp "$profiles/$2.mobileprovision" "$1/embedded.mobileprovision"
+  # The app's own iCloud folder (docs/iphone.md), when the App ID has an iCloud container: then the Macs find the
+  # iPhone's folder by themselves. Without one the app asks for a folder in Files, as before.
+  icloud=""
+  container=$(security cms -D -i "$1/embedded.mobileprovision" 2>/dev/null |
+    plutil -extract Entitlements.com\.apple\.developer\.icloud-container-identifiers.0 raw - 2>/dev/null || true)
+  case "$container" in
+    iCloud.*)
+      if $debug; then environment=Development; else environment=Production; fi
+      icloud="<key>com.apple.developer.icloud-container-identifiers</key><array><string>$container</string></array>
+	<key>com.apple.developer.icloud-services</key><array><string>CloudDocuments</string></array>
+	<key>com.apple.developer.ubiquity-container-identifiers</key><array><string>$container</string></array>
+	<key>com.apple.developer.icloud-container-environment</key><string>$environment</string>"
+      echo "$2: iCloud folder $container" ;;
+  esac
   cat > "$out/sign.entitlements" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -165,6 +179,7 @@ sign() { # BUNDLE ID
 	<key>com.apple.developer.team-identifier</key><string>$TEAM</string>
 	<key>get-task-allow</key><$debug/>
 	<key>keychain-access-groups</key><array><string>$TEAM.$app_id.shared</string></array>
+	$icloud
 </dict></plist>
 EOF
   codesign --force --sign "$identity" --entitlements "$out/sign.entitlements" --timestamp=none "$1"

@@ -597,7 +597,6 @@
 "Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone." = "拖動右邊的把手調整順序。沒有內容的頁面會自動跳過。Mac 上的 deskdash Widgets 也能改同一份設定：其他 Mac › iPhone。";
 "A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others." = "在這裡關掉的 Mac 不會出現在這支 iPhone 和它的小工具上，但仍會照常寫入，給其他裝置看。";
 "Could not write the iPhone's settings into the folder: %@" = "無法把 iPhone 設定寫進資料夾：%@";
-"Choose the shared folder in the Macs tab first: the iPhone reads the same folder." = "請先在「Mac」分頁選共享資料夾：iPhone 讀的是同一個資料夾。";
 "iPhone" = "iPhone";
 "Last read the folder" = "上次讀取資料夾";
 "%@ · %d Macs" = "%@ · %d 台 Mac";
@@ -607,3 +606,7 @@
 "A page with nothing to show is skipped." = "沒有內容的頁面會自動跳過。";
 "Use this Mac's quiet hours (%@)" = "套用這台 Mac 的安靜時段（%@）";
 "Macs on the iPhone" = "iPhone 上顯示的 Mac";
+"iCloud (by itself)" = "iCloud（自動）";
+"Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it." = "不用設定：登入同一個 iCloud 帳號的 Mac 會自己找到這支 iPhone 的資料夾，並寫進去。";
+"Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "在登入同一個 iCloud 帳號的 iPhone 上打開 deskdash 一次，這台 Mac 就會自己找到它的資料夾。也可以在「Mac」分頁選共享資料夾。";
+"The iPhone's iCloud folder (by itself)" = "iPhone 的 iCloud 資料夾（自動）";

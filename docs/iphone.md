@@ -20,6 +20,15 @@ if the Mac shares them) and the plan limits the Macs know.
 The app keeps the folder through a bookmark, so it asks only once. Settings (the gear) changes the folder or goes back
 to the samples.
 
+**With nothing to choose.** A build whose App IDs have an iCloud container (see "On a real iPhone") uses the app's own
+iCloud folder instead, and skips step 2: iOS lets an app into its own container without asking. macOS keeps every
+container of the iCloud account in `~/Library/Mobile Documents`, also those of apps the Mac does not have, so once the
+iPhone app has opened, each Mac finds `iCloud~<app ID with ~ for .>/Documents` there by itself
+(`RemoteFolder.phoneFolder`, for an app ID ending in `.deskdash`). It writes its status into it beside `share.folder`,
+reads the other Macs from it while `share.folder` is "", and its iPhone tab edits the settings there. So step 1 is not
+needed either, as long as the Macs and the iPhone share an iCloud account. A Mac on an older deskdash does not write
+there: update it.
+
 ## The second screen
 
 Open the app with the iPhone on a stand. It shows every Mac together, then the sessions, then the plan limits, then
@@ -116,4 +125,9 @@ A simulator build needs no account. A real iPhone needs an Apple Developer accou
 a profile for each (reused while valid, made again a month before it runs out). An iPhone must already be registered
 with the team: connect it to Xcode once, or add it on the developer website. The app and its widgets share their data
 through the keychain group `TEAM.BUNDLE_ID.shared`, which every profile allows, because an app group can only be made on
-the developer website. An ad hoc profile lasts a year: run the script again to renew it.
+the developer website.
+
+For the iCloud folder (nothing to choose), the App IDs need an iCloud container, which the API cannot make either:
+on the developer website, Identifiers › iCloud Containers › + `iCloud.BUNDLE_ID`, then on both App IDs tick iCloud,
+press Configure (or Edit) and tick that container. The script then sees it in the new profiles and signs with it; the
+old profiles turn invalid when the App IDs change, and it makes new ones. An ad hoc profile lasts a year: run the script again to renew it.

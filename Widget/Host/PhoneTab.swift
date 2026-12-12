@@ -55,7 +55,10 @@ struct PhoneTab: View {
     @ObservedObject var model: SettingsModel
     @StateObject private var store = PhoneSettingsStore()
 
-    private var folder: String { model.config.value("share", "folder") as? String ?? "" }
+    /// The iPhone app's own iCloud folder when this Mac has it (nothing to choose), else the shared folder.
+    private var folder: String {
+        RemoteFolder.phoneFolder?.path ?? model.config.value("share", "folder") as? String ?? ""
+    }
     private var name: String {
         let set = model.config.value("share", "name") as? String ?? ""
         return set.isEmpty ? MacsTab.computerName : set
@@ -64,7 +67,7 @@ struct PhoneTab: View {
     var body: some View {
         Form {
             if folder.isEmpty {
-                Section { Note(t("Choose the shared folder in the Macs tab first: the iPhone reads the same folder.")) }
+                Section { Note(t("Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab.")) }
             } else {
                 status
                 pages
@@ -80,6 +83,10 @@ struct PhoneTab: View {
     private var status: some View {
         Section(t("iPhone")) {
             let now = Date()
+            LabeledContent(t("Folder")) {
+                Text(RemoteFolder.phoneFolder != nil ? t("The iPhone's iCloud folder (by itself)") : MacsTab.shown(folder))
+                    .foregroundStyle(.secondary)
+            }
             if let seen = store.seen {
                 LabeledContent(t("Last read the folder")) {
                     Text(t("%@ · %d Macs", MacsTab.ago(seen.read, now), seen.macs))

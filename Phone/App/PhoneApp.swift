@@ -117,6 +117,19 @@ final class PhoneModel: ObservableObject {
     // MARK: running
 
     func start() {
+        // Whether the app's own iCloud folder is there (it blocks, so not here): with it, nobody chooses a folder.
+        Task.detached(priority: .userInitiated) {
+            let had = PhoneShared.usesCloud
+            let has = PhoneShared.cloudFolder() != nil
+            await MainActor.run {
+                let model = PhoneModel.shared
+                if has != had { model.objectWillChange.send() }
+                if has, !had {
+                    PhoneShared.demo = false
+                    model.refresh()
+                }
+            }
+        }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             Task { @MainActor in PhoneModel.shared.tick() }
@@ -633,10 +646,13 @@ struct SettingsView: View {
     private var source: some View {
         Section {
             LabeledContent(Words.t("Folder"), value: PhoneShared.demo ? Words.t("Sample Macs")
+                           : PhoneShared.usesCloud ? Words.t("iCloud (by itself)")
                            : PhoneShared.folderName ?? Words.t("None"))
-            Button(Words.t("Choose the deskdash folder")) {
-                model.showSettings = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.pickingFolder = true }
+            if !PhoneShared.usesCloud {
+                Button(Words.t("Choose the deskdash folder")) {
+                    model.showSettings = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.pickingFolder = true }
+                }
             }
             if PhoneShared.demo {
                 Button(Words.t("Stop showing sample Macs")) { model.stopDemo() }
@@ -644,7 +660,11 @@ struct SettingsView: View {
         } header: {
             Text(Words.t("Where the Macs write"))
         } footer: {
-            Text(Words.t("In Files: iCloud Drive › deskdash, then Open."))
+            if PhoneShared.usesCloud {
+                Text(Words.t("Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it."))
+            } else {
+                Text(Words.t("In Files: iCloud Drive › deskdash, then Open."))
+            }
         }
     }
 

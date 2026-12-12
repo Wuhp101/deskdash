@@ -411,4 +411,27 @@ enum RemoteFolder {
     static func expand(_ path: String) -> String {
         path.hasPrefix("~") ? WidgetFeed.home + path.dropFirst() : path
     }
+
+    #if os(macOS)
+    /// The deskdash iPhone app's own iCloud folder as this Mac syncs it (docs/iphone.md):
+    /// ~/Library/Mobile Documents/iCloud~<the app's ID, dots as ~>/Documents, for an app ID ending in ".deskdash". macOS
+    /// keeps every iCloud container of the account here, the apps it does not have too, so it shows up once the iPhone
+    /// app has used it. The Macs write into it as well as into `share.folder`, and use it when that is "": then nobody
+    /// has to choose a folder on either side. Nil when no such iPhone app has used iCloud on this account.
+    static var phoneFolder: URL? {
+        let root = URL(fileURLWithPath: WidgetFeed.home + "/Library/Mobile Documents", isDirectory: true)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        for name in names.sorted() where name.hasPrefix("iCloud~") && name.hasSuffix("~deskdash") {
+            let documents = root.appendingPathComponent(name).appendingPathComponent("Documents", isDirectory: true)
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: documents.path, isDirectory: &isDir), isDir.boolValue {
+                return documents
+            }
+        }
+        return nil
+    }
+
+    /// The folder the Macs page reads: `share.folder`, or the iPhone app's folder while that is "".
+    static func shared(_ setting: String) -> String { setting.isEmpty ? phoneFolder?.path ?? "" : setting }
+    #endif
 }

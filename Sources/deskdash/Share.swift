@@ -43,7 +43,9 @@ enum MachineID {
 /// write is three minutes old, so the others do not take this Mac for offline), and at most once a minute, or once in
 /// five minutes while `slow` (on battery, or nobody looking: the feeder keeps publishing then, since a Mac nobody looks
 /// at is the one watched from afar). Off while `share.folder` is "" or `share.publish` is false. It never creates the
-/// shared folder: a folder that is not there is logged once, and tried again each time.
+/// shared folder: a folder that is not there is logged once, and tried again each time. It also writes into the deskdash
+/// iPhone app's own iCloud folder whenever this Mac has it (`RemoteFolder.phoneFolder`), `share.folder` or not, so an
+/// iPhone finds the Macs with nothing to choose.
 @MainActor
 final class SharePublisher {
     private let dash: Dashboard
@@ -65,10 +67,23 @@ final class SharePublisher {
     }
 
     var every: TimeInterval { slow ? 300 : 60 }
-    var enabled: Bool { !dash.config.share.folder.isEmpty && dash.config.share.publish }
+    /// Whether there is somewhere to write: `share.folder`, or the iPhone app's folder (a directory listing: not every second).
+    var enabled: Bool { dash.config.share.publish && !targets.isEmpty }
+
+    /// Where to write: `share.folder` (even when it is not there, to say so) and the iPhone app's folder.
+    private var targets: [URL] {
+        var urls: [URL] = []
+        if !dash.config.share.folder.isEmpty {
+            urls.append(URL(fileURLWithPath: RemoteFolder.expand(dash.config.share.folder), isDirectory: true))
+        }
+        if let phone = RemoteFolder.phoneFolder, !urls.contains(where: { $0.standardizedFileURL == phone.standardizedFileURL }) {
+            urls.append(phone)
+        }
+        return urls
+    }
 
     /// Whether a check is due: the caller may refresh what it publishes first.
-    func due(_ now: Date = Date()) -> Bool { enabled && now.timeIntervalSince(checkedAt) >= every }
+    func due(_ now: Date = Date()) -> Bool { dash.config.share.publish && now.timeIntervalSince(checkedAt) >= every }
 
     /// Called once a second.
     func tick(_ now: Date = Date()) {
@@ -79,23 +94,36 @@ final class SharePublisher {
 
     func publish(_ now: Date = Date()) {
         checkedAt = now
-        guard enabled else { return }
-        let folder = URL(fileURLWithPath: RemoteFolder.expand(dash.config.share.folder), isDirectory: true)
-        var isDir: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir), isDir.boolValue else {
-            return once("share: \(folder.path) is not there: not publishing (create it, or choose another in deskdash Widgets → Macs)")
-        }
+        guard dash.config.share.publish else { return }
+        let folders = targets
+        guard !folders.isEmpty else { return }
         let status = build(now)
         if let last, last.sameAs(status), now.timeIntervalSince(writtenAt) < max(every, 180) { return }
-        let url = folder.appendingPathComponent(RemoteFolder.fileName(status.id))
-        do {
-            try RemoteStatus.coder().0.encode(status).write(to: url, options: .atomic)
+        var problem: String?
+        var wrote = false
+        for folder in folders {
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir), isDir.boolValue else {
+                problem = "share: \(folder.path) is not there: not publishing there (create it, or choose another in deskdash Widgets → Macs)"
+                continue
+            }
+            let url = folder.appendingPathComponent(RemoteFolder.fileName(status.id))
+            do {
+                try RemoteStatus.coder().0.encode(status).write(to: url, options: .atomic)
+                wrote = true
+            } catch {
+                problem = "share: could not write \(url.path): \(error.localizedDescription)"
+            }
+        }
+        if wrote {
             last = status
             writtenAt = now
-            if reported != nil { log("share: publishing to \(url.path) again") }
+        }
+        if let problem {
+            once(problem)
+        } else {
+            if reported != nil { log("share: publishing to \(folders.map(\.path).joined(separator: ", ")) again") }
             reported = nil
-        } catch {
-            once("share: could not write \(url.path): \(error.localizedDescription)")
         }
     }
 
@@ -178,9 +206,10 @@ final class ShareReader {
     /// not at all when a pass is already under way): the feeder, back from a pause, redraws with what it found.
     func refresh(then: (() -> Void)? = nil) {
         guard !reading else { return }
-        let folder = dash.config.share.folder
+        let setting = dash.config.share.folder
+        let folder = RemoteFolder.shared(setting)  // the iPhone app's folder while the setting is ""
         readAt = Date()
-        folderFor = folder
+        folderFor = setting
         guard !folder.isEmpty else {
             if !macs.isEmpty { macs = []; changed?(macs) }
             then?()
@@ -192,7 +221,7 @@ final class ShareReader {
         Task {
             let scan = await Task.detached(priority: .utility) { RemoteFolder.scan(url, ownID: own) }.value
             reading = false
-            guard folderFor == folder else { return }  // the setting changed while it read
+            guard folderFor == setting else { return }  // the setting changed while it read
             let now = Date()
             unlistedSince = scan.listed ? nil : unlistedSince ?? now
             note(scan, url)
