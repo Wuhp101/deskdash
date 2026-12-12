@@ -146,6 +146,8 @@ for ident in args.ids:
         print(ident, sorted(k or "" for k in kinds), file=sys.stderr)
     for p in get_all("profiles?" + q({"filter[name]": name, "include": "certificates,devices", "limit": 50})):
         a = p["attributes"]
+        if a["name"] != name:  # the filter also matches longer names: the app's would take the widgets' profile
+            continue
         rel = p.get("relationships", {})
         has = lambda r: {x["id"] for x in rel.get(r, {}).get("data", [])}
         expires = datetime.datetime.fromisoformat(a["expirationDate"].replace("Z", "+00:00"))
