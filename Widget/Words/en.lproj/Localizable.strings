@@ -568,3 +568,12 @@
 "%@ could not be read: %@" = "%@ could not be read: %@";
 "This folder is empty. Is it the deskdash folder in iCloud Drive?" = "This folder is empty. Is it the deskdash folder in iCloud Drive?";
 "%d items here, none of them a Mac's status file." = "%d items here, none of them a Mac's status file.";
+"Updating…" = "Updating…";
+"Just now" = "Just now";
+"%ds ago" = "%ds ago";
+"Today" = "Today";
+"7 days" = "7 days";
+"No tokens yet today: the last 7 days by agent." = "No tokens yet today: the last 7 days by agent.";
+"A sound when a session needs you" = "A sound when a session needs you";
+"Today, by Mac" = "Today, by Mac";
+"7 days, by Mac" = "7 days, by Mac";

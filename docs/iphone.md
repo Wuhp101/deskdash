@@ -23,15 +23,23 @@ to the samples.
 ## The second screen
 
 Open the app with the iPhone on a stand. It shows every Mac together, then the sessions, then the plan limits, then
-each Mac on its own, turning a page every 15 seconds. Tap the left third to go back a page, anywhere else to go
+the tokens (today's, by agent and by Mac, and the last 7 days'), then each Mac on its own, turning a page every 15
+seconds. Tap the left third to go back a page, anywhere else to go
 forward. Upright it shows two Macs a row.
 
 On its side, as StandBy does, a large clock fills the left, with the date and how many sessions wait for you (or how
 many Macs are online). The card on the right turns: every Mac on a line with its CPU and memory, the sessions, the plan
 limits, then each Mac with its rings. Tap the clock to go back a card, the card to go on.
 
-While it is open, it rereads the folder every 15 seconds and keeps the screen on. Settings turns off the page turning
-and the screen staying on; plug the iPhone in if you leave it on.
+While it is open, it rereads the folder every 15 seconds and keeps the screen on. The top corner says when it last
+read it ("12s ago"). Opened on Macs it read a while ago, it says "Updating…" and holds them as they were, rather than
+calling them offline, until its next read, seconds later.
+
+As the Mac's dashboard does, it calls you when a session starts to wait for you, or a plan limit becomes tight: it goes
+to the sessions' or the limits' page, holds it for a minute, and an amber (or red) frame blinks around the screen for 20
+seconds. A tap turns the page and ends it. What was already so when the app opened calls nothing. Settings adds a
+short sound (the ring/silent switch silences it), turns off the page turning and the screen staying on; plug the
+iPhone in if you leave it on.
 
 ## The widgets
 

@@ -578,3 +578,12 @@
 "%@ could not be read: %@" = "%@ を読めません：%@";
 "This folder is empty. Is it the deskdash folder in iCloud Drive?" = "このフォルダは空です。iCloud Drive の deskdash フォルダですか？";
 "%d items here, none of them a Mac's status file." = "%d 個の項目がありますが、Mac の状態ファイルはありません。";
+"Updating…" = "更新中…";
+"Just now" = "たった今";
+"%ds ago" = "%d 秒前";
+"Today" = "今日";
+"7 days" = "7 日間";
+"No tokens yet today: the last 7 days by agent." = "今日はまだ使用量がありません：7 日間のエージェント別です。";
+"A sound when a session needs you" = "セッションが待っているときに音を鳴らす";
+"Today, by Mac" = "今日の Mac 別";
+"7 days, by Mac" = "7 日間の Mac 別";

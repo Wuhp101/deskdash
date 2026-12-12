@@ -1,3 +1,4 @@
+import AudioToolbox
 import BackgroundTasks
 import SwiftUI
 import UIKit
@@ -60,6 +61,13 @@ final class PhoneModel: ObservableObject {
     @Published var showSettings = false
     @Published var pickingFolder = false
     @Published var problem: String?
+    /// What the display is calling the person's eye to, until `alert.until` or a tap: a session that has started to
+    /// wait on them, or a plan limit that has become tight, as the Mac's dashboard does (`Dashboard.alert`).
+    @Published var alert: Alert?
+    /// Whether this iPhone reads the folder right now.
+    @Published private(set) var reading = false
+    /// A short sound with an alert, while the app shows (the ring/silent switch silences it).
+    @Published var sound: Bool { didSet { PhoneShared.defaults.set(sound, forKey: "alertSound") } }
     /// Turn the pages by themselves, every `pageSeconds`.
     @Published var turns: Bool { didSet { PhoneShared.defaults.set(!turns, forKey: "holdPage") } }
     @Published var keepAwake: Bool {
@@ -68,7 +76,8 @@ final class PhoneModel: ObservableObject {
     let pageSeconds: TimeInterval = 15
 
     private var timer: Timer?
-    private var reading = false
+    /// What has already called for the person: each waiting session and each tight meter, so each calls once.
+    private var called: Set<String>?
     private var lastRead = Date.distantPast
     private var lastTurn = Date()
     private var lastWidgetPresence: [String] = []
@@ -76,6 +85,8 @@ final class PhoneModel: ObservableObject {
     init() {
         turns = !PhoneShared.defaults.bool(forKey: "holdPage")
         keepAwake = !PhoneShared.defaults.bool(forKey: "letSleep")
+        sound = PhoneShared.defaults.bool(forKey: "alertSound")
+        PhoneSnapshot.judgesAtRead = true
         if ProcessInfo.processInfo.arguments.contains("-demo") {
             PhoneShared.demo = true
             PhoneShared.write(.demo(Date()))
@@ -107,13 +118,15 @@ final class PhoneModel: ObservableObject {
 
     private func tick() {
         now = Date()
-        if turns, !showSettings, now.timeIntervalSince(lastTurn) >= pageSeconds { step(1, user: false) }
+        if let alert, now >= alert.until { self.alert = nil }
+        if turns, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= pageSeconds { step(1, user: false) }
         // Every 15 s; every 3 s while files are still coming down from iCloud.
         let every: TimeInterval = (snapshot?.downloading?.isEmpty == false) ? 3 : 15
         if now.timeIntervalSince(lastRead) >= every { refresh() }
     }
 
     func step(_ by: Int, user: Bool = true) {
+        if user { alert = nil }
         let count = pages.count
         guard count > 0 else { return }
         page = ((page + by) % count + count) % count
@@ -140,6 +153,7 @@ final class PhoneModel: ObservableObject {
                     model.snapshot = fresh
                     model.problem = nil
                     model.reloadWidgets(fresh)
+                    model.callForAttention(fresh)
                 } else {
                     model.problem = Words.t("The folder could not be read. Choose it again in Settings.")
                 }
@@ -151,12 +165,43 @@ final class PhoneModel: ObservableObject {
     /// comes or goes, or a session starts or stops waiting, and at most once a minute otherwise.
     private var lastWidgetReload = Date.distantPast
     private func reloadWidgets(_ s: PhoneSnapshot) {
-        let presence = s.shown(at: now).map { "\($0.id) \($0.offline(at: now)) \($0.agents?.waiting ?? 0)" }
+        let presence = s.shown(at: now).map { "\($0.id) \(s.offline($0, at: now)) \($0.agents?.waiting ?? 0)" }
         if presence != lastWidgetPresence || now.timeIntervalSince(lastWidgetReload) > 60 {
             lastWidgetPresence = presence
             lastWidgetReload = now
             WidgetCenter.shared.reloadAllTimelines()
         }
+    }
+
+    // MARK: alerts
+
+    /// A session that has started to wait, or a meter that has become tight, since the last read: the display goes to
+    /// its page and holds it, a frame blinks around it for 20 s (on the 1 s tick, as on the Mac), and, with `sound`
+    /// on, a short sound plays. What was already so when the app opened calls nothing.
+    func callForAttention(_ s: PhoneSnapshot) {
+        let now = Date()
+        let waiting = s.sessions(at: now).filter { $0.session.state == "waiting" }
+            .map { "wait \($0.mac) \($0.session.name) \($0.session.since.timeIntervalSince1970)" }
+        let tight = s.meters.filter { $0.reading(at: now).level >= .runningOut }.map { "meter \($0.id)" }
+        let current = Set(waiting + tight)
+        defer { called = current }
+        guard let called else { return }
+        let new = current.subtracting(called)
+        guard !new.isEmpty else { return }
+        let kind: Alert.Kind = new.contains { $0.hasPrefix("wait ") } ? .waiting : .limit
+        alert = Alert(kind: kind, until: now.addingTimeInterval(20))
+        if let i = pages.firstIndex(of: kind == .waiting ? .agents : .limits) {
+            page = i
+            lastTurn = now.addingTimeInterval(45)
+        }
+        if sound { AudioServicesPlaySystemSound(kind == .waiting ? 1007 : 1013) }
+    }
+
+    struct Alert: Equatable {
+        enum Kind { case waiting, limit }
+        var kind: Kind
+        var until: Date
+        var color: Color { kind == .waiting ? Tint.waiting : Tint.down }
     }
 
     // MARK: the source
@@ -192,20 +237,21 @@ final class PhoneModel: ObservableObject {
 
     // MARK: pages
 
-    /// The display's pages: every Mac together, the sessions, the plan limits, then each Mac on its own.
+    /// The display's pages: every Mac together, the sessions, the plan limits, the tokens, then each Mac on its own.
     var pages: [DisplayPage] {
         guard let snapshot else { return [] }
         let macs = snapshot.shown(at: now)
         var out: [DisplayPage] = [.overview]
         if !snapshot.sessions(at: now).isEmpty { out.append(.agents) }
         if !snapshot.meters.isEmpty { out.append(.limits) }
-        out += macs.filter { !$0.offline(at: now) && $0.system != nil }.map { .mac($0.id) }
+        if snapshot.tokens(at: now).week > 0 { out.append(.tokens) }
+        out += macs.filter { !snapshot.offline($0, at: now) && $0.system != nil }.map { .mac($0.id) }
         return out
     }
 }
 
 enum DisplayPage: Equatable {
-    case overview, agents, limits
+    case overview, agents, limits, tokens
     case mac(String)
 }
 
@@ -222,6 +268,10 @@ struct RootView: View {
                 WidgetGallery(snapshot: model.snapshot, now: model.now)
             } else if model.hasSource {
                 DisplayView(model: model)
+                if let alert = model.alert, Int(model.now.timeIntervalSince1970) % 2 == 0 {
+                    RoundedRectangle(cornerRadius: 44).strokeBorder(alert.color, lineWidth: 8)
+                        .ignoresSafeArea().allowsHitTesting(false)
+                }
             } else {
                 WelcomeView(model: model)
             }
@@ -301,9 +351,10 @@ struct DisplayView: View {
                         case .overview: OverviewPage(snapshot: snapshot, now: model.now, wide: wide)
                         case .agents: AgentsPage(snapshot: snapshot, now: model.now, wide: wide)
                         case .limits: LimitsPage(snapshot: snapshot, now: model.now, wide: wide)
+                        case .tokens: TokensPage(snapshot: snapshot, now: model.now, wide: wide)
                         case .mac(let id):
                             if let mac = snapshot.macs.first(where: { $0.id == id }) {
-                                MacPage(mac: mac, now: model.now, wide: wide)
+                                MacPage(mac: mac, now: snapshot.judged(model.now), wide: wide)
                             }
                         }
                     } else {
@@ -342,6 +393,7 @@ struct DisplayView: View {
                 }
             }
             Spacer(minLength: 4)
+            Freshness(model: model, size: 13)
             if pages > 1, wide {
                 HStack(spacing: 5) {
                     ForEach(0..<pages, id: \.self) { i in
@@ -377,7 +429,7 @@ struct OverviewPage: View {
                         ForEach(0..<columns, id: \.self) { c in
                             let i = r * columns + c
                             if i < macs.count {
-                                MacCard(mac: macs[i], now: now, big: macs.count <= 2, history: true)
+                                MacCard(mac: macs[i], now: snapshot.judged(now), big: macs.count <= 2, history: true)
                             } else {
                                 Color.clear
                             }
@@ -537,6 +589,7 @@ struct SettingsView: View {
                 Section {
                     Toggle(Words.t("Turn pages by themselves"), isOn: $model.turns)
                     Toggle(Words.t("Keep the screen on"), isOn: $model.keepAwake)
+                    Toggle(Words.t("A sound when a session needs you"), isOn: $model.sound)
                 } header: {
                     Text(Words.t("Display"))
                 } footer: {
@@ -582,7 +635,7 @@ struct StandByView: View {
     private func clock(height: CGFloat) -> some View {
         let s = model.snapshot
         let waiting = s?.waiting(at: model.now) ?? 0
-        let online = s.map { snap in snap.shown(at: model.now).filter { !$0.offline(at: model.now) }.count } ?? 0
+        let online = s.map { snap in snap.shown(at: model.now).filter { !snap.offline($0, at: model.now) }.count } ?? 0
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 if s?.demo == true {
@@ -590,6 +643,7 @@ struct StandByView: View {
                         .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Tint.secondary))
                 }
                 Spacer()
+                Freshness(model: model, size: 14)
                 Button { model.showSettings = true } label: {
                     Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Tint.faint)
                 }
@@ -628,9 +682,10 @@ struct StandByView: View {
                     case .overview: MacList(snapshot: snapshot, now: model.now)
                     case .agents: AgentsPage(snapshot: snapshot, now: model.now, wide: true, most: 4)
                     case .limits: LimitsPage(snapshot: snapshot, now: model.now, wide: true, most: 4)
+                    case .tokens: TokensPage(snapshot: snapshot, now: model.now, wide: true, compact: true)
                     case .mac(let id):
                         if let mac = snapshot.macs.first(where: { $0.id == id }) {
-                            MacCard(mac: mac, now: model.now, big: true, history: true).padding(-14)
+                            MacCard(mac: mac, now: snapshot.judged(model.now), big: true, history: true).padding(-14)
                         }
                     }
                 } else {
@@ -686,7 +741,7 @@ struct MacList: View {
     }
 
     private func row(_ mac: RemoteStatus) -> some View {
-        let offline = mac.offline(at: now)
+        let offline = snapshot.offline(mac, at: now)
         return HStack(spacing: 8) {
             Circle().fill(offline ? Tint.idle : (mac.agents?.waiting ?? 0) > 0 ? Tint.waiting : Tint.up)
                 .frame(width: 10, height: 10)
@@ -739,5 +794,133 @@ struct NoMacs: View {
         .multilineTextAlignment(.center)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// How fresh the Macs on screen are: when this iPhone last read the folder, or that it is reading it now, once that
+/// read is more than 90 s old (`PhoneSnapshot.judged` then holds the Macs as they were).
+struct Freshness: View {
+    @ObservedObject var model: PhoneModel
+    let size: CGFloat
+
+    var body: some View {
+        if let s = model.snapshot, s.demo != true {
+            let age = model.now.timeIntervalSince(s.written)
+            Group {
+                if age > 90 {
+                    Label(Words.t("Updating…"), systemImage: "arrow.triangle.2.circlepath")
+                        .foregroundStyle(Tint.waiting)
+                } else {
+                    Label(age < 10 ? Words.t("Just now") : Words.t("%ds ago", Int(age)), systemImage: "icloud")
+                        .foregroundStyle(Tint.secondary)
+                }
+            }
+            .font(.dash(size, .semibold)).lineLimit(1).fixedSize()
+        }
+    }
+}
+
+/// The tokens every Mac counted: today's, large, split by agent, and each Mac's; the last 7 days beside.
+struct TokensPage: View {
+    let snapshot: PhoneSnapshot
+    let now: Date
+    let wide: Bool
+    /// The card on its side: today and the agents, no Macs.
+    var compact = false
+
+    var body: some View {
+        let t = snapshot.tokens(at: now)
+        let agents = t.agents(week: t.today == 0)
+        VStack(alignment: .leading, spacing: compact ? 12 : 18) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Words.t("Today")).font(.dash(16, .semibold)).foregroundStyle(Tint.secondary)
+                    Text(Say.tokens(t.today)).font(.dash(compact ? 54 : 72, .heavy)).foregroundStyle(Tint.text)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                }
+                Spacer(minLength: 12)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(Words.t("7 days")).font(.dash(16, .semibold)).foregroundStyle(Tint.secondary)
+                    Text(Say.tokens(t.week)).font(.dash(compact ? 30 : 36, .heavy)).foregroundStyle(Tint.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                }
+            }
+            if !compact { Spacer(minLength: 0) }
+            let total = max(1, agents.reduce(0) { $0 + $1.tokens })
+            GeometryReader { g in
+                HStack(spacing: 3) {
+                    ForEach(agents, id: \.agent) { a in
+                        Rectangle().fill(Self.tint(a.agent))
+                            .frame(width: max(4, (g.size.width - CGFloat(agents.count - 1) * 3) * CGFloat(a.tokens) / CGFloat(total)))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+            }
+            .frame(height: compact ? 14 : 22)
+            VStack(spacing: compact ? 6 : 14) {
+                ForEach(agents, id: \.agent) { a in
+                    HStack(spacing: 10) {
+                        Circle().fill(Self.tint(a.agent)).frame(width: 14, height: 14)
+                        Text(Self.name(a.agent)).font(.dash(compact ? 17 : 24, .heavy)).foregroundStyle(Tint.text)
+                        Spacer(minLength: 8)
+                        Text(Say.tokens(a.tokens)).font(.dash(compact ? 19 : 28, .heavy)).foregroundStyle(Tint.text)
+                        Text(Say.percent(Double(a.tokens) / Double(total))).font(.dash(15, .semibold))
+                            .foregroundStyle(Tint.secondary).frame(width: 50, alignment: .trailing)
+                    }
+                    .lineLimit(1)
+                }
+            }
+            if t.today == 0 {
+                Text(Words.t("No tokens yet today: the last 7 days by agent.")).font(.dash(14, .medium))
+                    .foregroundStyle(Tint.secondary)
+            }
+            if !compact, t.macs.count > 1 {
+                Spacer(minLength: 0)
+                Text(t.today > 0 ? Words.t("Today, by Mac") : Words.t("7 days, by Mac")).font(.dash(16, .semibold))
+                    .foregroundStyle(Tint.secondary)
+                let most = max(1, t.macs.map { t.today > 0 ? $0.today : $0.week }.max() ?? 1)
+                VStack(spacing: 10) {
+                    ForEach(Array(t.macs.filter { (t.today > 0 ? $0.today : $0.week) > 0 }.prefix(wide ? 3 : 5).enumerated()),
+                            id: \.offset) { _, mac in
+                        let n = t.today > 0 ? mac.today : mac.week
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(mac.name).font(.dash(20, .bold)).foregroundStyle(Tint.text).lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                                Spacer(minLength: 8)
+                                Text(Say.tokens(n)).font(.dash(20, .heavy)).foregroundStyle(Tint.secondary)
+                            }
+                            GeometryReader { g in
+                                Capsule().fill(Tint.faint).overlay(alignment: .leading) {
+                                    Capsule().fill(Tint.secondary).frame(width: g.size.width * CGFloat(n) / CGFloat(most))
+                                }
+                            }
+                            .frame(height: 8)
+                        }
+                    }
+                }
+            }
+            if compact || t.macs.count <= 1 { Spacer(minLength: 0) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    static func tint(_ agent: String) -> Color {
+        switch agent {
+        case "claude": Color(red: 0.85, green: 0.47, blue: 0.34)
+        case "codex": Color(red: 0.36, green: 0.78, blue: 0.70)
+        case "gemini": Color(red: 0.30, green: 0.55, blue: 1.0)
+        default: Color(red: 0.70, green: 0.52, blue: 1.0)
+        }
+    }
+
+    static func name(_ agent: String) -> String {
+        switch agent {
+        case "claude": "Claude"
+        case "codex": "ChatGPT"
+        case "gemini": "Gemini"
+        case "muse": "Muse"
+        default: agent.capitalized
+        }
     }
 }

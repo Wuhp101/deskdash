@@ -21,11 +21,22 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
     var downloading: [String]? = nil
     var problems: [String: String]? = nil
 
+    /// The time the app judges the Macs offline at: now, but no later than 90 s after this iPhone last read the folder.
+    /// Opened on a snapshot read ten minutes ago, the app would otherwise call every Mac offline until its next read,
+    /// seconds later. The widgets judge at now: between their reads, time passing is how a Mac that stopped shows.
+    func judged(_ now: Date) -> Date { Self.judgesAtRead ? min(now, written.addingTimeInterval(90)) : now }
+
+    /// Set by the app as it starts; never in the widgets.
+    nonisolated(unsafe) static var judgesAtRead = false
+
+    /// Whether `mac` is offline, as of this iPhone's last read (`judged`).
+    func offline(_ mac: RemoteStatus, at now: Date) -> Bool { mac.offline(at: judged(now)) }
+
     /// The Macs to show: heard from within a month, online first, then the ones waiting on the person, then by name.
     func shown(at now: Date) -> [RemoteStatus] {
         macs.filter { now.timeIntervalSince($0.written) < RemoteStatus.forgetAfter }
             .sorted { a, b in
-                let (ao, bo) = (a.offline(at: now), b.offline(at: now))
+                let (ao, bo) = (offline(a, at: now), offline(b, at: now))
                 if ao != bo { return !ao }
                 let (aw, bw) = (a.agents?.waiting ?? 0, b.agents?.waiting ?? 0)
                 if aw != bw { return aw > bw }
@@ -35,13 +46,13 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
 
     /// Sessions waiting on the person, across the Macs that are online.
     func waiting(at now: Date) -> Int {
-        shown(at: now).filter { !$0.offline(at: now) }.reduce(0) { $0 + ($1.agents?.waiting ?? 0) }
+        shown(at: now).filter { !offline($0, at: now) }.reduce(0) { $0 + ($1.agents?.waiting ?? 0) }
     }
 
     /// Every Mac's sessions, with its Mac's name, the ones waiting first, then working, done, idle; newest first.
     func sessions(at now: Date) -> [(mac: String, session: WidgetFeed.Session)] {
         let order = ["waiting": 0, "working": 1, "done": 2, "idle": 3]
-        return shown(at: now).filter { !$0.offline(at: now) }
+        return shown(at: now).filter { !offline($0, at: now) }
             .flatMap { mac in (mac.sessions ?? []).map { (mac: mac.name, session: $0) } }
             .sorted { a, b in
                 let (oa, ob) = (order[a.session.state] ?? 4, order[b.session.state] ?? 4)
@@ -51,6 +62,23 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
 
     /// The plan meters every Mac reports, merged (the newest reading of each wins), as the Macs' own widgets do.
     var meters: [Meter] { RemoteStatus.merge([], macs) }
+
+    /// The tokens every Mac counted: today's from the Macs heard from today, the last 7 days' from every Mac, by agent
+    /// and by Mac (the Macs with any, most first).
+    func tokens(at now: Date) -> TokenTotals {
+        var t = TokenTotals()
+        for mac in shown(at: now) {
+            guard let tokens = mac.tokens, tokens.today > 0 || tokens.week > 0 else { continue }
+            let today = Calendar.current.isDate(mac.written, inSameDayAs: now) ? tokens.today : 0
+            t.today += today
+            t.week += tokens.week
+            if today > 0 { for (agent, n) in tokens.byAgent { t.byAgent[agent, default: 0] += n } }
+            for (agent, n) in tokens.weekByAgent { t.weekByAgent[agent, default: 0] += n }
+            t.macs.append(.init(name: mac.name, today: today, week: tokens.week))
+        }
+        t.macs.sort { ($0.today, $0.week) > ($1.today, $1.week) }
+        return t
+    }
 
     static func demo(_ now: Date) -> PhoneSnapshot {
         var macs = WidgetFeed.demoMacs(now)
@@ -251,5 +279,27 @@ enum PhoneShared {
             return fresh
         }
         return last
+    }
+}
+
+/// The tokens of every Mac together (`PhoneSnapshot.tokens`).
+struct TokenTotals: Equatable {
+    struct Mac: Equatable {
+        var name: String
+        var today: Int
+        var week: Int
+    }
+
+    var today = 0
+    var week = 0
+    var byAgent: [String: Int] = [:]
+    var weekByAgent: [String: Int] = [:]
+    var macs: [Mac] = []
+
+    /// The agents to show, Claude and Codex first, then the others by name; only those with any.
+    func agents(week: Bool) -> [(agent: String, tokens: Int)] {
+        let counts = week ? weekByAgent : byAgent
+        return (["claude", "codex"] + counts.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
+            .compactMap { a in counts[a].flatMap { $0 > 0 ? (a, $0) : nil } }
     }
 }
