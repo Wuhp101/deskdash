@@ -93,10 +93,6 @@ final class PhoneModel: ObservableObject {
             Task { @MainActor in PhoneModel.shared.tick() }
         }
         applyAwake()
-        let shown = snapshot
-        Task.detached(priority: .utility) {
-            Diagnostics.note("opened, showing \(shown?.demo == true ? "demo" : Diagnostics.describe(shown?.macs ?? [], at: Date()))")
-        }
         refresh()
     }
 
@@ -141,9 +137,6 @@ final class PhoneModel: ObservableObject {
                 let model = PhoneModel.shared
                 model.reading = false
                 if let fresh {
-                    Task.detached(priority: .utility) {
-                        Diagnostics.note("on screen: \(fresh.shown(at: Date()).filter { !$0.offline(at: Date()) }.count) online of \(fresh.shown(at: Date()).count)")
-                    }
                     model.snapshot = fresh
                     model.problem = nil
                     model.reloadWidgets(fresh)
