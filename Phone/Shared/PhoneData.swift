@@ -173,8 +173,16 @@ enum PhoneShared {
         guard let folder = folder() else { return nil }
         let accessing = folder.startAccessingSecurityScopedResource()
         defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
+        let began = Date()
+        var log = ["read: cached \(Diagnostics.describe(previous?.macs ?? [], at: began))"]
+        log.append("before: " + Diagnostics.files(folder))
         bringDown(folder)
+        log.append(String(format: "brought down in %.1f s: ", Date().timeIntervalSince(began)) + Diagnostics.files(folder))
         let scan = RemoteFolder.scan(folder, ownID: nil)
+        log.append(String(format: "scanned in %.1f s: ", Date().timeIntervalSince(began))
+                   + "read \(Diagnostics.describe(scan.macs, at: Date())); downloading \(scan.downloading.count); "
+                   + "problems \(scan.problems.map { "\($0.key.prefix(4)) \($0.value)" })")
+        Diagnostics.append(log, in: folder)
         guard scan.listed else { return nil }
         var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).map { ($0.id, $0) },
                               uniquingKeysWith: { a, _ in a })
@@ -235,5 +243,51 @@ enum PhoneShared {
             return fresh
         }
         return last
+    }
+}
+
+/// A temporary log, `.deskdash-iphone.log` in the chosen folder (a dot file: the Macs' readers skip it), so the time
+/// the Macs take to show on a real iPhone can be read on a Mac. Only times, counts, the files' first four characters
+/// and iCloud states: nothing a Mac reports.
+enum Diagnostics {
+    static let name = ".deskdash-iphone.log"
+    static let who = Bundle.main.bundleIdentifier?.hasSuffix(".widgets") == true ? "widget" : "app"
+
+    /// Each Mac as its id's first four characters and how old its status is.
+    static func describe(_ macs: [RemoteStatus], at now: Date) -> String {
+        macs.isEmpty ? "none" : macs.sorted { $0.id < $1.id }
+            .map { "\($0.id.prefix(4)) \(Int(now.timeIntervalSince($0.written)))s old" }.joined(separator: ", ")
+    }
+
+    /// Each status file in the folder as its first four characters and its iCloud state.
+    static func files(_ folder: URL) -> String {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+        let shown = names.filter { RemoteFolder.entry($0) != nil }.map { name -> String in
+            let url = folder.appendingPathComponent(name)
+            let v = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey, .contentModificationDateKey,
+                                                      .ubiquitousItemIsDownloadingKey])
+            let state = v?.ubiquitousItemDownloadingStatus.map { $0.rawValue.replacingOccurrences(of: "NSURLUbiquitousItemDownloadingStatus", with: "") } ?? "-"
+            let age = v?.contentModificationDate.map { "\(Int(Date().timeIntervalSince($0)))s" } ?? "?"
+            let key = name.hasPrefix(".") ? "placeholder " + name.dropFirst().prefix(4) : String(name.prefix(4))
+            return "\(key) \(state)\(v?.ubiquitousItemIsDownloading == true ? " downloading" : "") modified \(age) ago"
+        }
+        return "\(names.count) items [\(shown.joined(separator: "; "))]"
+    }
+
+    /// Adds the lines, stamped, keeping the last 400.
+    static func append(_ lines: [String], in folder: URL) {
+        let url = folder.appendingPathComponent(name)
+        let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withTime, .withColonSeparatorInTime])
+        let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        let all = old.split(separator: "\n").map(String.init) + lines.map { "\(stamp) \(who) \($0)" }
+        try? all.suffix(400).joined(separator: "\n").appending("\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    /// One line, with the folder opened for it.
+    static func note(_ line: String) {
+        guard let folder = PhoneShared.folder() else { return }
+        let accessing = folder.startAccessingSecurityScopedResource()
+        defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
+        append([line], in: folder)
     }
 }
