@@ -200,7 +200,8 @@ if [ $mode = adhoc ]; then
 	</dict>
 </dict></array></dict></plist>
 EOF
-  manifest=$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$ADHOC_URL/manifest.plist")
+  # The manifest's address as it is, as Apple writes it: iOS may ignore the link when it is percent-encoded.
+  manifest=$ADHOC_URL/manifest.plist
   cat > "$page/index.html" <<EOF
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
