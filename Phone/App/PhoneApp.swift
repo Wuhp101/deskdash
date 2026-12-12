@@ -654,6 +654,14 @@ struct SettingsView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.pickingFolder = true }
                 }
             }
+            if PhoneShared.usesCloud, let name = PhoneShared.folderName {
+                LabeledContent(Words.t("Also reads"), value: name)
+                Button(Words.t("Stop reading this folder"), role: .destructive) {
+                    PhoneShared.forgetFolder()
+                    model.snapshot = nil  // its Macs are no longer read: not kept from before either
+                    model.refresh()
+                }
+            }
             if PhoneShared.demo {
                 Button(Words.t("Stop showing sample Macs")) { model.stopDemo() }
             }

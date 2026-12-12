@@ -610,3 +610,5 @@
 "Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it." = "不用設定：登入同一個 iCloud 帳號的 Mac 會自己找到這支 iPhone 的資料夾，並寫進去。";
 "Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "在登入同一個 iCloud 帳號的 iPhone 上打開 deskdash 一次，這台 Mac 就會自己找到它的資料夾。也可以在「Mac」分頁選共享資料夾。";
 "The iPhone's iCloud folder (by itself)" = "iPhone 的 iCloud 資料夾（自動）";
+"Also reads" = "也讀取";
+"Stop reading this folder" = "不再讀取這個資料夾";

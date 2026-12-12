@@ -607,3 +607,5 @@
 "Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it." = "Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it.";
 "Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab.";
 "The iPhone's iCloud folder (by itself)" = "The iPhone's iCloud folder (by itself)";
+"Also reads" = "Also reads";
+"Stop reading this folder" = "Stop reading this folder";

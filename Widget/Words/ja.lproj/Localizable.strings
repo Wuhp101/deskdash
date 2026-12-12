@@ -617,3 +617,5 @@
 "Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it." = "設定は不要です。同じ iCloud アカウントの Mac がこの iPhone のフォルダを見つけて書き込みます。";
 "Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "同じ iCloud アカウントの iPhone で deskdash を一度開くと、この Mac がそのフォルダを自動で見つけます。「Mac」タブで共有フォルダを選ぶこともできます。";
 "The iPhone's iCloud folder (by itself)" = "iPhone の iCloud フォルダ（自動）";
+"Also reads" = "あわせて読むフォルダ";
+"Stop reading this folder" = "このフォルダを読まない";

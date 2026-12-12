@@ -208,6 +208,17 @@ enum PhoneShared {
         return chosenFolder()
     }
 
+    /// Every folder to read: the app's own iCloud folder, and the folder chosen in Files as well while there is one, so
+    /// a Mac that has not yet learnt of the iCloud folder (an older deskdash) is still seen.
+    static func folders() -> [URL] {
+        var list: [URL] = []
+        if let cloud = cloudFolder() { list.append(cloud) }
+        if let chosen = chosenFolder(), !list.contains(where: { $0.standardizedFileURL == chosen.standardizedFileURL }) {
+            list.append(chosen)
+        }
+        return list
+    }
+
     private static func chosenFolder() -> URL? {
         guard let bookmark = SharedStore.data("folder") else { return nil }
         var stale = false
@@ -219,27 +230,38 @@ enum PhoneShared {
         return url
     }
 
-    /// One pass over the folder, kept with what was known before for any Mac whose file is still coming from iCloud
-    /// or could not be read this time. Nil when there is no folder or it cannot be listed. Call it off the main thread:
-    /// iCloud may be asked to bring a file down.
+    /// One pass over the folders (`folders`), each Mac's newest file kept, and what was known before for any Mac whose
+    /// file is still coming from iCloud or could not be read this time. The settings and the "seen" mark go into the
+    /// first folder only. Nil when there is no folder or none can be listed. Call it off the main thread: iCloud may be
+    /// asked to bring a file down.
     static func read(after previous: PhoneSnapshot?) -> PhoneSnapshot? {
-        guard let folder = folder() else { return nil }
-        let accessing = folder.startAccessingSecurityScopedResource()
-        defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
-        let late = bringDown(folder)
-        let scan = RemoteFolder.scan(folder, ownID: nil)
-        guard scan.listed else { return nil }
-        syncSettings(folder)
-        markSeen(folder, macs: scan.macs.count)
+        let all = folders()
+        guard let primary = all.first else { return nil }
         var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).map { ($0.id, $0) },
                               uniquingKeysWith: { a, _ in a })
-        for mac in scan.macs {
-            if let kept = byID[mac.id], kept.written > mac.written { continue }
-            byID[mac.id] = mac
+        var listed = false, items = 0, macs = Set<String>()
+        var downloading: [String] = [], problems: [String: String] = [:]
+        for folder in all {
+            let accessing = folder.startAccessingSecurityScopedResource()
+            defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
+            let late = bringDown(folder)
+            let scan = RemoteFolder.scan(folder, ownID: nil)
+            guard scan.listed else { continue }
+            listed = true
+            if folder == primary { syncSettings(folder) }
+            defer { if folder == primary { markSeen(folder, macs: macs.count) } }
+            for mac in scan.macs {
+                macs.insert(mac.id)
+                if let kept = byID[mac.id], kept.written > mac.written { continue }
+                byID[mac.id] = mac
+            }
+            items += (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0
+            downloading += scan.downloading + late
+            problems.merge(scan.problems) { a, _ in a }
         }
-        let items = (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count
+        guard listed else { return nil }
         return PhoneSnapshot(written: Date(), macs: Array(byID.values), items: items,
-                             downloading: Array(Set(scan.downloading + late)).sorted(), problems: scan.problems)
+                             downloading: Array(Set(downloading)).sorted(), problems: problems)
     }
 
     // MARK: the settings
