@@ -142,13 +142,6 @@ final class RemoteFolderTests: XCTestCase {
         XCTAssertEqual([0, 1, 2, 4].map(ReportSignal.memory), [.unknown, .normal, .elevated, .high])
     }
 
-    func testLoadAndPressure() {
-        let cases: [(Double?, ReportSignal)] = [(nil, .unknown), (0, .normal), (0.59, .normal), (0.60, .elevated),
-                                                (0.849, .elevated), (0.85, .high), (1, .high), (-1, .unknown)]
-        for (load, expected) in cases { XCTAssertEqual(ReportSignal.load(load), expected) }
-        XCTAssertEqual([0, 1, 2, 4].map(ReportSignal.memory), [.unknown, .normal, .elevated, .high])
-    }
-
     func testLateReports() {
         for (age, interval, delayed) in [(300,60,false), (301,60,true), (374,60,true), (900,60,true),
                                           (901,60,false), (420,300,false), (421,300,true), (32400,60,false)] {

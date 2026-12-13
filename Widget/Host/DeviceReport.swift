@@ -80,14 +80,6 @@ struct DeviceReport: View {
         }.font(.system(size: compact ? 13 : 15)).frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func fact(_ title: String, value: String) -> some View {
-        HStack {
-            Text(title).foregroundStyle(.secondary)
-            Spacer()
-            Text(value).fontWeight(.semibold).multilineTextAlignment(.trailing)
-        }.font(.system(size: 15))
-    }
-
     private func percent(_ value: Double?) -> String {
         value.map { $0.formatted(.percent.precision(.fractionLength(0)).locale(Words.locale)) } ?? "—"
     }
