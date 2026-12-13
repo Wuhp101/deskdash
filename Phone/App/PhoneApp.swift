@@ -648,7 +648,7 @@ struct SettingsView: View {
                 ForEach(s.macs.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }, id: \.id) { mac in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(mac.name).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(s.offline(mac, at: model.now) ? "\(Words.t("Offline")) · \(Self.ago(mac.written, now: model.now))"
+                        Text(s.offline(mac, at: model.now) ? "\(Say.stale(mac, at: model.now)) · \(Self.ago(mac.written, now: model.now))"
                              : Words.t("Wrote %@", Self.ago(mac.written, now: model.now)))
                             .font(.footnote).foregroundStyle(s.offline(mac, at: model.now) ? Tint.secondary : Tint.up)
                     }
@@ -927,7 +927,7 @@ struct MacList: View {
             if let w = mac.agents?.waiting, w > 0, !offline { WaitingBadge(count: w) }
             Spacer(minLength: 6)
             if offline {
-                Text("\(Words.t("Offline")) · \(Say.ago(mac.written, now: now))").font(.dash(15, .medium))
+                Text("\(Say.stale(mac, at: now)) · \(Say.ago(mac.written, now: now))").font(.dash(15, .medium))
                     .foregroundStyle(Tint.secondary).lineLimit(1).fixedSize()
             } else if let system = mac.system {
                 figure(system.cpu)

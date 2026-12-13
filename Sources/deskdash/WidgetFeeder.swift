@@ -94,6 +94,7 @@ final class WidgetFeeder {
             if n == 180 || n == 600 { malloc_zone_pressure_relief(nil, 0) }
             share.slow = thrifty || away
             guard !away else {
+                share.relayTick()
                 // Nobody here, but someone may be watching from another Mac (share.folder): its status, every 5 minutes.
                 if share.due() {
                     tokens.tick()

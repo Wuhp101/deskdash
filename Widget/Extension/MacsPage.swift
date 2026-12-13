@@ -310,7 +310,7 @@ struct MacName: View {
     }
 }
 
-/// "OFFLINE · 7m ago": in amber for the first hour (something may be wrong), then grey (a Mac shut for the night).
+/// "Delayed · 7m ago": in amber for the first hour (something may be wrong), then grey (a Mac shut for the night).
 struct LastSeen: View {
     let mac: RemoteStatus
     let now: Date
@@ -320,7 +320,7 @@ struct LastSeen: View {
 
     var body: some View {
         let age = now.timeIntervalSince(mac.written)
-        Text(Words.t("OFFLINE · %@", Words.ago(age)))
+        Text(mac.reportDelayed(at: now) ? Words.t("Delayed · %@", Words.ago(age)) : Words.t("Last report %@", Words.ago(age)))
             .font(.dash(size, .semibold))
             .foregroundStyle(age > Self.quietAfter ? Palette.secondary : Palette.waiting)
             .lineLimit(1)
@@ -336,7 +336,7 @@ struct MacAgents: View {
     var tokens = true
     /// Colored counts only ("● 1  ● 2"), for a line beside the name.
     var compact = false
-    /// An offline Mac's "OFFLINE · 7m ago" in the agents' place; false where its name already says so.
+    /// An offline Mac's "Delayed · 7m ago" in the agents' place; false where its name already says so.
     var seen = true
 
     var body: some View {

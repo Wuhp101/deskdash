@@ -4,6 +4,17 @@ import XCTest
 
 /// RemoteFolder.phoneFolder: the deskdash iPhone app's own iCloud folder, as macOS keeps it in ~/Library/Mobile Documents.
 final class PhoneFolderTests: XCTestCase {
+    func testRelayRunsBetweenFiveMinutePublications() {
+        var schedule = RelaySchedule()
+        let start = Date(timeIntervalSince1970: 1800000000)
+        for (second, expected, finish) in [(0,true,true), (59,false,false), (60,true,false),
+                                            (120,false,true), (121,true,true), (181,true,true),
+                                            (241,true,true), (300,false,false), (301,true,true), (-1,true,true)] {
+            XCTAssertEqual(schedule.begin(at: start + Double(second)), expected, "second \(second)")
+            if finish { schedule.finish() }
+        }
+    }
+
     func testFindsTheIPhonesFolder() throws {
         // (folders in Mobile Documents, each with Documents inside unless it ends in "!", what is found)
         let cases: [([String], String?)] = [
@@ -40,6 +51,7 @@ final class PhoneFolderTests: XCTestCase {
         // (the shared folder's Macs, the iPhone folder's Macs, the iPhone folder's placeholders, what is copied)
         let cases: [([RemoteStatus], [RemoteStatus], [String], [String])] = [
             ([], [], [], []),
+            ([status("m1", 73), status("mini", 55)], [status("m1", 374), status("mini", 355)], [], ["m1", "mini"]),
             ([status("m1", 60), status("mini", 90)], [status("m1", 32400), status("mini", 32400)], [], ["m1", "mini"]),
             ([status("m1", 60), status("mini", 90)], [status("mini", 32400)], ["m1"], ["mini"]),
             ([status("mini", 60)], [], [], ["mini"]),                                   // missing there: copied

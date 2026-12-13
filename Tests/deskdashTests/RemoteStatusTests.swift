@@ -135,6 +135,13 @@ final class RemoteStatusDecodingTests: XCTestCase {
 }
 
 final class RemoteFolderTests: XCTestCase {
+    func testLateReports() {
+        for (age, interval, delayed) in [(300,60,false), (301,60,true), (374,60,true), (900,60,true),
+                                          (901,60,false), (420,300,false), (421,300,true), (32400,60,false)] {
+            XCTAssertEqual(mac("x", age: Double(age), every: Double(interval)).reportDelayed(at: now), delayed)
+        }
+    }
+
     func testOffline() {
         // (how long ago it was written, the interval its writer gave, offline?)
         let cases: [(TimeInterval, Double?, Bool)] = [

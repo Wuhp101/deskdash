@@ -61,7 +61,6 @@
 "CPU, 10 MIN" = "CPU 近 10 分鐘";
 "No readings" = "沒有資料";
 "ONLINE" = "在線上";
-"OFFLINE · %@" = "離線 · %@";
 "No agent working" = "沒有代理在工作";
 "need you" = "等你";
 "working" = "進行中";
@@ -310,7 +309,6 @@
 "No Mac has written here yet. A Mac writes within a minute of its folder being set." = "還沒有 Mac 寫入。設定好資料夾後，一分鐘內就會寫入。";
 "Not heard from in 30 days: left off the widgets. Delete its file to forget it." = "超過 30 天沒有消息的 Mac 不會顯示在小工具上；刪掉它的檔案就會忘記它。";
 "Look again" = "重新整理";
-"offline, last wrote %@" = "離線，最後寫入：%@";
 "online, wrote %@" = "在線上，寫入：%@";
 "Could not make the folder in iCloud Drive: %@" = "無法在 iCloud 雲碟建立資料夾：%@";
 "A folder your Macs already share" = "你的 Mac 之間已經在同步的資料夾";
@@ -560,7 +558,6 @@
 "Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large." = "在主畫面或鎖定畫面長按、點「編輯」，再加入 deskdash 小工具。接上充電器並橫放時，「待機模式」會把它們放大顯示。";
 "done" = "完成";
 "idle" = "閒置";
-"Offline" = "離線";
 "MEM" = "記憶體";
 "Open deskdash to choose the folder the Macs write to." = "打開 deskdash，選擇 Mac 寫入的資料夾。";
 "%d online" = "%d 台在線";
@@ -639,3 +636,6 @@
 
 "Last report %@" = "最近回報 %@";
 "No reports" = "尚無回報";
+"Delayed" = "回報延遲";
+"No update" = "未回報";
+"Delayed · %@" = "延遲 · %@";

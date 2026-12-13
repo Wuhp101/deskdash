@@ -160,7 +160,7 @@ struct MacsTab: View {
         let behind = Self.behind(mac)
         return LabeledContent {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(offline ? t("offline, last wrote %@", ago) : t("online, wrote %@", ago))
+                Text(offline ? t("Last heard from %@", ago) : t("online, wrote %@", ago))
                     .foregroundStyle(offline ? .orange : .secondary)
                 Text(Self.buildText(mac.build))
                     .font(.caption)

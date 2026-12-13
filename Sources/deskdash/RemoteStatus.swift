@@ -138,6 +138,11 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 
     func offline(at now: Date) -> Bool { now.timeIntervalSince(written) > offlineAfter }
 
+    /// Missing a file update cannot establish whether the machine is powered off.
+    func reportDelayed(at now: Date) -> Bool {
+        offline(at: now) && now.timeIntervalSince(written) <= offlineAfter + 600
+    }
+
     /// The same, but for when it was written: two writes a minute apart with the same numbers are the same status.
     func sameAs(_ other: RemoteStatus) -> Bool {
         var a = self, b = other
@@ -454,7 +459,7 @@ enum RemoteFolder {
     /// copied. Reads small files: off the main thread.
     @discardableResult
     static func relay(from source: URL, to phone: URL, ownID: String) -> [String] {
-        let there = scan(source, ownID: ownID, download: false)
+        let there = scan(source, ownID: ownID, download: true)
         guard there.listed, !there.macs.isEmpty else { return [] }
         let here = scan(phone, ownID: ownID, download: true)
         guard here.listed else { return [] }

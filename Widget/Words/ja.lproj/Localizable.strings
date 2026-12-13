@@ -68,7 +68,6 @@
 "CPU, 10 MIN" = "CPU 直近10分";
 "No readings" = "データなし";
 "ONLINE" = "オンライン";
-"OFFLINE · %@" = "オフライン · %@";
 "No agent working" = "作業中のエージェントなし";
 "need you" = "返信待ち";
 "working" = "作業中";
@@ -317,7 +316,6 @@
 "No Mac has written here yet. A Mac writes within a minute of its folder being set." = "まだ書き込んだ Mac はありません。フォルダを設定すると、1分以内に書き込まれます。";
 "Not heard from in 30 days: left off the widgets. Delete its file to forget it." = "30日間連絡のない Mac はウィジェットに表示されません。そのファイルを削除すると忘れられます。";
 "Look again" = "再読み込み";
-"offline, last wrote %@" = "オフライン、最終書き込み：%@";
 "online, wrote %@" = "オンライン、書き込み：%@";
 "Could not make the folder in iCloud Drive: %@" = "iCloud Drive にフォルダを作成できませんでした：%@";
 "A folder your Macs already share" = "Mac 間ですでに共有しているフォルダ";
@@ -567,7 +565,6 @@
 "Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large." = "ホーム画面かロック画面を長押しして「編集」から deskdash のウィジェットを追加。充電中に横向きにすると、スタンバイで大きく表示されます。";
 "done" = "完了";
 "idle" = "待機";
-"Offline" = "オフライン";
 "MEM" = "メモリ";
 "Open deskdash to choose the folder the Macs write to." = "deskdash を開いて、Mac の書き込み先フォルダを選んでください。";
 "%d online" = "%d 台オンライン";
@@ -646,3 +643,6 @@
 
 "Last report %@" = "最終報告 %@";
 "No reports" = "報告なし";
+"Delayed" = "遅延";
+"No update" = "更新なし";
+"Delayed · %@" = "遅延 · %@";

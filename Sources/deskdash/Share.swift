@@ -39,6 +39,22 @@ enum MachineID {
     }
 }
 
+/// A relay's cadence is independent of the local system sampler. Never queue overlapping iCloud reads.
+struct RelaySchedule {
+    private var last: Date?
+    private var running = false
+
+    mutating func begin(at now: Date) -> Bool {
+        guard !running else { return false }
+        if let last, now >= last, now.timeIntervalSince(last) < 60 { return false }
+        last = now
+        running = true
+        return true
+    }
+
+    mutating func finish() { running = false }
+}
+
 /// Writes this Mac's `RemoteStatus` into `share.folder`: atomically, only when something changed (or when the last
 /// write is three minutes old, so the others do not take this Mac for offline), and at most once a minute, or once in
 /// five minutes while `slow` (on battery, or nobody looking: the feeder keeps publishing then, since a Mac nobody looks
@@ -85,8 +101,26 @@ final class SharePublisher {
     /// Whether a check is due: the caller may refresh what it publishes first.
     func due(_ now: Date = Date()) -> Bool { dash.config.share.publish && now.timeIntervalSince(checkedAt) >= every }
 
+    private var relaySchedule = RelaySchedule()
+
+    func relayTick(_ now: Date = Date()) {
+        let share = dash.config.share
+        guard share.publish, !share.folder.isEmpty, relaySchedule.begin(at: now) else { return }
+        let source = URL(fileURLWithPath: RemoteFolder.expand(share.folder), isDirectory: true)
+        let own = MachineID.current(create: keepsID)
+        Task { [weak self] in
+            await Task.detached(priority: .utility) {
+                guard let phone = RemoteFolder.phoneFolder,
+                      source.standardizedFileURL != phone.standardizedFileURL else { return }
+                RemoteFolder.relay(from: source, to: phone, ownID: own)
+            }.value
+            self?.relaySchedule.finish()
+        }
+    }
+
     /// Called once a second.
     func tick(_ now: Date = Date()) {
+        relayTick(now)
         // Not before the first system sample (or half a minute, where there is none): a status without figures is news to nobody.
         guard due(now), dash.stats != nil || now.timeIntervalSince(started) > 30 else { return }
         publish(now)
@@ -120,14 +154,6 @@ final class SharePublisher {
         if wrote && problem == nil {
             last = status
             writtenAt = now
-        }
-        // The Macs on an older deskdash, into the iPhone's own folder for them (RemoteFolder.relay).
-        if let phone = RemoteFolder.phoneFolder, !dash.config.share.folder.isEmpty {
-            let source = URL(fileURLWithPath: RemoteFolder.expand(dash.config.share.folder), isDirectory: true)
-            if source.standardizedFileURL != phone.standardizedFileURL {
-                let own = status.id
-                DispatchQueue.global(qos: .utility).async { RemoteFolder.relay(from: source, to: phone, ownID: own) }
-            }
         }
         if let problem {
             once(problem)

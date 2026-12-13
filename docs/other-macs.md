@@ -22,8 +22,12 @@ Within a minute each Mac writes its file, and within another the other Mac lists
 **Other Macs** widget (right-click the desktop → Edit Widgets → deskdash). The rotating widget turns to an "Other Macs"
 page too, whenever there is another Mac in the folder; untick it in the Pages tab to leave it out.
 
-A Mac shows as offline, with when it was last heard from, once its file is more than 5 minutes old (7 for a Mac
-that says it writes only every 5 minutes: one on battery, or that nobody is looking at). A Mac whose file is over 30
+A report becomes stale after 5 minutes, or 7 minutes if the Mac reports every 5 minutes.
+The iPhone marks the first 10 minutes past that threshold as delayed and then shows no update.
+It keeps the last report time. A stale file alone cannot establish whether the Mac is asleep or disconnected.
+While the Mac is awake, the feeder checks the shared folder for reports to relay to the iPhone every minute,
+even with the screen locked. This is independent of local sampling and preserves the original timestamps.
+A Mac whose file is over 30
 days old is left off the widgets; delete its file to forget it for good.
 
 ## A Mac that runs the dock dashboard
@@ -89,7 +93,7 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
   by the Mac at home. Hide one in the app's Meters tab like any other. A Mac publishes only the meters it reads
   itself, never the ones it got from another Mac.
 - Another Mac's agent waiting for you shows on this Mac's clock page too, in amber, and the feeder redraws within
-  `urgentEvery` (10 s, a minute on battery) of the file showing it. An offline Mac's "OFFLINE · …" turns grey after an
+  `urgentEvery` (10 s, a minute on battery) of the file showing it. The last report time turns grey after an
   hour.
 
 ## Automatic updates

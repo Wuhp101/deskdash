@@ -42,6 +42,10 @@ extension Font {
 }
 
 enum Say {
+    static func stale(_ mac: RemoteStatus, at now: Date) -> String {
+        mac.reportDelayed(at: now) ? Words.t("Delayed") : Words.t("No update")
+    }
+
     static func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
 
     static func bytes(_ n: Double) -> String {
@@ -161,7 +165,7 @@ struct MacCard: View {
             }
             if offline {
                 Spacer(minLength: 0)
-                Text(Words.t("Offline")).font(.dash(22 * s)).foregroundStyle(Tint.secondary)
+                Text(Say.stale(mac, at: now)).font(.dash(22 * s)).foregroundStyle(Tint.secondary)
                 Text(Say.ago(mac.written, now: now)).font(.dash(13 * s, .medium)).foregroundStyle(Tint.secondary)
                 Spacer(minLength: 0)
             } else if let system = mac.system {

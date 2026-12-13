@@ -156,7 +156,7 @@ private struct PortraitDevice: View {
                 }
                 Spacer(minLength: 0)
                 if offline {
-                    Label(Words.t("Offline"), systemImage: "icloud.slash").foregroundStyle(Ink.muted)
+                    Label(Say.stale(mac, at: now), systemImage: "icloud.slash").foregroundStyle(Ink.muted)
                 } else {
                     HStack(spacing: 7) {
                         if working > 0 {

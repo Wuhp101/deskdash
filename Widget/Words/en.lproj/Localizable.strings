@@ -61,7 +61,6 @@
 "CPU, 10 MIN" = "CPU, 10 MIN";
 "No readings" = "No readings";
 "ONLINE" = "ONLINE";
-"OFFLINE · %@" = "OFFLINE · %@";
 "No agent working" = "No agent working";
 "need you" = "need you";
 "working" = "working";
@@ -307,7 +306,6 @@
 "No Mac has written here yet. A Mac writes within a minute of its folder being set." = "No Mac has written here yet. A Mac writes within a minute of its folder being set.";
 "Not heard from in 30 days: left off the widgets. Delete its file to forget it." = "Not heard from in 30 days: left off the widgets. Delete its file to forget it.";
 "Look again" = "Look again";
-"offline, last wrote %@" = "offline, last wrote %@";
 "online, wrote %@" = "online, wrote %@";
 "Could not make the folder in iCloud Drive: %@" = "Could not make the folder in iCloud Drive: %@";
 "A folder your Macs already share" = "A folder your Macs already share";
@@ -557,7 +555,6 @@
 "Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large." = "Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large.";
 "done" = "done";
 "idle" = "idle";
-"Offline" = "Offline";
 "MEM" = "MEM";
 "Open deskdash to choose the folder the Macs write to." = "Open deskdash to choose the folder the Macs write to.";
 "%d online" = "%d online";
@@ -636,3 +633,6 @@
 
 "Last report %@" = "Last report %@";
 "No reports" = "No reports";
+"Delayed" = "Delayed";
+"No update" = "No update";
+"Delayed · %@" = "Delayed · %@";

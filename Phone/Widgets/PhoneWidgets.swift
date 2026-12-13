@@ -124,7 +124,7 @@ private struct Column: View {
             MacTitle(mac: mac, now: now, size: 13)
             if offline {
                 Spacer(minLength: 0)
-                Text(Words.t("Offline")).font(.dash(16)).foregroundStyle(Tint.secondary)
+                Text(Say.stale(mac, at: now)).font(.dash(16)).foregroundStyle(Tint.secondary)
                 Text(Say.ago(mac.written, now: now)).font(.dash(11, .medium)).foregroundStyle(Tint.secondary)
             } else if let s = mac.system {
                 Spacer(minLength: 0)
@@ -225,7 +225,7 @@ private struct Rectangular: View {
                     Text(mac.name).font(.dash(13, .semibold)).lineLimit(1)
                     Spacer(minLength: 2)
                     if mac.offline(at: now) {
-                        Text(Words.t("Offline")).font(.dash(12, .medium))
+                        Text(Say.stale(mac, at: now)).font(.dash(12, .medium))
                     } else {
                         if let w = mac.agents?.waiting, w > 0 {
                             Image(systemName: "hand.raised.fill").font(.system(size: 10))
