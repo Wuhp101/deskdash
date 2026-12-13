@@ -148,7 +148,10 @@ def verify(out, app, team, number, revision, signed):
         require(plist(bundle/"PrivacyInfo.xcprivacy") == plist(Path("Phone/PrivacyInfo.xcprivacy")), "privacy manifest")
         if signed:
             subprocess.run(["codesign", "--verify", "--strict", bundle], check=True)
-            ent = plistlib.loads(subprocess.check_output(["codesign", "-d", "--entitlements", "-", bundle]))
+            # Newer codesign defaults to a human-readable representation. Require a plist.
+            data = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", bundle])
+            require(data, f"{bundle.name}: no signed entitlements")
+            ent = plistlib.loads(data)
             require(ent["application-identifier"] == team+"."+ident, "unexpected signed ID")
         else:
             ent = plist(out/(bundle.stem+".entitlements"))
