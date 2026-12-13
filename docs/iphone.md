@@ -116,9 +116,38 @@ The sources: `Phone/Shared` (the folder's reading, the snapshot the widgets read
 files unchanged (`RemoteStatus.swift`, `Meter.swift`, `Words.swift`...), and the same word tables
 ([translating.md](translating.md)).
 
-## On a real iPhone
+## TestFlight for iPhone
 
-A simulator build needs no account. A real iPhone needs an Apple Developer account and its App Store Connect API key
+Use [Apple’s app record checklist](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/).
+The owner creates or reuses one iOS record matching the existing app identifier. The WidgetKit extension
+keeps its own App ID ending in `.widgets` inside that record. Keep both IDs on the same team with the
+same iCloud Documents container (`iCloud.BUNDLE_ID`) and keychain group (`TEAM.BUNDLE_ID.shared`).
+
+* Run `scripts/testflight.sh --check` for a local arm64 Release archive with sample IDs and signing disabled.
+  This checks the app, embedded widget, symbols, languages, metadata, privacy manifests and requested
+  entitlements. It cannot check Apple provisioning or acceptance. It requires full Xcode.
+* Owner only, on a clean `desktop-widget` checkout, double-click
+  [Prepare TestFlight.command](../scripts/Prepare%20TestFlight.command). The launcher reads literal
+  `TEAM` and `BUNDLE_ID` assignments from the existing ignored `Phone/device.env`. Check both IDs and
+  the revision. Typing `ARCHIVE` allows Xcode automatic provisioning and signing with your signed-in team.
+  Xcode may create signing assets. No API key, device list or Ad Hoc page is used.
+* Both targets get the app version from their plists and one build number (UTC day since 2025-01-01
+  inclusive, hour, minute). Wait for the next minute before rebuilding for another upload.
+  A temporary Xcode project and archive live under `.build/testflight.*/`. After local verification the
+  script opens the signed archive in Xcode. Only the owner uploads via Distribute App → App Store Connect.
+  Confirm the destination, app ID, widget and iCloud entitlements. Resolve export compliance as applicable.
+* After processing, create an internal group in TestFlight, enable automatic distribution, add yourself
+  and check that this build is available. Accept the invitation and install with TestFlight. Enable automatic
+  updates on the phone. Keep the existing app installed during migration. Verify settings, all Macs, the
+  last-report timestamps and a widget tap. Compare the phone's `settings/phone-seen.json` build with
+  the archive revision after opening the app. This marker can lag five minutes. Each build expires in 90 days.
+
+Mac releases remain independent via [Publish Updates.command](../scripts/Publish%20Updates.command).
+Do not use a combined Mac/Ad Hoc launcher for TestFlight.
+
+## Direct installation and Ad Hoc fallback
+
+A simulator build needs no account. The direct-install scripts use an Apple Developer account and its App Store Connect API key
 (Users and Access › Integrations, role Admin or App Manager), kept outside the repository.
 
 1. Put your team, an app ID of your own and the key in `Phone/device.env` (gitignored); `scripts/build-phone.sh --help`
