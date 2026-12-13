@@ -36,17 +36,24 @@ the app has iCloud, iOS refuses the bookmark made before, and the iPhone forgets
 
 Open the app with the iPhone on a stand. It shows every Mac together, then the sessions, then the plan limits, then
 the tokens (today's, by agent and by Mac, and the last 7 days'), then each Mac on its own, turning a page every 15
-seconds. Tap the left third to go back a page, anywhere else to go
-forward. Upright, each Mac has its own row with a load summary and a last-report time. Sessions are grouped by
+seconds. Use the footer arrows to change pages or pause and resume with the center control. Upright, each Mac has its own row with a load summary and a last-report time. Sessions are grouped by
 state with waiting first. Scroll vertically for the rest of a long list, or use the arrows below it to turn pages.
 Dragging gives the current page a fresh interval before the next automatic turn.
 
 On its side, as StandBy does, a large clock fills the left, with the date and how many sessions wait for you (or how
 many Macs are online). The card on the right turns: every Mac on a line with its CPU and memory, the sessions, the plan
-limits, tokens by agent, then each Mac with its rings. Lists show a count when more entries are available upright. Tap the clock to go back a card, the card to go on.
+limits, tokens by agent, then each Mac with its rings. Lists show a count when more entries are available upright. The same footer controls work here.
+
+Tap a Mac on either overview to see its latest report, CPU and memory history, temperature, disk and power
+when available. The Mac settings app uses the same report. Values from a delayed or missing report are explicitly
+historical. Open the waiting count for the sessions list. Back returns to the originating page and preserves
+a manual pause. When the device list changes, a report stays attached to its identifier.
+
+The phone widgets use deskdash-phone links. A device link selects a visible device by ID, and the summary
+opens the overview or the waiting list. An unknown or hidden device shows no data. A link cannot select a file.
 
 While open, the app rereads the folder every 15 seconds. The header shows the latest report from the visible Macs.
-Reading unchanged files leaves that time alone. A crossed-out cloud appears if all reports are stale, no Mac has
+Reading unchanged files leaves that time alone. Pending downloads and read failures have separate indicators. A crossed-out cloud appears if all reports are stale, no Mac has
 reported, or the last successful folder read was over 90 seconds ago. Settings › Data shows the folder read time.
 
 If reports stop advancing, compare the status timestamps in both folders. On a failed iCloud write the Mac requests
@@ -55,7 +62,7 @@ and waits to compare their timestamps before replacing files.
 
 As the Mac's dashboard does, it calls you when a session starts to wait for you, or a plan limit becomes tight: it goes
 to the sessions' or the limits' page, holds it for a minute, and an amber (or red) frame blinks around the screen for 20
-seconds. A tap turns the page and ends it. What was already so when the app opened calls nothing. Settings adds a
+seconds. A manual turn ends it. Paused pages and opened reports stay in place. What was already so when the app opened calls nothing. Settings adds a
 short sound (the ring/silent switch silences it), turns off the page turning and the screen staying on; plug the
 iPhone in if you leave it on.
 

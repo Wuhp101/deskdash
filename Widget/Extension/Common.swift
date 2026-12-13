@@ -15,6 +15,8 @@ struct FeedEntry: TimelineEntry {
     /// The rotating widget's page for this entry, and the pages it turns through.
     var page: String?
     var pages: [String]?
+    var rotationEnabled = false
+    var rotationHeld = false
     /// Prices for the symbols in the widget's own settings, in place of deskdash's.
     var markets: [WidgetFeed.Market]?
     /// Why some of those symbols have no price (Quotes.note): no Finnhub key, or Yahoo off.

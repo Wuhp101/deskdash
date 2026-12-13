@@ -21,7 +21,7 @@ struct MacsPage: View {
             switch family {
             case .systemSmall:
                 if macs.count == 1 {
-                    MacSmall(mac: macs[0], now: now)
+                    MacSmall(mac: macs[0], now: now).widgetURL(DeviceLink(macs[0].id).url)
                 } else {
                     rows(macs, max: 4, spacing: macs.count == 2 ? 10 : 6) {
                         MacLine(mac: $0, now: now, style: macs.count == 2 ? .smallTwo : .small)
@@ -29,7 +29,7 @@ struct MacsPage: View {
                 }
             case .systemMedium:
                 if macs.count == 1 {
-                    MacCard(mac: macs[0], now: now)
+                    MacCard(mac: macs[0], now: now).widgetURL(DeviceLink(macs[0].id).url)
                 } else if macs.count == 2 {
                     rows(macs, max: 2, spacing: 12) { MacBlock(mac: $0, now: now) }
                 } else {
@@ -37,10 +37,10 @@ struct MacsPage: View {
                 }
             case .systemLarge:
                 if macs.count == 1 {
-                    MacCard(mac: macs[0], now: now, big: true, chart: true)
+                    MacCard(mac: macs[0], now: now, big: true, chart: true).widgetURL(DeviceLink(macs[0].id).url)
                 } else if macs.count == 2 {
                     VStack(spacing: 8) {
-                        ForEach(macs, id: \.id) { MacCard(mac: $0, now: now, chart: true).macPanel() }
+                        ForEach(macs, id: \.id) { mac in device(mac) { MacCard(mac: mac, now: now, chart: true).macPanel() } }
                     }
                 } else if macs.count <= 4 {
                     rows(macs, max: 4, spacing: 14) { MacBlock(mac: $0, now: now) }
@@ -49,17 +49,17 @@ struct MacsPage: View {
                 }
             default:
                 if macs.count == 1 {
-                    MacCard(mac: macs[0], now: now, big: true, chart: true, wide: true)
+                    MacCard(mac: macs[0], now: now, big: true, chart: true, wide: true).widgetURL(DeviceLink(macs[0].id).url)
                 } else if macs.count == 2 {
                     HStack(spacing: 8) {
-                        ForEach(macs, id: \.id) { MacCard(mac: $0, now: now, chart: true).macPanel() }
+                        ForEach(macs, id: \.id) { mac in device(mac) { MacCard(mac: mac, now: now, chart: true).macPanel() } }
                     }
                 } else if macs.count <= 4 {
                     let pairs = stride(from: 0, to: macs.count, by: 2).map { Array(macs[$0..<min($0 + 2, macs.count)]) }
                     VStack(spacing: 8) {
                         ForEach(Array(pairs.enumerated()), id: \.offset) { _, pair in
                             HStack(spacing: 8) {
-                                ForEach(pair, id: \.id) { MacCard(mac: $0, now: now).macPanel() }
+                                ForEach(pair, id: \.id) { mac in device(mac) { MacCard(mac: mac, now: now).macPanel() } }
                                 if pair.count == 1 { Color.clear.frame(maxWidth: .infinity) }
                             }
                         }
@@ -76,12 +76,17 @@ struct MacsPage: View {
         }
     }
 
+    @ViewBuilder private func device<V: View>(_ mac: RemoteStatus, @ViewBuilder content: () -> V) -> some View {
+        Link(destination: DeviceLink(mac.id).url) { content().contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+    }
+
     /// Up to `max` Macs one under another, and how many more there are.
     private func rows<Row: View>(_ macs: [RemoteStatus], max: Int, spacing: CGFloat, more: Bool = true,
                                  @ViewBuilder row: @escaping (RemoteStatus) -> Row) -> some View {
         let shown = macs.count > max ? Array(macs.prefix(max - 1)) : macs
         return VStack(alignment: .leading, spacing: spacing) {
-            ForEach(shown, id: \.id) { row($0) }
+            ForEach(shown, id: \.id) { mac in device(mac) { row(mac) } }
             if more, macs.count > shown.count {
                 Text(Words.t("[macs] +%@ more", macs.count - shown.count))
                     .font(.dash(11, .medium))
@@ -148,7 +153,7 @@ struct MacCard: View {
             if let s = mac.system {
                 StatsStrip(system: s, big: wide).opacity(offline ? 0.4 : 1)
                 if history {
-                    let color = Palette.quality(s.cpu, fair: 0.6, poor: 0.85)
+                    let color = ReportSignal.load(s.cpu).tint
                     VStack(alignment: .leading, spacing: 3) {
                         Caption(Words.t("CPU, 10 MIN"), size: 9)
                         AreaChart(values: s.cpuHistory, maximum: 1, color: offline ? Palette.idle : color)
@@ -301,7 +306,7 @@ struct MacName: View {
                             Text("\(Int((b.level * 100).rounded()))%")
                                 .font(.dash(size * 0.7, .semibold)).foregroundStyle(BatteryStyle.color(b))
                         }
-                        Text(Words.t("ONLINE")).font(.dash(size * 0.62, .heavy)).foregroundStyle(Palette.up)
+                        Text(now.timeIntervalSince(mac.written) < 60 ? Words.t("just now") : Words.ago(now.timeIntervalSince(mac.written))).font(.dash(size * 0.62, .heavy)).foregroundStyle(Palette.up)
                     }
                     .fixedSize()
                 }
@@ -392,16 +397,16 @@ struct MacFigures {
 
     static func of(_ s: WidgetFeed.System) -> MacFigures {
         let volume = s.volumes.first { $0.isInternal } ?? s.volumes.first
-        let memoryColor = s.pressure >= 4 ? Palette.down : s.pressure >= 2 ? Palette.waiting : Palette.up
+        let memoryColor = s.memorySignal.tint
         return MacFigures(
-            cpu: Item(caption: "CPU", value: Words.percent(s.cpu), color: Palette.quality(s.cpu, fair: 0.6, poor: 0.85),
+            cpu: Item(caption: "CPU", value: Words.percent(s.cpu), color: ReportSignal.load(s.cpu).tint,
                       level: s.cpu ?? 0),
             gpu: s.gpu.map { Item(caption: "GPU", value: Words.percent($0), color: Palette.quality($0, fair: 0.6, poor: 0.85), level: $0) },
             temperature: s.temperature.map {
                 Item(caption: Words.t("TEMP"), value: "\(Int($0.rounded()))°", color: Palette.quality($0, fair: 70, poor: 90),
                      level: $0 / 110)
             },
-            memory: Item(caption: Words.t("RAM"), value: Words.percent(s.memory), color: memoryColor, level: s.memory),
+            memory: Item(caption: Words.t("RAM"), value: Words.percent(s.reportedMemory), color: memoryColor, level: s.memory),
             disk: volume.map {
                 Item(caption: Words.t("DISK"), value: Words.percent($0.used), color: Palette.quality($0.used, fair: 0.8, poor: 0.92),
                      level: $0.used)

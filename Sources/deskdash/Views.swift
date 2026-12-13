@@ -68,6 +68,18 @@ enum Theme {
     }
 }
 
+/// Three equal targets at the bottom of the dock. Keep clicks outside the controls unchanged.
+enum DockControls {
+    static let width: CGFloat = 168
+    static let height: CGFloat = 44
+    static let inset: CGFloat = 8
+
+    static func step(x: CGFloat, fromBottom y: CGFloat) -> Int {
+        guard y >= inset, y <= inset + height, abs(x) <= width / 2 else { return 1 }
+        return x < -width / 6 ? -1 : x > width / 6 ? 1 : 0
+    }
+}
+
 struct RootView: View {
     let dash: Dashboard
 
@@ -79,6 +91,21 @@ struct RootView: View {
                 .frame(width: geo.size.width, height: geo.size.height)
         }
         .background(Color.black)
+        .overlay(alignment: .bottom) {
+            if dash.showingControls && !dash.screenOff && dash.card == nil {
+                HStack(spacing: 0) {
+                    Image(systemName: "chevron.left").frame(maxWidth: .infinity).accessibilityLabel(Words.t("Back"))
+                    Image(systemName: dash.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity)
+                        .accessibilityLabel(dash.paused ? Words.t("Resume rotation") : Words.t("Pause rotation"))
+                    Image(systemName: "chevron.right").frame(maxWidth: .infinity).accessibilityLabel(Words.t("Next"))
+                }
+                .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
+                .frame(width: DockControls.width, height: DockControls.height)
+                .background(.black.opacity(0.88), in: Capsule())
+                .padding(.bottom, DockControls.inset)
+            }
+        }
+        .onHover { dash.showingControls = $0 }
     }
 }
 

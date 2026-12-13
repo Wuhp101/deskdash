@@ -1,10 +1,7 @@
 import AppIntents
 import Foundation
 
-// Turning the rotating widget's pages by hand, as a click on the dock screen does: its left half goes back a page,
-// its right half on. (Widgets never get the keyboard, so the arrow keys cannot.) The page then holds for a minute,
-// and the rotation carries on from it.
-
+// Manual turns and pauses affect rotation only. Continue refreshing the data.
 /// Where the rotation stands: the page it showed at the last turn, and when. Kept in the extension's own defaults,
 /// which both the timeline and the intent below run beside.
 enum Turn {
@@ -13,6 +10,14 @@ enum Turn {
     private static func indexKey(_ key: String) -> String { "turn.\(key).index" }
     private static func atKey(_ key: String) -> String { "turn.\(key).at" }
     private static func pausedKey(_ key: String) -> String { "turn.\(key).paused" }
+
+    static func held(_ key: String) -> Bool { defaults.bool(forKey: "turn.\(key).hold") }
+
+    static func setHold(_ hold: Bool, key: String, page: Int) {
+        show(key, page)
+        defaults.set(hold, forKey: "turn.\(key).hold")
+        defaults.set(hold, forKey: pausedKey(key))
+    }
 
     /// The moment the rotation's minutes count from: the last turn, or 1970 before any.
     static func origin(_ key: String) -> TimeInterval { defaults.double(forKey: atKey(key)) }
@@ -73,6 +78,25 @@ struct TurnPage: AppIntent {
 
     func perform() async throws -> some IntentResult {
         Turn.show(widget, target)
+        return .result()
+    }
+}
+
+struct HoldPage: AppIntent {
+    static let title: LocalizedStringResource = "Pause rotation"
+    static let isDiscoverable = false
+    @Parameter(title: "Widget") var widget: String
+    @Parameter(title: "Page") var page: Int
+    @Parameter(title: "Pause rotation") var hold: Bool
+
+    init() {}
+    init(widget: String, page: Int, hold: Bool) {
+        self.widget = widget
+        self.page = page
+        self.hold = hold
+    }
+    func perform() async throws -> some IntentResult {
+        Turn.setHold(hold, key: widget, page: page)
         return .result()
     }
 }

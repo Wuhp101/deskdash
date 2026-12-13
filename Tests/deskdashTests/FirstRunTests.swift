@@ -125,6 +125,30 @@ final class FirstRunTests: XCTestCase {
         XCTAssertEqual(Detection.places(home: "/tmp/h", trial: true).apps, ["/tmp/h/Applications"])
     }
 
+    func testDockControls() {
+        for (x, y, expected) in [(-56, 30, -1), (0, 30, 0), (56, 30, 1), (-100, 30, 1), (0, 72, 1), (0, 0, 1)] {
+            XCTAssertEqual(DockControls.step(x: CGFloat(x), fromBottom: CGFloat(y)), expected)
+        }
+    }
+
+    func testDeviceLinksSelectOnlyOneIdentifier() {
+        let cases: [(String, String?)] = [
+            ("deskdash-widgets://device?id=demo-mini", "demo-mini"),
+            ("deskdash-widgets://device?id=12AB_cd", "12AB_cd"),
+            ("deskdash-phone://device?id=mini", nil),
+            ("deskdash-widgets://device?id=one&id=two", nil),
+            ("deskdash-widgets://device/path?id=one", nil),
+            ("deskdash-widgets://device?id=%2Fetc", nil),
+            ("deskdash-widgets://device?id=", nil),
+            ("deskdash-widgets://device?id=one#other", nil),
+            ("deskdash-widgets://device?id=" + String(repeating: "x", count: 129), nil)
+        ]
+        for (raw, id) in cases {
+            XCTAssertEqual(DeviceLink(url: URL(string: raw)!)?.id, id, raw)
+            if let id { XCTAssertEqual(DeviceLink(url: DeviceLink(id).url)?.id, id) }
+        }
+    }
+
     func testRoutes() {
         let cases: [(String, AppRoute?)] = [
             ("deskdash-widgets://settings", .settings(tab: nil)),

@@ -60,7 +60,6 @@
 "[macs] +%@ more" = "另有 %@ 台";
 "CPU, 10 MIN" = "CPU 近 10 分鐘";
 "No readings" = "沒有資料";
-"ONLINE" = "在線上";
 "No agent working" = "沒有代理在工作";
 "need you" = "等你";
 "working" = "進行中";
@@ -639,3 +638,13 @@
 "Delayed" = "回報延遲";
 "No update" = "未回報";
 "Delayed · %@" = "延遲 · %@";
+"Details" = "詳細資料";
+"Recent report" = "近期有回報";
+"10-minute history" = "近 10 分鐘";
+"No recent report. Check sleep and iCloud sync. Values below are from the last report." = "最近沒有新回報。請確認裝置是否休眠、iCloud 是否同步。下方顯示上次回報的數值。";
+"Pause rotation" = "暫停輪播";
+"Resume rotation" = "繼續輪播";
+"Read failed" = "讀取失敗";
+"Syncing" = "同步中";
+"Return" = "返回";
+"Return" = "返回";

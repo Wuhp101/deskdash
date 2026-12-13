@@ -142,8 +142,10 @@ struct RotationProvider: AppIntentTimelineProvider {
         let pages = Self.pages(e.feed, order: configuration.order)
         e.pages = pages
         (e.markets, e.quoteNote) = await Self.markets(configuration, pages)
+        e.rotationEnabled = configuration.turns
+        e.rotationHeld = Turn.held("\(context.family)")
         e.page = pages[Turn.current("\(context.family)", count: pages.count, every: configuration.interval.seconds,
-                                    auto: configuration.turns, at: e.date)]
+                                    auto: configuration.turns && !e.rotationHeld, at: e.date)]
         return e
     }
 
@@ -154,7 +156,8 @@ struct RotationProvider: AppIntentTimelineProvider {
         let pages = Self.pages(base.feed, order: configuration.order)
         let (markets, quoteNote) = await Self.markets(configuration, pages)
         let key = "\(context.family)"
-        let rotating = configuration.turns
+        let held = Turn.held(key)
+        let rotating = configuration.turns && !held
         _ = Turn.current(key, count: pages.count, every: every, auto: rotating, at: now)
         // Pausing holds only the page. Keep the clock ticking and never request a reload in the past.
         let turns = rotating ? Turn.boundaries(key, after: now, count: 10, every: every) : []
@@ -164,6 +167,8 @@ struct RotationProvider: AppIntentTimelineProvider {
             e.markets = markets
             e.quoteNote = quoteNote
             e.pages = pages
+            e.rotationEnabled = configuration.turns
+            e.rotationHeld = held
             e.page = pages[Turn.index(key, at: date, count: pages.count, every: rotating ? every : .infinity)]
             return e
         }
@@ -171,7 +176,7 @@ struct RotationProvider: AppIntentTimelineProvider {
     }
 }
 
-/// The widget's left half goes back a page, its right half on: the dock screen's click and arrow keys.
+/// Keep the content available to links. Each action owns its visible part of the footer.
 struct TurnButtons: View {
     let entry: FeedEntry
     @Environment(\.widgetFamily) private var family
@@ -180,10 +185,25 @@ struct TurnButtons: View {
         let pages = entry.pages ?? []
         let count = max(1, pages.count)
         let here = entry.page.flatMap { pages.firstIndex(of: $0) } ?? 0
-        HStack(spacing: 0) {
-            Button(intent: TurnPage(target: (here - 1 + count) % count, widget: "\(family)")) { Color.clear.contentShape(Rectangle()) }
-            Button(intent: TurnPage(target: (here + 1) % count, widget: "\(family)")) { Color.clear.contentShape(Rectangle()) }
+        let key = "\(family)"
+        HStack(spacing: 4) {
+            Button(intent: TurnPage(target: (here - 1 + count) % count, widget: key)) {
+                Image(systemName: "chevron.left").frame(maxWidth: .infinity).contentShape(Rectangle())
+            }.accessibilityLabel(Words.t("Back"))
+            if entry.rotationEnabled {
+                Button(intent: HoldPage(widget: key, page: here, hold: !entry.rotationHeld)) {
+                    Image(systemName: entry.rotationHeld ? "play.fill" : "pause.fill").frame(width: 18)
+                }.accessibilityLabel(entry.rotationHeld ? Words.t("Resume rotation") : Words.t("Pause rotation"))
+            }
+            if family == .systemSmall || count > 10 {
+                Text("\(here + 1)/\(count)").monospacedDigit()
+            } else { PageDots(entry: entry) }
+            Button(intent: TurnPage(target: (here + 1) % count, widget: key)) {
+                Image(systemName: "chevron.right").frame(maxWidth: .infinity).contentShape(Rectangle())
+            }.accessibilityLabel(Words.t("Next"))
         }
+        .font(.system(size: 10, weight: .bold))
+        .foregroundStyle(Palette.secondary)
         .buttonStyle(.plain)
     }
 }
@@ -216,7 +236,6 @@ struct PageDots: View {
                         .frame(width: 4, height: 4)
                 }
             }
-            .offset(y: 11)
         }
     }
 }
@@ -230,8 +249,11 @@ struct RotatingWidget: Widget {
                 FamilyPage(page: entry.page ?? "clock", entry: entry)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .clipped()
-                    .overlay { if entry.feed != nil { TurnButtons(entry: entry) } }  // without, a click opens the app (NoFeed)
-                    .overlay(alignment: .bottom) { PageDots(entry: entry) }
+                    .overlay(alignment: .bottom) {
+                        if entry.feed != nil, (entry.pages?.count ?? 0) > 1 {
+                            TurnButtons(entry: entry).frame(height: 16).offset(y: 15)
+                        }
+                    }
                     .overlay(alignment: .topTrailing) { SettingsLink() }
             }
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }

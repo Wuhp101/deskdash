@@ -244,9 +244,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func makeContentView() -> NSView {
         let view = DashboardHostingView(rootView: RootView(dash: dash))
-        view.onClick = { [weak self] in
+        view.onClick = { [weak self] direction in
             guard let dash = self?.dash else { return }
-            if dash.card != nil { dash.dismissCard() } else { dash.advance(1) }
+            if dash.card != nil { dash.dismissCard() }
+            else if !dash.showingControls || dash.screenOff { dash.advance(1) }
+            else if direction == 0 { dash.paused.toggle() }
+            else { dash.advance(direction) }
         }
         view.contextMenu = { [weak self] in self?.menu(full: false) }
         return view
@@ -739,11 +742,14 @@ final class DashboardPanel: NSPanel {
 
 /// Click the dashboard for the next page, right-click for a menu (hide, quit), without taking focus.
 final class DashboardHostingView: NSHostingView<RootView> {
-    var onClick: (() -> Void)?
+    var onClick: ((Int) -> Void)?
     var contextMenu: (() -> NSMenu?)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { onClick?() }
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        onClick?(DockControls.step(x: point.x - bounds.midX, fromBottom: isFlipped ? bounds.maxY - point.y : point.y))
+    }
 
     override func rightMouseDown(with event: NSEvent) {
         guard let menu = contextMenu?() else { return }

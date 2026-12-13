@@ -80,7 +80,7 @@ enum Say {
 
 /// A share as a ring, its figure in the middle.
 struct Ring: View {
-    let share: Double
+    let share: Double?
     let color: Color
     var width: CGFloat = 8
     var label: String? = nil
@@ -89,11 +89,11 @@ struct Ring: View {
     var body: some View {
         ZStack {
             Circle().stroke(Tint.faint, lineWidth: width)
-            Circle().trim(from: 0, to: max(0.001, min(1, share)))
+            Circle().trim(from: 0, to: max(0, min(1, share ?? 0)))
                 .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 0) {
-                Text(Say.percent(share)).font(.dash(figureSize)).foregroundStyle(Tint.text)
+                Text(share.map(Say.percent) ?? "—").font(.dash(figureSize)).foregroundStyle(Tint.text)
                     .minimumScaleFactor(0.6).lineLimit(1)
                 if let label {
                     Text(label).font(.dash(figureSize * 0.45, .semibold)).foregroundStyle(Tint.secondary).lineLimit(1)
@@ -170,14 +170,14 @@ struct MacCard: View {
                 Spacer(minLength: 0)
             } else if let system = mac.system {
                 HStack(spacing: 12 * s) {
-                    Ring(share: system.cpu ?? 0, color: Tint.load(system.cpu ?? 0), width: 7 * s, label: "CPU",
+                    Ring(share: system.cpu, color: ReportSignal.load(system.cpu).tint, width: 7 * s, label: "CPU",
                          figureSize: 17 * s)
-                    Ring(share: system.memory, color: Tint.load(system.memory), width: 7 * s, label: Words.t("MEM"),
+                    Ring(share: system.reportedMemory, color: system.memorySignal.tint, width: 7 * s, label: Words.t("MEM"),
                          figureSize: 17 * s)
                 }
                 .frame(maxHeight: .infinity)
                 if history {
-                    Spark(values: system.cpuHistory, color: Tint.load(system.cpu ?? 0)).frame(height: 34 * s)
+                    Spark(values: system.cpuHistory, color: ReportSignal.load(system.cpu).tint).frame(height: 34 * s)
                 }
                 // A narrow card drops the temperature before it cuts a figure short.
                 ViewThatFits(in: .horizontal) {
@@ -197,7 +197,7 @@ struct MacCard: View {
         HStack(spacing: 10 * s) {
             if temperature, let t = system.temperature {
                 chip("\(Int(t.rounded()))°", "thermometer.medium")
-                    .foregroundStyle(t >= 85 ? Tint.down : t >= 70 ? Tint.waiting : Tint.secondary)
+                    .foregroundStyle(t >= 90 ? Tint.down : t >= 70 ? Tint.waiting : Tint.secondary)
             }
             if let b = mac.battery {
                 // Full and on power, the plug says it all.

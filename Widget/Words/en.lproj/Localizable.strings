@@ -60,7 +60,6 @@
 "[macs] +%@ more" = "+%@ more";
 "CPU, 10 MIN" = "CPU, 10 MIN";
 "No readings" = "No readings";
-"ONLINE" = "ONLINE";
 "No agent working" = "No agent working";
 "need you" = "need you";
 "working" = "working";
@@ -636,3 +635,13 @@
 "Delayed" = "Delayed";
 "No update" = "No update";
 "Delayed · %@" = "Delayed · %@";
+"Details" = "Details";
+"Recent report" = "Recent report";
+"10-minute history" = "10-minute history";
+"No recent report. Check sleep and iCloud sync. Values below are from the last report." = "No recent report. Check sleep and iCloud sync. Values below are from the last report.";
+"Pause rotation" = "Pause rotation";
+"Resume rotation" = "Resume rotation";
+"Read failed" = "Read failed";
+"Syncing" = "Syncing";
+"Return" = "Back";
+"Return" = "Back";

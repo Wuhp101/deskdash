@@ -67,7 +67,6 @@
 "[macs] +%@ more" = "他 %@ 台";
 "CPU, 10 MIN" = "CPU 直近10分";
 "No readings" = "データなし";
-"ONLINE" = "オンライン";
 "No agent working" = "作業中のエージェントなし";
 "need you" = "返信待ち";
 "working" = "作業中";
@@ -646,3 +645,13 @@
 "Delayed" = "遅延";
 "No update" = "更新なし";
 "Delayed · %@" = "遅延 · %@";
+"Details" = "詳細";
+"Recent report" = "最近の報告あり";
+"10-minute history" = "過去10分間";
+"No recent report. Check sleep and iCloud sync. Values below are from the last report." = "最近の報告がありません。スリープと iCloud 同期を確認してください。以下は前回の値です。";
+"Pause rotation" = "自動切り替えを一時停止";
+"Resume rotation" = "自動切り替えを再開";
+"Read failed" = "読み取り失敗";
+"Syncing" = "同期中";
+"Return" = "戻る";
+"Return" = "戻る";

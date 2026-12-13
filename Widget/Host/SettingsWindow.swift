@@ -588,15 +588,15 @@ struct OverviewPage: View {
         }
         let now = Date()
         return macs.map { mac in
-            // A Mac on an older build than this one: updated on that Mac (scripts/update-widget.sh, or the 作品架's
-            // "Update deskdash.command"); nothing here can reach it.
-            if MacsTab.behind(mac) {
-                return StatusRow(level: .warn, symbol: "laptopcomputer", title: mac.name,
-                                 detail: t("Older build: update it on that Mac (%@)", MacsTab.buildText(mac.build)))
-            }
-            return mac.offline(at: now)
-                ? StatusRow(level: .off, symbol: "laptopcomputer", title: mac.name, detail: t("Last heard from %@", MacsTab.ago(mac.written, now)))
-                : StatusRow(level: .ok, symbol: "laptopcomputer", title: mac.name, detail: t("Online · %@", MacsTab.ago(mac.written, now)))
+            let age = MacsTab.ago(mac.written, now)
+            let late = mac.offline(at: now)
+            let behind = MacsTab.behind(mac)
+            let report = late ? (mac.reportDelayed(at: now) ? t("Delayed · %@", age) : t("Last report %@", age))
+                              : t("Online · %@", age)
+            let version = behind ? " · " + t("Older build: update it on that Mac (%@)", MacsTab.buildText(mac.build)) : ""
+            return StatusRow(level: behind || late ? .warn : .ok,
+                             symbol: "laptopcomputer", title: mac.name, detail: report + version,
+                             action: (t("Details"), { model.selectedDevice = DeviceLink(mac.id) }))
         }
     }
 }

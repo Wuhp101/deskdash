@@ -174,7 +174,9 @@ struct MacsTab: View {
         } label: {
             HStack(spacing: 6) {
                 Circle().fill(offline ? Color.gray : Color.green).frame(width: 8, height: 8)
-                Text(label)
+                Button { model.selectedDevice = DeviceLink(mac.id) } label: {
+                    HStack { Text(label); Image(systemName: "chevron.right").font(.caption) }
+                }.buttonStyle(.plain)
             }
         }
     }
@@ -265,5 +267,25 @@ struct MacsTab: View {
         f.locale = Words.locale
         f.unitsStyle = .full
         return now.timeIntervalSince(date) < 60 ? t("just now") : f.localizedString(for: date, relativeTo: now)
+    }
+}
+
+struct MacReportSheet: View {
+    @ObservedObject var model: SettingsModel
+    let link: DeviceLink
+    @StateObject private var finder = MacsFinder()
+    @ObservedObject private var feed = PreviewFeed.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { tick in
+            let cached = feed.sample ? [] : (feed.entry.feed?.remotes ?? [])
+            let mac = (finder.scan.macs + cached).filter { $0.id == link.id }.max { $0.written < $1.written }
+            DeviceReport(mac: mac, now: tick.date) { model.selectedDevice = nil }
+                .frame(width: 540, height: 480)
+                .onChange(of: tick.date, initial: true) { _, _ in
+                    feed.load()
+                    finder.load(RemoteFolder.shared(model.config.value("share", "folder") as? String ?? ""))
+                }
+        }
     }
 }

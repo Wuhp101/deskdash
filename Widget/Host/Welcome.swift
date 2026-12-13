@@ -22,12 +22,21 @@ struct RootView: View {
                 SettingsView(model: model)
             }
         }
+        .sheet(item: $model.selectedDevice) { link in
+            MacReportSheet(model: model, link: link)
+        }
         .id(Words.language)  // everything drawn again in a language chosen in General
         // A link (the widget's gear) goes to the window that is open, rather than opening one more each time.
-        .handlesExternalEvents(preferring: ["settings", "welcome"], allowing: ["*"])
+        .handlesExternalEvents(preferring: ["settings", "welcome", "device"], allowing: ["*"])
         .onOpenURL { url in
+            if let link = DeviceLink(url: url) {
+                welcome.showing = false
+                model.selectedDevice = link
+                return
+            }
             switch AppRoute.parse(url) {
             case .settings(let tab):
+                model.selectedDevice = nil
                 if let tab = tab.flatMap(SettingsView.tab) { model.tab = tab }
                 welcome.showing = false
             case .welcome(let step):

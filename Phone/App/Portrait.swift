@@ -76,8 +76,10 @@ struct PortraitHeading: View {
                     .font(.dash(32, .heavy)).minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
                 if waiting > 0 && page != .agents {
-                    Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
-                        .foregroundStyle(Ink.amber)
+                    Button { model.inspect(.agents) } label: {
+                        Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
+                            .foregroundStyle(Ink.amber)
+                    }.buttonStyle(.plain)
                 }
                 if page == .overview {
                     HStack(spacing: 5) {
@@ -98,6 +100,7 @@ struct PortraitHeading: View {
 struct PortraitMacs: View {
     let snapshot: PhoneSnapshot
     let now: Date
+    let open: (DisplayPage) -> Void
 
     var body: some View {
         let macs = snapshot.shown(at: now)
@@ -108,8 +111,10 @@ struct PortraitMacs: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         ForEach(macs) { mac in
-                            PortraitDevice(mac: mac, now: now, offline: snapshot.offline(mac, at: now),
-                                           roomy: macs.count <= 3 && bounds.size.height > 560)
+                            Button { open(.mac(mac.id)) } label: {
+                                PortraitDevice(mac: mac, now: now, offline: snapshot.offline(mac, at: now),
+                                           roomy: macs.count <= 3 && bounds.size.height > 560).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
                         }
                     }
                     .padding(.bottom, 6)
@@ -148,7 +153,7 @@ private struct PortraitDevice: View {
                             }
                             if let t = mac.system?.temperature {
                                 Label("\(Int(t.rounded()))°", systemImage: "thermometer.medium")
-                                    .foregroundStyle(t >= 85 ? Tint.down : t >= 70 ? Ink.amber : Ink.muted)
+                                    .foregroundStyle(t >= 90 ? Tint.down : t >= 70 ? Ink.amber : Ink.muted)
                             }
                         }
                     }
@@ -175,8 +180,8 @@ private struct PortraitDevice: View {
             .font(.dash(14, .bold))
             if !offline, let system = mac.system {
                 HStack(alignment: .bottom, spacing: 16) {
-                    metric(Words.t("CPU"), system.cpu, tone: Ink.mint)
-                    metric(Words.t("Memory"), system.memory, tone: Ink.sky)
+                    metric(Words.t("CPU"), system.cpu, tone: ReportSignal.load(system.cpu).tint)
+                    metric(Words.t("Memory"), system.reportedMemory, tone: system.memorySignal.tint)
                     if system.cpuHistory.compactMap({ $0 }).count > 1 {
                         VStack(alignment: .trailing, spacing: 4) {
                             Text(Words.t("CPU, 10 MIN")).font(.dash(11, .semibold)).foregroundStyle(Ink.muted)
@@ -193,7 +198,7 @@ private struct PortraitDevice: View {
 
     private func metric(_ title: String, _ share: Double?, tone: Color) -> some View {
         let fraction = min(1, max(0, share ?? 0))
-        let tint = fraction >= 0.9 ? Tint.down : fraction >= 0.7 ? Ink.amber : tone
+        let tint = tone
         return VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.dash(12, .semibold)).foregroundStyle(Ink.muted)
             Text(share.map(Say.percent) ?? "—").font(.dash(roomy ? 31 : 26)).foregroundStyle(Tint.text)
@@ -306,11 +311,17 @@ struct PortraitPager: View {
     let count: Int
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 10) {
             Button { model.step(-1) } label: {
                 Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle())
             }.accessibilityLabel(Words.t("Back"))
-            if count <= 10 {
+            if model.settings.turns {
+                Button { model.paused.toggle(); model.deferTurn() } label: {
+                    Image(systemName: model.paused ? "play.fill" : "pause.fill")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel(model.paused ? Words.t("Resume rotation") : Words.t("Pause rotation"))
+            }
+            if count <= 7 {
                 HStack(spacing: 6) {
                     ForEach(0..<count, id: \.self) { i in
                         Capsule().fill(i == model.page ? Ink.mint : Ink.muted.opacity(0.35))

@@ -87,6 +87,7 @@ final class Dashboard {
     /// The token heatmap's top row, as Calendar's weekday (1 is Sunday); nil follows this Mac's calendar.
     var weekStart: Int?
     var demo = false
+    var showingControls = false
     var paused = false
     /// The desktop widgets are installed and fed (WidgetExporter), so the busiest processes are sampled for them too.
     @ObservationIgnored var feedingWidgets = false

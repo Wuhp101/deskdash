@@ -78,7 +78,7 @@ rm -rf "$app"
 mkdir -p "$appex"
 
 # The Foundation-only sources the Macs share (RemoteStatus, Meter, Words...), the demo Macs, and the phone's own.
-shared="$WIDGET_SHARED Widget/Extension/Demo.swift Phone/Shared/*.swift"
+shared="$WIDGET_SHARED Widget/Extension/Demo.swift Widget/Extension/ReportSignal.swift Phone/Shared/*.swift"
 # The simulator's app group (Phone/Shared/PhoneData.swift reads its name from the Info.plist). The simulator takes a
 # program's entitlements from a section of the binary, as Xcode puts them there.
 entitlements="$out/deskdash.entitlements"
@@ -96,7 +96,7 @@ fi
 echo "building the app"
 # The app also carries the widgets' views (-D WIDGET_PREVIEW leaves out their @main), for its `-gallery` of every size.
 xcrun --sdk $sdk_name swiftc -O -parse-as-library -D WIDGET_PREVIEW -target "$target" -sdk "$sdk" -module-name deskdash $entitle \
-  Phone/App/*.swift Phone/Widgets/*.swift $shared -o "$app/deskdash"
+  Phone/App/*.swift Widget/Host/DeviceReport.swift Phone/Widgets/*.swift $shared -o "$app/deskdash"
 echo "building the widgets"
 xcrun --sdk $sdk_name swiftc -O -parse-as-library -application-extension -target "$target" -sdk "$sdk" -module-name DeskDashPhoneWidgets \
   -Xlinker -e -Xlinker _NSExtensionMain $entitle \

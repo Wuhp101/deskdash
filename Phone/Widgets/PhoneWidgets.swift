@@ -49,7 +49,15 @@ struct MacsWidgetView: View {
                 Empty(family: family)
             }
         }
+        .widgetURL(destination(family))
         .containerBackground(for: .widget) { Color.black }
+    }
+
+    private func destination(_ family: WidgetFamily) -> URL? {
+        guard let s = entry.snapshot else { return nil }
+        if s.waiting(at: entry.date) > 0 { return URL(string: "deskdash-phone://agents") }
+        if family == .systemSmall, let mac = s.shown(at: entry.date).first { return DeviceLink(mac.id).url }
+        return URL(string: "deskdash-phone://overview")
     }
 }
 
@@ -84,7 +92,7 @@ private struct Small: View {
                 Text("\(waiting)").font(.dash(54, .heavy)).foregroundStyle(Tint.waiting)
                 Text(Words.t("need you")).font(.dash(15, .heavy)).foregroundStyle(Tint.waiting)
                 Spacer(minLength: 0)
-                ForEach(macs.filter { ($0.agents?.waiting ?? 0) > 0 }.prefix(2), id: \.id) { mac in
+                ForEach(macs.filter { !$0.offline(at: now) && ($0.agents?.waiting ?? 0) > 0 }.prefix(2), id: \.id) { mac in
                     MacTitle(mac: mac, now: now, size: 13)
                 }
             } else if let mac = macs.first {
@@ -105,7 +113,7 @@ private struct Medium: View {
     var body: some View {
         let macs = Array(snapshot.shown(at: now).prefix(3))
         HStack(spacing: 8) {
-            ForEach(macs, id: \.id) { mac in Column(mac: mac, now: now) }
+            ForEach(macs, id: \.id) { mac in Link(destination: DeviceLink(mac.id).url) { Column(mac: mac, now: now) }.buttonStyle(.plain) }
             if macs.isEmpty {
                 Text(Words.t("No Mac has written here yet")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
             }
@@ -128,8 +136,8 @@ private struct Column: View {
                 Text(Say.ago(mac.written, now: now)).font(.dash(11, .medium)).foregroundStyle(Tint.secondary)
             } else if let s = mac.system {
                 Spacer(minLength: 0)
-                row("CPU", s.cpu ?? 0)
-                row(Words.t("MEM"), s.memory)
+                row("CPU", s.cpu, ReportSignal.load(s.cpu).tint)
+                row(Words.t("MEM"), s.reportedMemory, s.memorySignal.tint)
                 if let waiting = mac.agents?.waiting, waiting > 0 {
                     Text(Words.t("%d waiting", waiting)).font(.dash(12, .heavy)).foregroundStyle(Tint.waiting).lineLimit(1)
                 } else if let b = mac.battery {
@@ -145,11 +153,11 @@ private struct Column: View {
         .background(RoundedRectangle(cornerRadius: 12).fill(Tint.panel))
     }
 
-    private func row(_ title: String, _ share: Double) -> some View {
+    private func row(_ title: String, _ share: Double?, _ tint: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(title).font(.dash(11, .semibold)).foregroundStyle(Tint.secondary).lineLimit(1).minimumScaleFactor(0.6)
             Spacer(minLength: 0)
-            Text(Say.percent(share)).font(.dash(22, .heavy)).foregroundStyle(Tint.load(share)).lineLimit(1).fixedSize()
+            Text(share.map(Say.percent) ?? "—").font(.dash(22, .heavy)).foregroundStyle(tint).lineLimit(1).fixedSize()
         }
     }
 }
@@ -168,7 +176,7 @@ private struct Large: View {
                     GridRow {
                         ForEach(0..<2, id: \.self) { c in
                             let i = r * 2 + c
-                            if i < macs.count { Column(mac: macs[i], now: now) } else { Color.clear }
+                            if i < macs.count { Link(destination: DeviceLink(macs[i].id).url) { Column(mac: macs[i], now: now) }.buttonStyle(.plain) } else { Color.clear }
                         }
                     }
                 }

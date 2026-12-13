@@ -21,16 +21,8 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
     var downloading: [String]? = nil
     var problems: [String: String]? = nil
 
-    /// The time the app judges the Macs offline at: now, but no later than 90 s after this iPhone last read the folder.
-    /// Opened on a snapshot read ten minutes ago, the app would otherwise call every Mac offline until its next read,
-    /// seconds later. The widgets judge at now: between their reads, time passing is how a Mac that stopped shows.
-    func judged(_ now: Date) -> Date { Self.judgesAtRead ? min(now, written.addingTimeInterval(90)) : now }
-
-    /// Set by the app as it starts; never in the widgets.
-    nonisolated(unsafe) static var judgesAtRead = false
-
-    /// Whether `mac` is offline, as of this iPhone's last read (`judged`).
-    func offline(_ mac: RemoteStatus, at now: Date) -> Bool { mac.offline(at: judged(now)) }
+    /// The same report must age at the same rate on an open phone, a widget and a Mac.
+    func offline(_ mac: RemoteStatus, at now: Date) -> Bool { mac.offline(at: now) }
 
     /// The Macs to show: heard from within a month, online first, then the ones waiting on the person, then by name.
     func shown(at now: Date) -> [RemoteStatus] {

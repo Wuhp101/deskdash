@@ -120,6 +120,7 @@ final class SettingsModel: ObservableObject {
     @Published var quotes = QuoteSources.read()
     @Published var config = ConfigFile.load()
     @Published var tab = "overview"
+    @Published var selectedDevice: DeviceLink?
     /// The page last shown in each section, to come back to.
     @Published var lastTab: [String: String] = [:]
     @Published var query = ""

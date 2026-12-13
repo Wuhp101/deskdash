@@ -6,12 +6,19 @@
 @media(max-width:760px){.grid,.duo,.demo-layout{grid-template-columns:1fr}.photos{grid-template-columns:1fr 1fr;gap:9px}.photos img{height:260px}.photos figure{padding:6px}.demo-layout{gap:18px}.line{font-size:14px}.demo nav button{font-size:14px;padding:6px 10px}.hero{padding-top:28px}.lead{font-size:16px}section{padding:30px 0}}
 @media print{body{background:white;font-size:12px}.demo{color:#111;background:white;border:1px solid #bbb}.demo *{color:#111!important;background:white!important}nav,button{display:none!important}article,figure,details,.demo{break-inside:avoid}section{padding:16px 0}}
 .phone-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px}.phone-grid article{min-width:0}.phone-grid figure{margin:10px 0}.phone-grid img{display:block;height:auto;border-radius:16px;margin:auto}.phone-grid .tall img{width:80%;max-width:260px}.phone-grid .wide img{width:100%}.phone-grid figcaption{min-height:5em}.duo figure img.widget-preview{max-height:470px;object-fit:contain;background:#080808}
+.report-buttons{display:flex;flex-wrap:wrap;gap:6px}.report-buttons button{background:#e4ece9;color:#274841;border:0;padding:9px 14px;border-radius:22px;font-weight:600;cursor:pointer}.report-buttons button[aria-pressed="true"]{background:#12605b;color:white}.report-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.65fr) minmax(0,1.24fr);gap:18px;align-items:start}.report-grid figure{padding:0;background:transparent;border:none;margin:0}.report-grid figcaption{min-height:0;margin:0 0 8px;font-weight:600}.report-grid img{display:block;width:100%;height:auto;border-radius:16px}.report-phone img{max-height:500px;object-fit:contain}@media(max-width:760px){.report-grid{grid-template-columns:1fr 0.68fr;gap:12px}.report-wide{grid-column:1/-1}}
 </style>
 <header><strong>deskdash</strong><nav><a href="#try">情境試用</a><a href="#audit">畫面檢視</a><a href="#plan">開發順序</a><a href="#test">驗收</a></nav></header>
 <main>
 <section class="hero"><div class="k">PRODUCT REVIEW　/　2026.12.13　/　升級提案</div>
 <h1>哪台 Mac 需要我？<br>看一眼，就知道下一步。</h1>
 <p class="lead">讓小螢幕負責提醒，Mac 負責管理，iPhone 負責追蹤。先把「資料有多新、更新到哪裡、誰在等我」說清楚，再加入更多資訊。</p></section>
+<section id="reports">
+<div class="k">DESKDASH　/　操作預覽</div>
+<h2>同一台 Mac，三種畫面</h2>
+<div class="report-buttons" role="group" aria-label="示範情境"><button aria-pressed="true">設備總覽</button><button aria-pressed="false">近期回報</button><button aria-pressed="false">回報延遲</button></div>
+<div aria-live="polite"><div class="report-set"><p>點設備看詳情。左右箭頭只翻頁，暫停輪播時仍會接收新資料。</p><div class="report-grid"><figure class="report-mac"><figcaption>Mac</figcaption><img src="report-mac-widget.png" alt="Mac · 總覽"></figure><figure class="report-phone"><figcaption>iPhone 直式</figcaption><img src="report-id-tall-overview.png" alt="iPhone 直式 · 總覽"></figure><figure class="report-wide"><figcaption>iPhone 橫式</figcaption><img src="report-id-wide-overview.png" alt="iPhone 橫式 · 總覽"></figure></div></div><div class="report-set" hidden><p>三個畫面使用同一組讀數。CPU 64% 顯示琥珀色。記憶體使用率 71%，系統回報壓力正常，顯示綠色。</p><div class="report-grid"><figure class="report-mac"><figcaption>Mac</figcaption><img src="report-mac-demo-studio.png" alt="Mac · Studio Mac 詳情"></figure><figure class="report-phone"><figcaption>iPhone 直式</figcaption><img src="report-id-tall-demo-studio.png" alt="iPhone 直式 · Studio Mac 詳情"></figure><figure class="report-wide"><figcaption>iPhone 橫式</figcaption><img src="report-id-wide-demo-studio.png" alt="iPhone 橫式 · Studio Mac 詳情"></figure></div></div><div class="report-set" hidden><p>回報逾時會保留原始時間。進入詳情後，上次數值會變暗並附上提醒。按「返回」回到原頁。</p><div class="report-grid"><figure class="report-mac"><figcaption>Mac</figcaption><img src="report-mac-demo-office.png" alt="Mac · Office iMac 回報延遲"></figure><figure class="report-phone"><figcaption>iPhone 直式</figcaption><img src="report-id-tall-demo-office.png" alt="iPhone 直式 · Office iMac 回報延遲"></figure><figure class="report-wide"><figcaption>iPhone 橫式</figcaption><img src="report-id-wide-demo-office.png" alt="iPhone 橫式 · Office iMac 回報延遲"></figure></div></div></div>
+<p class="hint">畫面取自 Mac 離屏渲染和 iPhone 模擬器，使用虛構資料。各圖擷取時間不同，無法用來判斷你的設備現況。</p></section>
 <section id="try" class="demo"><div class="bar"><div class="k">01　概念試用 · 虛構資料</div><nav id="choices"><button aria-pressed="true">平常</button><button>等你處理</button><button>資料過期</button><button>更新失敗</button></nav></div>
 <div class="demo-layout" aria-live="polite"><div class="panel"><div class="bar"><b>我的 Mac</b><small id="count"></small></div><div id="rows"></div></div><aside><small id="tag"></small><h3 id="title"></h3><p id="body"></p><button id="action"></button><p id="detail" class="hint" hidden></p></aside></div>
 <p class="hint">切換情境，試按右側動作。這裡只示範資訊和導覽，不連線、不讀取裝置、不會安裝更新。</p></section>
@@ -31,7 +38,7 @@
 <figure><img src="tab-zh-macs.png" alt="其他Mac"><figcaption>檢查共用資料夾、這台 Mac 的寫入設定與其他裝置的最近回報。</figcaption></figure>
 <figure><img src="tab-zh-iphone.png" alt="手機設定"><figcaption>自動找到 iCloud 資料夾時會顯示來源。可直接在 Mac 上調整 iPhone 的頁面與輪播。</figcaption></figure>
 </div>
-<h3>iPhone 手持與橫向待機</h3><p>新版模擬器畫面 · 直式上下捲動，底部箭頭翻頁。橫放時點時鐘回上一頁，點右側卡片到下一頁。</p><div class="phone-grid"><article><h3>我的 Mac</h3><figure class="tall"><img src="tall-macs.png" alt="我的 Mac 直式"><figcaption>每台 Mac 各占一列，負載、最近回報和等待工作一起看。離線時只留名稱與時間。</figcaption></figure><figure class="wide"><img src="wide-macs.png" alt="我的 Mac 橫式"><figcaption>將 CPU 和記憶體靠右對齊，保留裝置名稱和等待數。</figcaption></figure></article>
+<h3>iPhone 手持與橫向待機</h3><p>直式與橫式都用底部箭頭翻頁，點設備開啟詳情。以下是前一輪版面預覽，新版操作請見<a href="#reports">設備回報預覽</a>。</p><div class="phone-grid"><article><h3>我的 Mac</h3><figure class="tall"><img src="tall-macs.png" alt="我的 Mac 直式"><figcaption>每台 Mac 各占一列，負載、最近回報和等待工作一起看。離線時只留名稱與時間。</figcaption></figure><figure class="wide"><img src="wide-macs.png" alt="我的 Mac 橫式"><figcaption>將 CPU 和記憶體靠右對齊，保留裝置名稱和等待數。</figcaption></figure></article>
 <article><h3>代理工作</h3><figure class="tall"><img src="tall-work.png" alt="代理工作 直式"><figcaption>等待處理的工作排在最上方，顯示所在的 Mac、專案和經過時間。</figcaption></figure><figure class="wide"><img src="wide-work.png" alt="代理工作 橫式"><figcaption>保留工作狀態與時間，標題可分兩行，清單底部顯示未列出的筆數。</figcaption></figure></article>
 <article><h3>額度</h3><figure class="tall"><img src="tall-limits.png" alt="額度 直式"><figcaption>依額度緊迫程度排序。可捲動查看各方案與下次重置時間。</figcaption></figure><figure class="wide"><img src="wide-limits.png" alt="額度 橫式"><figcaption>先列最緊迫的方案，短螢幕減少列數。</figcaption></figure></article>
 <article><h3>Token 用量</h3><figure class="tall"><img src="tall-tokens.png" alt="Token 用量 直式"><figcaption>比較今天與近七天用量，再向下查看各代理與各台 Mac。</figcaption></figure><figure class="wide"><img src="wide-tokens.png" alt="Token 用量 橫式"><figcaption>保留總量與代理占比，個別裝置的用量留在直式。</figcaption></figure></article>
@@ -76,4 +83,9 @@ function show(i){const c=cases[i];['count','tag','title','body','action','detail
 el('rows').innerHTML=[[c[2].split(' 有')[0].split(' 已')[0],c[7],c[6]],['Mac mini','30 秒前','已更新'],['MacBook Air','3 分鐘前','已更新']].map(([n,t,s],j)=>'<div class="line"><div>'+n+'<small>最後回報　'+t+'</small></div><span class="pill '+(i&&j===0?'warn':'')+'">'+s+'</span></div>').join('');
 document.querySelectorAll('#choices button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
 document.querySelectorAll('#choices button').forEach((b,i)=>b.onclick=()=>show(i));el('action').onclick=()=>{el('detail').hidden=!el('detail').hidden;el('action').setAttribute('aria-expanded',!el('detail').hidden)};show(0)
+const picks=document.querySelectorAll('.report-buttons button');
+picks.forEach((button,i)=>button.onclick=()=>{
+  picks.forEach((item,j)=>item.setAttribute('aria-pressed',String(i===j)));
+  document.querySelectorAll('.report-set').forEach((group,j)=>group.hidden=i!==j);
+});
 </script></html>

@@ -484,3 +484,61 @@ enum RemoteFolder {
     }
     #endif
 }
+
+/// Widget links only select an existing device. They never name a file to open.
+struct DeviceLink: Identifiable, Equatable, Sendable {
+    let id: String
+
+    init(_ id: String) { self.id = id }
+
+    static var scheme: String {
+        #if os(iOS)
+        "deskdash-phone"
+        #else
+        "deskdash-widgets"
+        #endif
+    }
+
+    var url: URL {
+        var link = URLComponents()
+        link.scheme = Self.scheme
+        link.host = "device"
+        link.queryItems = [URLQueryItem(name: "id", value: id)]
+        return link.url!
+    }
+
+    init?(url: URL) {
+        guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              c.scheme == Self.scheme, c.host == "device", c.path.isEmpty,
+              c.user == nil, c.password == nil, c.port == nil, c.fragment == nil,
+              let items = c.queryItems, items.count == 1, items[0].name == "id",
+              let id = items[0].value, (1...128).contains(id.utf8.count),
+              id.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) ||
+                  (97...122).contains($0) || $0 == 45 || $0 == 95 }) else { return nil }
+        self.id = id
+    }
+}
+
+/// Use pressure for memory health. A high cache occupancy alone does not mean memory is scarce.
+enum ReportSignal: Equatable {
+    case unknown, normal, elevated, high
+
+    static func load(_ fraction: Double?) -> Self {
+        guard let fraction, fraction.isFinite, (0...1).contains(fraction) else { return .unknown }
+        return fraction >= 0.85 ? .high : fraction >= 0.60 ? .elevated : .normal
+    }
+
+    static func memory(_ pressure: Int) -> Self {
+        switch pressure {
+        case 1: .normal
+        case 2: .elevated
+        case 4: .high
+        default: .unknown
+        }
+    }
+}
+
+extension WidgetFeed.System {
+    var reportedMemory: Double? { memoryTotal > 0 ? memory : nil }
+    var memorySignal: ReportSignal { reportedMemory == nil ? .unknown : .memory(pressure) }
+}

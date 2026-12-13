@@ -18,7 +18,11 @@ struct PhoneApp: App {
         WindowGroup {
             RootView(model: model)
                 .preferredColorScheme(.dark)
-                .onOpenURL { _ in model.showSettings = false }
+                .onOpenURL { url in
+                    if let link = DeviceLink(url: url) { model.inspect(.mac(link.id)) }
+                    else if url.absoluteString == "deskdash-phone://agents" { model.inspect(.agents) }
+                    else if url.absoluteString == "deskdash-phone://overview" { model.inspect(.overview) }
+                }
         }
     }
 }
@@ -58,6 +62,26 @@ final class PhoneModel: ObservableObject {
     @Published var snapshot: PhoneSnapshot?
     @Published var now = Date()
     @Published var page = 0
+    @Published var inspected: DisplayPage?
+    @Published var paused = false
+    private var history: [DisplayPage] = []
+    private var origin: DisplayPage?
+
+    func inspect(_ target: DisplayPage) {
+        if inspected == nil, pages.indices.contains(page) { origin = pages[page] }
+        if let inspected, inspected != target { history.append(inspected) }
+        showSettings = false
+        alert = nil
+        inspected = target
+    }
+
+    func back() {
+        if let previous = history.popLast() { inspected = previous; return }
+        if let origin { page = pages.firstIndex(of: origin) ?? 0 }
+        origin = nil
+        inspected = nil
+        deferTurn()
+    }
     @Published var showSettings = false
     @Published var pickingFolder = false
     @Published var problem: String?
@@ -79,7 +103,6 @@ final class PhoneModel: ObservableObject {
     init() {
         settings = PhoneShared.settings
         Words.use(settings.language)
-        PhoneSnapshot.judgesAtRead = true
         if ProcessInfo.processInfo.arguments.contains("-demo") {
             PhoneShared.demo = true
             PhoneShared.write(.demo(Date()))
@@ -150,7 +173,7 @@ final class PhoneModel: ObservableObject {
     private func tick() {
         now = Date()
         if let alert, now >= alert.until { self.alert = nil }
-        if settings.turns, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= settings.seconds {
+        if settings.turns, !paused, inspected == nil, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= settings.seconds {
             step(1, user: false)
         }
         // Every 15 s; every 3 s while files are still coming down from iCloud.
@@ -223,7 +246,7 @@ final class PhoneModel: ObservableObject {
         defer { called = current }
         guard let called else { return }
         let new = current.subtracting(called)
-        guard !new.isEmpty else { return }
+        guard inspected == nil, !paused, !new.isEmpty else { return }
         let kind: Alert.Kind = new.contains { $0.hasPrefix("wait ") } ? .waiting : .limit
         alert = Alert(kind: kind, until: now.addingTimeInterval(20))
         if let i = pages.firstIndex(of: kind == .waiting ? .agents : .limits) {
@@ -382,14 +405,36 @@ struct WelcomeView: View {
     }
 }
 
-/// The second display: one page at a time, full screen, turning by itself; a tap on either side turns it, and the
-/// gear in the corner opens the settings.
+/// The second display: one page at a time, full screen, turning by itself. The
+/// gear opens settings.
 struct DisplayView: View {
     @ObservedObject var model: PhoneModel
 
     var body: some View {
         GeometryReader { g in
-            if g.size.width > g.size.height {
+            if let target = model.inspected {
+                switch target {
+                case .mac(let id):
+                    DeviceReport(mac: model.snapshot?.shown(at: model.now).first { $0.id == id },
+                                 now: model.now, back: model.back)
+                default:
+                    VStack(alignment: .leading, spacing: 12) {
+                        Button(action: model.back) { Label(Words.t("Return"), systemImage: "chevron.left").frame(minHeight: 44) }
+                        if let snapshot = model.snapshot {
+                            if target == .agents {
+                                Text(Words.t("Agents")).font(.dash(24))
+                                if snapshot.sessions(at: model.now).isEmpty {
+                                    Text(Words.t("No agent working")).foregroundStyle(Ink.muted)
+                                    PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
+                                } else { PortraitWork(snapshot: snapshot, now: model.now) }
+                            } else {
+                                Text(Words.t("Your Macs")).font(.dash(24))
+                                PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
+                            }
+                        } else { ProgressView() }
+                    }.padding().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            } else if g.size.width > g.size.height {
                 StandByView(model: model)
             } else {
                 upright(g)
@@ -407,7 +452,7 @@ struct DisplayView: View {
                 Group {
                     if let snapshot = model.snapshot {
                         switch page {
-                        case .overview: PortraitMacs(snapshot: snapshot, now: model.now)
+                        case .overview: PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
                         case .agents: PortraitWork(snapshot: snapshot, now: model.now)
                         case .limits: PortraitLimits(snapshot: snapshot, now: model.now)
                         case .tokens:
@@ -433,9 +478,7 @@ struct DisplayView: View {
                 .id(page)
                 .contentShape(Rectangle())
                 .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in model.deferTurn() })
-                .gesture(SpatialTapGesture().onEnded { tap in
-                    model.step(tap.location.x < g.size.width / 3 ? -1 : 1)
-                })
+
                 if pages.count > 1 {
                     PortraitPager(model: model, count: pages.count)
                 }
@@ -517,8 +560,8 @@ struct MacPage: View {
         if let system = mac.system {
             ScrollView {
                 VStack(spacing: 14) {
-                    gauge(Words.t("CPU"), system.cpu, history: system.cpuHistory, tone: Ink.mint)
-                    gauge(Words.t("Memory"), system.memory, history: system.memoryHistory, tone: Ink.sky,
+                    gauge(Words.t("CPU"), system.cpu, history: system.cpuHistory, tone: ReportSignal.load(system.cpu).tint)
+                    gauge(Words.t("Memory"), system.reportedMemory, history: system.memoryHistory, tone: system.memorySignal.tint,
                           caption: "\(Say.bytes(system.memoryUsed)) / \(Say.bytes(system.memoryTotal))")
                     facts(system)
                 }
@@ -528,7 +571,7 @@ struct MacPage: View {
     }
 
     private func gauge(_ title: String, _ share: Double?, history: [Double?], tone: Color, caption: String? = nil) -> some View {
-        let color = (share ?? 0) >= 0.7 ? Tint.load(share ?? 0) : tone
+        let color = tone
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(title).font(.dash(18))
@@ -546,7 +589,7 @@ struct MacPage: View {
     private func facts(_ system: WidgetFeed.System) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if let t = system.temperature {
-                fact("thermometer.medium", "\(Int(t.rounded()))°C", t >= 85 ? Tint.down : t >= 70 ? Tint.waiting : Tint.text)
+                fact("thermometer.medium", "\(Int(t.rounded()))°C", t >= 90 ? Tint.down : t >= 70 ? Tint.waiting : Tint.text)
             }
             if let b = mac.battery {
                 fact(b.onPower ? "battery.100.bolt" : "battery.50", Say.percent(b.level),
@@ -774,7 +817,7 @@ struct MacsSettings: View {
 // MARK: on its side
 
 /// On its side, as StandBy: a large clock on the left, and on the right one card at a time, turning by itself: every Mac
-/// in a list, the sessions, the plan limits, then each Mac with its rings. A tap on the clock goes back, on the card on.
+/// in a list, the sessions, the plan limits, then each Mac with its rings. Both orientations use the same page controls.
 struct StandByView: View {
     @ObservedObject var model: PhoneModel
 
@@ -785,10 +828,10 @@ struct StandByView: View {
                 clock(height: g.size.height)
                     .frame(width: (g.size.width - gap) * 0.44)
                     .contentShape(Rectangle())
-                    .onTapGesture { model.step(-1) }
+
                 card(short: g.size.height < 355)
                     .contentShape(Rectangle())
-                    .onTapGesture { model.step(1) }
+
             }
         }
         .padding(.vertical, 10)
@@ -823,8 +866,10 @@ struct StandByView: View {
             Spacer(minLength: 0)
             if s != nil {
                 if waiting > 0 {
-                    Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
-                        .font(.dash(26, .heavy)).foregroundStyle(Tint.waiting)
+                    Button { model.inspect(.agents) } label: {
+                        Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
+                            .font(.dash(26, .heavy)).foregroundStyle(Tint.waiting)
+                    }.buttonStyle(.plain)
                 } else {
                     Label(Words.t("%d online", online), systemImage: "desktopcomputer")
                         .font(.dash(22, .bold)).foregroundStyle(online > 0 ? Tint.up : Tint.secondary)
@@ -843,7 +888,7 @@ struct StandByView: View {
             Group {
                 if let snapshot = model.snapshot {
                     switch page {
-                    case .overview: MacList(snapshot: snapshot, now: model.now)
+                    case .overview: MacList(open: model.inspect, snapshot: snapshot, now: model.now)
                     case .agents: AgentsPage(snapshot: snapshot, now: model.now, short: short)
                     case .limits: LimitsPage(snapshot: snapshot, now: model.now, short: short)
                     case .tokens:
@@ -853,7 +898,7 @@ struct StandByView: View {
                         }
                     case .mac(let id):
                         if let mac = snapshot.macs.first(where: { $0.id == id }) {
-                            MacCard(mac: mac, now: snapshot.judged(model.now), big: true, history: !short).padding(-14)
+                            MacCard(mac: mac, now: model.now, big: true, history: !short).padding(-14)
                         }
                     }
                 } else {
@@ -865,15 +910,7 @@ struct StandByView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if pages.count > 12 {
-                Text("\(model.page + 1) / \(pages.count)").font(.dash(13)).foregroundStyle(Ink.muted)
-            } else if pages.count > 1 {
-                HStack(spacing: 6) {
-                    ForEach(0..<pages.count, id: \.self) { i in
-                        Capsule().fill(i == model.page ? Ink.mint : Ink.muted.opacity(0.35)).frame(width: i == model.page ? 20 : 6, height: 6)
-                    }
-                }
-            }
+            if pages.count > 1 { PortraitPager(model: model, count: pages.count) }
         }
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -883,6 +920,7 @@ struct StandByView: View {
 
 /// Every Mac on a line, for the card on its side: name, then CPU and memory, or offline and since when.
 struct MacList: View {
+    let open: (DisplayPage) -> Void
     let snapshot: PhoneSnapshot
     let now: Date
 
@@ -912,7 +950,9 @@ struct MacList: View {
             .font(.dash(13, .semibold)).foregroundStyle(Tint.secondary)
             ForEach(Array(macs.enumerated()), id: \.offset) { i, mac in
                 if i > 0 { Rectangle().fill(Tint.faint).frame(height: 1) }
-                row(mac).frame(maxHeight: .infinity)
+                Button { open(.mac(mac.id)) } label: {
+                    row(mac).frame(maxHeight: .infinity).contentShape(Rectangle())
+                }.buttonStyle(.plain)
             }
         }
     }
@@ -922,22 +962,27 @@ struct MacList: View {
         return HStack(spacing: 5) {
             Circle().fill(offline ? Tint.idle : (mac.agents?.waiting ?? 0) > 0 ? Tint.waiting : Tint.up)
                 .frame(width: 10, height: 10)
-            Text(mac.name).font(.dash(18, .heavy)).foregroundStyle(offline ? Tint.secondary : Tint.text)
-                .lineLimit(1).minimumScaleFactor(0.7)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(mac.name).font(.dash(18, .heavy)).foregroundStyle(offline ? Tint.secondary : Tint.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if !offline {
+                    Text(SettingsView.ago(mac.written, now: now)).font(.dash(11)).foregroundStyle(Ink.muted)
+                }
+            }
             if let w = mac.agents?.waiting, w > 0, !offline { WaitingBadge(count: w) }
             Spacer(minLength: 6)
             if offline {
                 Text("\(Say.stale(mac, at: now)) · \(Say.ago(mac.written, now: now))").font(.dash(15, .medium))
                     .foregroundStyle(Tint.secondary).lineLimit(1).fixedSize()
             } else if let system = mac.system {
-                figure(system.cpu)
-                figure(system.memory)
+                figure(system.cpu, ReportSignal.load(system.cpu).tint)
+                figure(system.reportedMemory, system.memorySignal.tint)
             }
         }
     }
 
-    private func figure(_ share: Double?) -> some View {
-        Text(share.map(Say.percent) ?? "—").font(.dash(25, .heavy)).foregroundStyle(share.map(Tint.load) ?? Ink.muted)
+    private func figure(_ share: Double?, _ color: Color) -> some View {
+        Text(share.map(Say.percent) ?? "—").font(.dash(25, .heavy)).foregroundStyle(color)
             .lineLimit(1).minimumScaleFactor(0.75).frame(width: 62, alignment: .trailing)
     }
 }
@@ -985,14 +1030,18 @@ struct Freshness: View {
             let stale = !macs.contains { !$0.offline(at: model.now) }
             let delayed = model.now.timeIntervalSince(s.written) > 90
             Group {
-                if let latest = macs.map(\.written).max() {
+                if model.problem != nil || s.problems?.isEmpty == false {
+                    Label(Words.t("Read failed"), systemImage: "exclamationmark.icloud")
+                } else if s.downloading?.isEmpty == false {
+                    Label(Words.t("Syncing"), systemImage: "icloud.and.arrow.down")
+                } else if let latest = macs.map(\.written).max() {
                     Label(Words.t("Last report %@", SettingsView.ago(latest, now: model.now)),
                           systemImage: stale || delayed ? "icloud.slash" : "icloud")
                 } else {
                     Label(Words.t("No reports"), systemImage: "icloud.slash")
                 }
             }
-            .foregroundStyle(stale || delayed ? Tint.waiting : Tint.secondary)
+            .foregroundStyle(model.problem != nil || s.problems?.isEmpty == false ? Tint.down : stale || delayed ? Tint.waiting : Tint.secondary)
             .font(.dash(size, .semibold)).lineLimit(1).minimumScaleFactor(0.72)
         }
     }

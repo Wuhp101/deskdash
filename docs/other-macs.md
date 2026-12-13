@@ -30,6 +30,16 @@ even with the screen locked. This is independent of local sampling and preserves
 A Mac whose file is over 30
 days old is left off the widgets; delete its file to forget it for good.
 
+## Reading a report
+
+Click a device in the Macs widget, its name in Other Macs, or Details in Overview. Back closes the report.
+The rotating widget keeps previous, pause or resume, and next in the footer, leaving each device clickable.
+A pause holds the page while data keeps refreshing. Each size shares its rotation state.
+
+CPU load changes from green to amber at 60% and red at 85%. Memory color follows the system pressure
+level, independently of the used percentage. Missing measurements show a dash. The timestamp belongs to
+the reporting Mac. A recent report does not verify that the Mac is reachable right now.
+
 ## A Mac that runs the dock dashboard
 
 The dock screen's app (`deskdash`, without `widgets`) writes the same file but shows no other Macs. It has no Macs tab:
