@@ -434,6 +434,19 @@ enum RemoteFolder {
     /// The folder the Macs page reads: `share.folder`, or the iPhone app's folder while that is "".
     static func shared(_ setting: String) -> String { setting.isEmpty ? phoneFolder?.path ?? "" : setting }
 
+    /// Ask iCloud to materialize an evicted folder and its existing status before the next pass.
+    /// Never create a replacement folder or publish a delayed copy over a newer report.
+    static func prepareForRetry(_ url: URL) {
+        let folder = url.deletingLastPathComponent()
+        DispatchQueue.global(qos: .utility).async {
+            let fm = FileManager.default
+            guard fm.isUbiquitousItem(at: folder) || fm.isUbiquitousItem(at: url) else { return }
+            requestDownload(folder, placeholder: nil)
+            _ = try? fm.contentsOfDirectory(atPath: folder.path)
+            if fm.fileExists(atPath: url.path) { requestDownload(url, placeholder: nil) }
+        }
+    }
+
     /// Copies the other Macs' statuses from `source` (`share.folder`) into `phone` (`phoneFolder`) where the copy there
     /// is older or missing: a Mac on an older deskdash writes only into `share.folder`, and an iPhone that has its own
     /// folder no longer reads that one (its bookmark stops resolving once the app has iCloud). Leaves alone a file the
@@ -443,7 +456,7 @@ enum RemoteFolder {
     static func relay(from source: URL, to phone: URL, ownID: String) -> [String] {
         let there = scan(source, ownID: ownID, download: false)
         guard there.listed, !there.macs.isEmpty else { return [] }
-        let here = scan(phone, ownID: ownID, download: false)
+        let here = scan(phone, ownID: ownID, download: true)
         guard here.listed else { return [] }
         let written = Dictionary(here.macs.map { ($0.id, $0.written) }, uniquingKeysWith: { max($0, $1) })
         let unsure = Set(here.downloading).union(here.problems.keys)
@@ -453,7 +466,14 @@ enum RemoteFolder {
             guard !unsure.contains(name), !unsure.contains("." + name + ".icloud"),
                   mac.written > written[mac.id] ?? .distantPast,
                   let data = try? RemoteStatus.coder().0.encode(mac) else { continue }
-            if (try? data.write(to: phone.appendingPathComponent(name), options: .atomic)) != nil { copied.append(mac.id) }
+            let url = phone.appendingPathComponent(name)
+            do {
+                try data.write(to: url, options: .atomic)
+                copied.append(mac.id)
+            } catch {
+                prepareForRetry(url)
+                NSLog("deskdash: relay write failed (\((error as NSError).domain) \((error as NSError).code)); retrying next pass")
+            }
         }
         return copied
     }

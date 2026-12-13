@@ -45,9 +45,13 @@ On its side, as StandBy does, a large clock fills the left, with the date and ho
 many Macs are online). The card on the right turns: every Mac on a line with its CPU and memory, the sessions, the plan
 limits, tokens by agent, then each Mac with its rings. Lists show a count when more entries are available upright. Tap the clock to go back a card, the card to go on.
 
-While it is open, it rereads the folder every 15 seconds and keeps the screen on. The top corner says when it last
-read it ("12s ago"). Opened on Macs it read a while ago, it says "Updating…" and holds them as they were, rather than
-calling them offline, until its next read, seconds later.
+While open, the app rereads the folder every 15 seconds. The header shows the latest report from the visible Macs.
+Reading unchanged files leaves that time alone. A crossed-out cloud appears if all reports are stale, no Mac has
+reported, or the last successful folder read was over 90 seconds ago. Settings › Data shows the folder read time.
+
+If reports stop advancing, compare the status timestamps in both folders. On a failed iCloud write the Mac requests
+the folder and existing file again and retries on its next publishing pass. The relay requests missing downloads
+and waits to compare their timestamps before replacing files.
 
 As the Mac's dashboard does, it calls you when a session starts to wait for you, or a plan limit becomes tight: it goes
 to the sessions' or the limits' page, holds it for a minute, and an amber (or red) frame blinks around the screen for 20

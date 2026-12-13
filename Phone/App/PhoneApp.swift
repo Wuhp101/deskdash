@@ -974,25 +974,26 @@ struct NoMacs: View {
     }
 }
 
-/// How fresh the Macs on screen are: when this iPhone last read the folder, or that it is reading it now, once that
-/// read is more than 90 s old (`PhoneSnapshot.judged` then holds the Macs as they were).
+/// A successful folder scan may still return hours-old files. Only a Mac can advance its report time.
 struct Freshness: View {
     @ObservedObject var model: PhoneModel
     let size: CGFloat
 
     var body: some View {
         if let s = model.snapshot, s.demo != true {
-            let age = model.now.timeIntervalSince(s.written)
+            let macs = s.shown(at: model.now)
+            let stale = !macs.contains { !$0.offline(at: model.now) }
+            let delayed = model.now.timeIntervalSince(s.written) > 90
             Group {
-                if age > 90 {
-                    Label(Words.t("Updating…"), systemImage: "arrow.triangle.2.circlepath")
-                        .foregroundStyle(Tint.waiting)
+                if let latest = macs.map(\.written).max() {
+                    Label(Words.t("Last report %@", SettingsView.ago(latest, now: model.now)),
+                          systemImage: stale || delayed ? "icloud.slash" : "icloud")
                 } else {
-                    Label(age < 10 ? Words.t("Just now") : Words.t("%ds ago", Int(age)), systemImage: "icloud")
-                        .foregroundStyle(Tint.secondary)
+                    Label(Words.t("No reports"), systemImage: "icloud.slash")
                 }
             }
-            .font(.dash(size, .semibold)).lineLimit(1).fixedSize()
+            .foregroundStyle(stale || delayed ? Tint.waiting : Tint.secondary)
+            .font(.dash(size, .semibold)).lineLimit(1).minimumScaleFactor(0.72)
         }
     }
 }

@@ -570,9 +570,7 @@
 "%@ could not be read: %@" = "%@ 讀不到：%@";
 "This folder is empty. Is it the deskdash folder in iCloud Drive?" = "這個資料夾是空的。選的是 iCloud 雲碟裡的 deskdash 資料夾嗎？";
 "%d items here, none of them a Mac's status file." = "這裡有 %d 個項目，但沒有 Mac 的狀態檔。";
-"Updating…" = "更新中…";
 "Just now" = "剛剛更新";
-"%ds ago" = "%d 秒前";
 "Today" = "今天";
 "7 days" = "7 天";
 "No tokens yet today: the last 7 days by agent." = "今天還沒有用量：以下是 7 天內各工具的用量。";
@@ -638,3 +636,6 @@
 "Use automatic folder" = "改用自動資料夾";
 "[Macs] Automatic publishing" = "開啟寫入後，這台 Mac 會把狀態寫入 iPhone 的 iCloud 資料夾和你另選的資料夾。關閉下方的寫入選項，就會停止傳送到這兩處。";
 "[brand] deskdash" = "deskdash";
+
+"Last report %@" = "最近回報 %@";
+"No reports" = "尚無回報";

@@ -40,6 +40,8 @@ final class PhoneFolderTests: XCTestCase {
         // (the shared folder's Macs, the iPhone folder's Macs, the iPhone folder's placeholders, what is copied)
         let cases: [([RemoteStatus], [RemoteStatus], [String], [String])] = [
             ([], [], [], []),
+            ([status("m1", 60), status("mini", 90)], [status("m1", 32400), status("mini", 32400)], [], ["m1", "mini"]),
+            ([status("m1", 60), status("mini", 90)], [status("mini", 32400)], ["m1"], ["mini"]),
             ([status("mini", 60)], [], [], ["mini"]),                                   // missing there: copied
             ([status("mini", 60)], [status("mini", 120)], [], ["mini"]),                 // older there: replaced
             ([status("mini", 60)], [status("mini", 60)], [], []),                        // the same: left

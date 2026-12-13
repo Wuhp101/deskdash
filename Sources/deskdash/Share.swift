@@ -98,7 +98,7 @@ final class SharePublisher {
         let folders = targets
         guard !folders.isEmpty else { return }
         let status = build(now)
-        if let last, last.sameAs(status), now.timeIntervalSince(writtenAt) < max(every, 180) { return }
+        if reported == nil, let last, last.sameAs(status), now.timeIntervalSince(writtenAt) < max(every, 180) { return }
         var problem: String?
         var wrote = false
         for folder in folders {
@@ -112,10 +112,12 @@ final class SharePublisher {
                 try RemoteStatus.coder().0.encode(status).write(to: url, options: .atomic)
                 wrote = true
             } catch {
-                problem = "share: could not write \(url.path): \(error.localizedDescription)"
+                RemoteFolder.prepareForRetry(url)
+                let failure = error as NSError
+                problem = "share: could not write \(url.path): \(failure.localizedDescription) (\(failure.domain) \(failure.code))"
             }
         }
-        if wrote {
+        if wrote && problem == nil {
             last = status
             writtenAt = now
         }

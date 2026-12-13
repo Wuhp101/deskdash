@@ -567,9 +567,7 @@
 "%@ could not be read: %@" = "%@ could not be read: %@";
 "This folder is empty. Is it the deskdash folder in iCloud Drive?" = "This folder is empty. Is it the deskdash folder in iCloud Drive?";
 "%d items here, none of them a Mac's status file." = "%d items here, none of them a Mac's status file.";
-"Updating…" = "Updating…";
 "Just now" = "Just now";
-"%ds ago" = "%ds ago";
 "Today" = "Today";
 "7 days" = "7 days";
 "No tokens yet today: the last 7 days by agent." = "No tokens yet today: the last 7 days by agent.";
@@ -635,3 +633,6 @@
 "Use automatic folder" = "Use automatic folder";
 "[Macs] Automatic publishing" = "When sharing is on, this Mac writes to the iPhone’s iCloud folder and any folder you choose. Turn off writing below to stop publishing to both.";
 "[brand] deskdash" = "deskdash";
+
+"Last report %@" = "Last report %@";
+"No reports" = "No reports";
