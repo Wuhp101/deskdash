@@ -32,7 +32,7 @@ struct DeviceReport: View {
                     VStack(alignment: .leading, spacing: compact ? 7 : 14) {
                         let header = compact ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                         header {
-                            Text(mac.name).font(.system(size: compact ? 21 : 26, weight: .bold, design: .rounded))
+                            Text(mac.name).font(.dash(compact ? 21 : 26, .heavy))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text(Words.t("Last report %@", mac.written.formatted(.dateTime.month().day().hour().minute().second().locale(Words.locale))))
                                 .font(.subheadline).foregroundStyle(.secondary)
@@ -58,7 +58,7 @@ struct DeviceReport: View {
                             if let a = mac.agents, !mac.offline(at: now) {
                                 fact(Words.t("Agents"), value: Words.t("%d waiting", a.waiting) + " · " + Words.t("%d working", a.working))
                             }
-                        }.font(.body).monospacedDigit()
+                        }.monospacedDigit()
                     }.padding(.bottom, 12)
                 }
             } else {
@@ -68,6 +68,7 @@ struct DeviceReport: View {
         .padding(.horizontal, 20).padding(.vertical, compact ? 5 : 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(red: 0.045, green: 0.069, blue: 0.10))
+        .fontDesign(.rounded)
         .environment(\.colorScheme, .dark)
     }
 
@@ -77,7 +78,7 @@ struct DeviceReport: View {
             Text(title).foregroundStyle(.secondary)
             if !compact { Spacer() }
             Text(value).fontWeight(.semibold).multilineTextAlignment(.trailing)
-        }.font(.system(size: compact ? 13 : 15)).frame(maxWidth: .infinity, alignment: .leading)
+        }.font(.dash(compact ? 13 : 15, .medium)).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func percent(_ value: Double?) -> String {
@@ -102,7 +103,7 @@ struct DeviceReport: View {
             top {
                 Text(title).font(.headline)
                 if compact { Spacer() }
-                Text(percent(value)).font(.system(size: compact ? 23 : 32, weight: .bold, design: .rounded)).foregroundStyle(color)
+                Text(percent(value)).font(.dash(compact ? 23 : 32)).monospacedDigit().foregroundStyle(color)
             }
             if samples.compactMap({ $0 }).count > 1 {
                 GeometryReader { g in

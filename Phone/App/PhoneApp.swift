@@ -348,6 +348,7 @@ struct RootView: View {
                 WelcomeView(model: model)
             }
         }
+        .fontDesign(.rounded)
         .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
         // Files' folder picker: the folder chosen stays readable through a security-scoped bookmark.
         .fileImporter(isPresented: $model.pickingFolder, allowedContentTypes: [.folder]) { result in
@@ -419,16 +420,16 @@ struct DisplayView: View {
                                  now: model.now, back: model.back)
                 default:
                     VStack(alignment: .leading, spacing: 12) {
-                        Button(action: model.back) { Label(Words.t("Return"), systemImage: "chevron.left").frame(minHeight: 44) }
+                        Button(action: model.back) { Label(Words.t("Return"), systemImage: "chevron.left").font(.headline).frame(minHeight: 44) }
                         if let snapshot = model.snapshot {
                             if target == .agents {
-                                Text(Words.t("Agents")).font(.dash(24))
+                                Text(Words.t("Agents")).font(.dash(26, .heavy))
                                 if snapshot.sessions(at: model.now).isEmpty {
                                     Text(Words.t("No agent working")).foregroundStyle(Ink.muted)
                                     PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
                                 } else { PortraitWork(snapshot: snapshot, now: model.now) }
                             } else {
-                                Text(Words.t("Your Macs")).font(.dash(24))
+                                Text(Words.t("Your Macs")).font(.dash(26, .heavy))
                                 PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
                             }
                         } else { ProgressView() }
@@ -647,6 +648,7 @@ struct SettingsView: View {
             .navigationTitle(Words.t("Settings"))
             .toolbar { Button(Words.t("Done")) { model.showSettings = false } }
         }
+        .fontDesign(.rounded)
         .preferredColorScheme(.dark)
     }
 
@@ -858,7 +860,7 @@ struct StandByView: View {
             }
             Spacer(minLength: 0)
             Text(model.now, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
-                .font(.system(size: height * 0.42, weight: .heavy, design: .rounded)).monospacedDigit()
+                .font(.dash(height * 0.42, .heavy)).monospacedDigit()
                 .foregroundStyle(Tint.text).lineLimit(1).minimumScaleFactor(0.4)
             Text(model.now, format: .dateTime.weekday(.wide).month().day())
                 .font(.dash(22, .bold)).foregroundStyle(Tint.secondary).lineLimit(1).minimumScaleFactor(0.6)

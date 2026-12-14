@@ -17,7 +17,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if welcome.showing {
-                WelcomeView(model: model, welcome: welcome)
+                WelcomeView(model: model, welcome: welcome).fontDesign(.rounded)
             } else {
                 SettingsView(model: model)
             }

@@ -49,6 +49,7 @@ struct MacsWidgetView: View {
                 Empty(family: family)
             }
         }
+        .fontDesign(.rounded)
         .widgetURL(destination(family))
         .containerBackground(for: .widget) { Color.black }
     }

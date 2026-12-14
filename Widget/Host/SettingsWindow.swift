@@ -86,6 +86,7 @@ struct SettingsView: View {
         } detail: {
             SectionView(model: model, section: Self.section(of: model.tab))
         }
+        .fontDesign(.rounded)
         .tint(Studio.accent)
         .frame(minWidth: 800, idealWidth: 920, minHeight: 600, idealHeight: 700)
     }
