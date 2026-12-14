@@ -18,11 +18,7 @@ struct PhoneApp: App {
         WindowGroup {
             RootView(model: model)
                 .preferredColorScheme(.dark)
-                .onOpenURL { url in
-                    if let link = DeviceLink(url: url) { model.inspect(.mac(link.id)) }
-                    else if url.absoluteString == "deskdash-phone://agents" { model.inspect(.agents) }
-                    else if url.absoluteString == "deskdash-phone://overview" { model.inspect(.overview) }
-                }
+                .onOpenURL { model.openWidget($0) }
         }
     }
 }
@@ -72,6 +68,19 @@ final class PhoneModel: ObservableObject {
     @Published var paused = false
     private var history: [DisplayPage] = []
     private var origin: DisplayPage?
+
+    func openWidget(_ url: URL) {
+        guard let route = PhoneRoute(url: url) else { return }
+        // Each widget tap starts a new inspection. Back returns directly to the dashboard.
+        history.removeAll()
+        inspected = nil
+        review = nil
+        switch route {
+        case .agents: inspect(.agents)
+        case .overview: inspect(.overview)
+        case .device(let id): inspect(.mac(id))
+        }
+    }
 
     func inspect(_ target: DisplayPage) {
         if inspected == nil, pages.indices.contains(page) { origin = pages[page] }

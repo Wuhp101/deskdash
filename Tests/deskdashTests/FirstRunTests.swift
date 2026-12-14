@@ -131,6 +131,21 @@ final class FirstRunTests: XCTestCase {
         }
     }
 
+    func testMobileWidgetRoutes() throws {
+        let rows: [(String, PhoneRoute?)] = [
+            ("agents", .agents), ("overview", .overview), ("device?id=demo-air", .device("demo-air")),
+            ("agents?name=sample", nil), ("overview#sample", nil), ("alerts", nil),
+            ("device?id=one&id=two", nil), ("device?id=../one", nil), ("device?id=%2F", nil),
+            ("device?id=", nil), ("user@device?id=one", nil), ("device?id=one#title", nil)
+        ]
+        for (suffix, expected) in rows {
+            let url = try XCTUnwrap(URL(string: "deskdash-phone://" + suffix))
+            XCTAssertEqual(PhoneRoute(url: url), expected, suffix)
+            if let expected { XCTAssertEqual(expected.url, url) }
+            XCTAssertNil(PhoneRoute(url: try XCTUnwrap(URL(string: "deskdash-widgets://" + suffix))))
+        }
+    }
+
     func testDeviceLinksSelectOnlyOneIdentifier() {
         let cases: [(String, String?)] = [
             ("deskdash-widgets://device?id=demo-mini", "demo-mini"),

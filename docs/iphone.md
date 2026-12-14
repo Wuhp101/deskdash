@@ -165,6 +165,11 @@ One widget, **Your Macs**, in every size:
 | Lock Screen, rectangular | counts of recent and delayed reports and known waiting sessions |
 | Lock Screen, inline | waiting sessions or Macs with recent reports |
 
+A device column opens its Mac. Other taps open waiting work when present, the first visible Mac
+for a small widget without waits, or the overview. Each new widget link starts its own inspection.
+Return goes to the dashboard, without retracing older widget taps. Invalid or ambiguous links
+leave the current inspection unchanged.
+
 Lock Screen accessories receive aggregate counts only. They omit device names, task titles,
 usage and plan details. The rectangular view omits zero waiting when activity counts are missing.
 Home Screen and StandBy widgets can show device names and are marked privacy sensitive.

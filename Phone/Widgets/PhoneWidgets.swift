@@ -60,9 +60,9 @@ struct MacsWidgetView: View {
 
     private func destination(_ family: WidgetFamily) -> URL? {
         guard let s = entry.snapshot else { return nil }
-        if s.waiting(at: entry.date) > 0 { return URL(string: "deskdash-phone://agents") }
-        if family == .systemSmall, let mac = s.shown(at: entry.date).first { return DeviceLink(mac.id).url }
-        return URL(string: "deskdash-phone://overview")
+        if s.waiting(at: entry.date) > 0 { return PhoneRoute.agents.url }
+        if family == .systemSmall, let mac = s.shown(at: entry.date).first { return PhoneRoute.device(mac.id).url }
+        return PhoneRoute.overview.url
     }
 }
 
@@ -118,7 +118,7 @@ private struct Medium: View {
     var body: some View {
         let macs = Array(snapshot.shown(at: now).prefix(3))
         HStack(spacing: 8) {
-            ForEach(macs, id: \.id) { mac in Link(destination: DeviceLink(mac.id).url) { Column(mac: mac, now: now) }.buttonStyle(.plain) }
+            ForEach(macs, id: \.id) { mac in Link(destination: PhoneRoute.device(mac.id).url) { Column(mac: mac, now: now) }.buttonStyle(.plain) }
             if macs.isEmpty {
                 Text(Words.t("No Mac has written here yet")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
             }
@@ -183,7 +183,7 @@ private struct Large: View {
                     GridRow {
                         ForEach(0..<2, id: \.self) { c in
                             let i = r * 2 + c
-                            if i < macs.count { Link(destination: DeviceLink(macs[i].id).url) { Column(mac: macs[i], now: now) }.buttonStyle(.plain) } else { Color.clear }
+                            if i < macs.count { Link(destination: PhoneRoute.device(macs[i].id).url) { Column(mac: macs[i], now: now) }.buttonStyle(.plain) } else { Color.clear }
                         }
                     }
                 }

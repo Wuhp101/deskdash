@@ -763,23 +763,49 @@ struct DeviceLink: Identifiable, Equatable, Sendable {
         #endif
     }
 
-    var url: URL {
+    var url: URL { url(scheme: Self.scheme) }
+
+    fileprivate func url(scheme: String) -> URL {
         var link = URLComponents()
-        link.scheme = Self.scheme
+        link.scheme = scheme
         link.host = "device"
         link.queryItems = [URLQueryItem(name: "id", value: id)]
         return link.url!
     }
 
-    init?(url: URL) {
+    init?(url: URL) { self.init(url: url, scheme: Self.scheme) }
+
+    fileprivate init?(url: URL, scheme: String) {
         guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              c.scheme == Self.scheme, c.host == "device", c.path.isEmpty,
+              c.scheme == scheme, c.host == "device", c.path.isEmpty,
               c.user == nil, c.password == nil, c.port == nil, c.fragment == nil,
               let items = c.queryItems, items.count == 1, items[0].name == "id",
               let id = items[0].value, (1...128).contains(id.utf8.count),
               id.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) ||
                   (97...122).contains($0) || $0 == 45 || $0 == 95 }) else { return nil }
         self.id = id
+    }
+}
+
+/// Only public widget destinations are addressable. Reminder details stay in the app.
+enum PhoneRoute: Equatable, Sendable {
+    case agents, overview, device(String)
+
+    private static let scheme = "deskdash-phone"
+
+    var url: URL {
+        switch self {
+        case .agents: URL(string: Self.scheme + "://agents")!
+        case .overview: URL(string: Self.scheme + "://overview")!
+        case .device(let id): DeviceLink(id).url(scheme: Self.scheme)
+        }
+    }
+
+    init?(url: URL) {
+        if let link = DeviceLink(url: url, scheme: Self.scheme) { self = .device(link.id) }
+        else if url.absoluteString == Self.agents.url.absoluteString { self = .agents }
+        else if url.absoluteString == Self.overview.url.absoluteString { self = .overview }
+        else { return nil }
     }
 }
 
