@@ -55,13 +55,16 @@ struct MeterGroup {
     /// without a feed, Claude's file alone.
     static func meters(_ entry: FeedEntry) -> [Meter] {
         if let feed = entry.feed {
-            if let meters = feed.meters, !meters.all.isEmpty { return meters.all }
+            if let meters = feed.meters { return meters.all }
             if !feed.limits.isEmpty {
-                let models = LimitsFile.read()?.models ?? []
-                return feed.limits.flatMap {
-                    Meter.adapt($0, models: $0.kind == "claude" ? models : [])
+                return feed.limits.flatMap { limits in
+                    if limits.kind == "claude", let file = LimitsFile.read(), file.limits.updated == limits.updated {
+                        return Meter.adapt(limits, models: file.models)
+                    }
+                    return Meter.adapt(limits)
                 }
             }
+            return []
         }
         guard let claude = LimitsFile.read() else { return [] }
         return Meter.adapt(claude.limits, models: claude.models)

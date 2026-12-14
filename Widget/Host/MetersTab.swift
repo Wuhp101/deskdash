@@ -46,9 +46,9 @@ final class MetersModel: ObservableObject {
         let url = Self.folder.appendingPathComponent(WidgetFeed.fileName)
         let feed = (try? Data(contentsOf: url)).flatMap { try? WidgetFeed.coder().1.decode(WidgetFeed.self, from: $0) }
         feedFound = feed != nil
-        if let all = feed?.meters?.all, !all.isEmpty {
+        if let all = feed?.meters?.all {
             meters = all
-        } else if let limits = feed?.limits, !limits.isEmpty {
+        } else if let limits = feed?.limits {
             meters = limits.flatMap { Meter.adapt($0) }
         } else if let data = try? Data(contentsOf: URL(fileURLWithPath: WidgetFeed.home + "/.local/state/deskdash/limits/claude.json")),
                   let claude = Meter.claudeFile(data) {

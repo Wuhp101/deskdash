@@ -662,3 +662,5 @@
 "%@ account %d" = "%@ アカウント %d";
 "Use the same number on Macs that share a plan. Choose a different number for a separate account." = "利用枠を共有する Mac には同じ番号を、別のアカウントには異なる番号を設定してください。";
 "Reported by %@" = "%@ から報告";
+"Left · %d min" = "%d 分枠の残り";
+"Remaining" = "残り";

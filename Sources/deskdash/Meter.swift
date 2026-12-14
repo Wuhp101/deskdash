@@ -123,6 +123,24 @@ extension Meter {
     /// timer that stopped writing says nothing about the pace either. Older reports note when the period resets.
     static let estimateFor: TimeInterval = 3600
 
+    /// Project from the sample time. Redrawing an unchanged sample must not move its estimate.
+    static func exhaustion(used: Double?, period: TimeInterval?, resets: Date?, reported: Date?, now: Date) -> Date? {
+        guard let used, used > 0, used < 1, let period, period > 0, let resets, resets > now,
+              let reported, reported <= now + 120, now.timeIntervalSince(reported) <= estimateFor else { return nil }
+        let sample = min(now, reported)
+        let elapsed = 1 - resets.timeIntervalSince(sample) / period
+        guard elapsed > 0.02 else { return nil }
+        let out = sample + (1 - used) / (used / (elapsed * period))
+        return out > now && out < resets ? out : nil
+    }
+
+    static func windowLabel(_ seconds: TimeInterval) -> String {
+        if seconds == 18000 { return Words.t("LEFT 5H") }
+        if seconds == 604800 { return Words.t("LEFT WEEK") }
+        guard seconds.isFinite, seconds >= 60, seconds <= 366 * 86400 else { return Words.t("Remaining") }
+        return Words.t("Left · %d min", Int(seconds / 60))
+    }
+
     func reading(at now: Date) -> Reading {
         if let resetsAt, now >= resetsAt {
             return Reading(meter: self, left: nil, pace: nil, runsOut: nil, rolled: true, level: .ok, note: .rolled)
@@ -143,19 +161,7 @@ extension Meter {
         if let resets = m.resetsAt, let period, used != nil {
             elapsed = min(1, max(0, 1 - resets.timeIntervalSince(now) / period))
         }
-        // When it runs out at the pace so far, dated from the report (the share used is as of then, not as of now),
-        // and only from a recent one. An estimate that has already passed is dropped too: the report cannot say
-        // whether it did run out.
-        var runsOut: Date?
-        let reported = min(now, updatedAt ?? now)
-        if let used, let period, let resets = m.resetsAt, used > 0, used < 1,
-           now.timeIntervalSince(reported) <= Self.estimateFor {
-            let elapsedThen = min(1, max(0, 1 - resets.timeIntervalSince(reported) / period))
-            if elapsedThen > 0.02 {
-                let out = reported + (1 - used) / (used / (elapsedThen * period))
-                if out > now, out < resets { runsOut = out }
-            }
-        }
+        let runsOut = Self.exhaustion(used: used, period: period, resets: resetsAt, reported: updatedAt, now: now)
 
         var r = Reading(meter: m, left: left, pace: elapsed.map { 1 - $0 }, runsOut: runsOut, rolled: false,
                         level: .ok, note: nil)
@@ -296,8 +302,8 @@ extension Meter {
                   updatedAt: limits.updated, group: group, plan: limits.plan)
         }
         var out: [Meter] = []
-        if let w = limits.session { out.append(meter("5h", Words.t("LEFT 5H"), w)) }
-        if let w = limits.week { out.append(meter("week", Words.t("LEFT WEEK"), w)) }
+        if let w = limits.session { out.append(meter("5h", windowLabel(w.length), w)) }
+        if let w = limits.week { out.append(meter("week", windowLabel(w.length), w)) }
         for m in models {
             let slug = m.name.lowercased().filter { $0.isLetter || $0.isNumber }
             // The model's name twice: in capitals for a language that writes the label in capitals ("FABLE WEEK"), as it is
@@ -312,7 +318,7 @@ extension Meter {
         guard let list = root["weekly_models"] as? [[String: Any]] else { return [] }
         return list.compactMap { m in
             guard let name = (m["name"] as? String)?.trimmingCharacters(in: .whitespaces), !name.isEmpty,
-                  let used = MeterFile.number(m["used_percentage"]) else { return nil }
+                  let used = MeterFile.percentage(m["used_percentage"]) else { return nil }
             return ModelWindow(name: name, window: .init(used: used, resetsAt: MeterFile.date(m["resets_at"]),
                                                          length: 7 * 86400))
         }
@@ -324,13 +330,13 @@ extension Meter {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rate = root["rate_limits"] as? [String: Any] else { return nil }
         func window(_ key: String, _ length: TimeInterval) -> WidgetFeed.Limits.Window? {
-            guard let w = rate[key] as? [String: Any], let used = MeterFile.number(w["used_percentage"]) else { return nil }
+            guard let w = rate[key] as? [String: Any], let used = MeterFile.percentage(w["used_percentage"]) else { return nil }
             return .init(used: used, resetsAt: MeterFile.date(w["resets_at"]), length: length)
         }
         let session = window("five_hour", 5 * 3600)
         let week = window("seven_day", 7 * 86400)
         guard session != nil || week != nil else { return nil }
-        let updated = MeterFile.date(root["updatedAt"]) ?? Date()
+        guard let updated = MeterFile.date(root["updatedAt"]) else { return nil }
         return (.init(kind: "claude", plan: root["plan"] as? String, session: session, week: week, updated: updated),
                 claudeModels(root))
     }
@@ -451,6 +457,11 @@ enum MeterFile {
     }
 
     // MARK: values
+
+    static func percentage(_ value: Any?) -> Double? {
+        guard let n = number(value), (0...100).contains(n) else { return nil }
+        return n
+    }
 
     /// A finite number, or a string holding one; never a boolean.
     static func number(_ value: Any?) -> Double? {

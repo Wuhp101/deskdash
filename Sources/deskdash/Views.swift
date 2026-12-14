@@ -1411,7 +1411,6 @@ enum LimitRow: CaseIterable {
         }
     }
 
-    var caption: String { L10n.t(self == .session ? "LEFT  5H" : "LEFT  WEEK") }
     var missing: String { L10n.t(self == .session ? "NO 5-HOUR LIMIT" : "NO WEEKLY LIMIT") }
 }
 
@@ -1428,7 +1427,7 @@ struct LimitsColumn: View {
             HStack(alignment: .firstTextBaseline) {
                 TokenCaption(text: limits.kind.rawValue.uppercased() + (limits.plan.map { "  " + $0.uppercased() } ?? ""))
                 Spacer(minLength: 16)
-                if age > 1800 {  // an old report: the agent has not been used since
+                if age > 1800 {
                     TokenCaption(text: L10n.ago(Fmt.duration(age)))
                 }
             }
@@ -1440,7 +1439,7 @@ struct LimitsColumn: View {
                 Group {
                     if let window = row.window(of: limits) {
                         VStack(alignment: .leading, spacing: 0) {
-                            LimitFigure(window: window, now: now, caption: row.caption, size: size)
+                            LimitFigure(window: window, now: now, caption: Meter.windowLabel(window.length), size: size)
                                 .padding(.top, -size / 9)
                                 .padding(.bottom, -4)
                             LimitBar(window: window, now: now)

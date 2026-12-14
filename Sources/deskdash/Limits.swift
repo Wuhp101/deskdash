@@ -5,6 +5,7 @@ struct UsageWindow: Equatable, Sendable {
     let used: Double  // percent, 0 to 100
     let resetsAt: Date?
     let length: TimeInterval
+    var sampledAt: Date?
 
     var left: Double { max(0, min(100, 100 - used)) }
 
@@ -22,10 +23,7 @@ struct UsageWindow: Equatable, Sendable {
 
     /// When it runs out at the pace so far, if that comes before the reset.
     func runsOut(_ now: Date) -> Date? {
-        guard let resetsAt, let elapsed = elapsed(now), elapsed > 0.02, used > 0 else { return nil }
-        let perSecond = used / (elapsed * length)
-        let out = now + (100 - used) / perSecond
-        return out < resetsAt ? out : nil
+        Meter.exhaustion(used: used / 100, period: length, resets: resetsAt, reported: sampledAt, now: now)
     }
 }
 
@@ -43,8 +41,11 @@ struct AgentLimits: Identifiable, Equatable, Sendable {
     var id: String { kind.rawValue }
 
     func at(_ now: Date) -> AgentLimits {
-        AgentLimits(kind: kind, plan: plan, session: session?.at(now), week: week?.at(now), updated: updated,
-                    models: models)
+        var currentSession = session?.at(now)
+        var currentWeek = week?.at(now)
+        currentSession?.sampledAt = updated
+        currentWeek?.sampledAt = updated
+        return AgentLimits(kind: kind, plan: plan, session: currentSession, week: currentWeek, updated: updated, models: models)
     }
 
     static func demo(now: Date) -> [AgentLimits] {
@@ -76,8 +77,8 @@ actor LimitsReader {
         self.cfg = cfg
     }
 
-    func read() -> [AgentLimits] {
-        [claude(), codex()].compactMap { $0 }
+    func read(now: Date = Date()) -> [AgentLimits] {
+        [claude(), codex(now: now)].compactMap { $0 }.filter { $0.updated <= now + 120 }
     }
 
     // MARK: Claude Code
@@ -85,31 +86,24 @@ actor LimitsReader {
     private func claude() -> AgentLimits? {
         guard !cfg.claude.isEmpty,
               let data = try? Data(contentsOf: URL(fileURLWithPath: (cfg.claude as NSString).expandingTildeInPath)),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let limits = root["rate_limits"] as? [String: Any]
-        else { return nil }
-        func window(_ key: String, _ length: TimeInterval) -> UsageWindow? {
-            guard let w = limits[key] as? [String: Any], let used = Self.number(w["used_percentage"]) else { return nil }
-            return UsageWindow(used: used, resetsAt: Self.date(w["resets_at"]), length: length)
+              let result = Meter.claudeFile(data) else { return nil }
+        func window(_ w: WidgetFeed.Limits.Window?) -> UsageWindow? {
+            w.map { UsageWindow(used: $0.used, resetsAt: $0.resetsAt, length: $0.length) }
         }
-        let session = window("five_hour", 5 * 3600)
-        let week = window("seven_day", 7 * 86400)
-        guard session != nil || week != nil else { return nil }
-        let updated = Self.number(root["updatedAt"]).map(Date.init(ms:)) ?? Date()
-        return AgentLimits(kind: .claude, plan: root["plan"] as? String, session: session, week: week, updated: updated,
-                           models: Meter.claudeModels(root))
+        let limits = result.limits
+        return AgentLimits(kind: .claude, plan: limits.plan, session: window(limits.session),
+                           week: window(limits.week), updated: limits.updated, models: result.models)
     }
 
     // MARK: Codex
 
-    private func codex() -> AgentLimits? {
+    private func codex(now: Date) -> AgentLimits? {
         guard !cfg.codex.isEmpty else { return nil }
         let homes = CodexHomes.of((cfg.codex as NSString).expandingTildeInPath)
         // Codex files its logs by day: sessions/YYYY/MM/DD/rollout-*.jsonl, and later compresses them to .jsonl.zst.
         // Sessions on a local model (Ollama) carry no plan limits, so the last one that does may be weeks back: a
         // month is searched, newest first, and the page says how old the report is.
         let calendar = Calendar(identifier: .gregorian)
-        let now = Date()
         var logs: [(url: URL, modified: Date, size: Int)] = []
         for home in homes {
             let sessions = URL(fileURLWithPath: home).appendingPathComponent("sessions")
@@ -135,10 +129,10 @@ actor LimitsReader {
             if let cached = codexCache[log.url.path], cached.modified == log.modified, cached.size == log.size {
                 limits = cached.limits
             } else {
-                limits = Self.lastSnapshot(in: log.url, modified: log.modified)
+                limits = Self.lastSnapshot(in: log.url, now: now)
                 codexCache[log.url.path] = (log.modified, log.size, limits)
             }
-            if let limits, limits.updated > newest?.updated ?? .distantPast { newest = limits }
+            if let limits, limits.updated <= now + 120, limits.updated > newest?.updated ?? .distantPast { newest = limits }
         }
         return newest
     }
@@ -146,7 +140,7 @@ actor LimitsReader {
     private static let marker = Data(#""rate_limits""#.utf8)
 
     /// The last token_count event in the log's final 512 KB that carries the plan's limits.
-    private static func lastSnapshot(in file: URL, modified: Date) -> AgentLimits? {
+    private static func lastSnapshot(in file: URL, now: Date) -> AgentLimits? {
         let tail: Data
         if file.pathExtension == "zst" {
             guard let whole = Zstd.decompress(file) else { return nil }
@@ -160,30 +154,36 @@ actor LimitsReader {
             guard let read = try? handle.readToEnd() else { return nil }
             tail = read
         }
-        var fallback: AgentLimits?
+        return latestSnapshot(in: tail, now: now)
+    }
+
+    /// A log can be copied, compressed, replayed or written out of order. Use only source timestamps.
+    static func latestSnapshot(in tail: Data, now: Date) -> AgentLimits? {
+        var latest: AgentLimits?
         for line in tail.split(separator: UInt8(ascii: "\n")).reversed() where line.range(of: marker) != nil {
             guard let event = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
                   let payload = event["payload"] as? [String: Any],
                   payload["type"] as? String == "token_count",
                   let limits = payload["rate_limits"] as? [String: Any],
-                  let parsed = codexLimits(limits, updated: date(event["timestamp"]) ?? modified)
+                  limits["limit_id"] == nil || limits["limit_id"] as? String == "codex",
+                  let timestamp = MeterFile.date(event["timestamp"]), timestamp <= now + 120,
+                  timestamp > (latest?.updated ?? .distantPast),
+                  let parsed = codexLimits(limits, updated: timestamp)
             else { continue }
-            // Codex may log other quotas beside its own (limit_id "codex"); prefer its own.
-            let id = limits["limit_id"] as? String
-            if id == nil || id == "codex" { return parsed }
-            if fallback == nil { fallback = parsed }
+            latest = parsed
         }
-        return fallback
+        return latest
     }
 
     private static func codexLimits(_ limits: [String: Any], updated: Date) -> AgentLimits? {
         var session: UsageWindow?
         var week: UsageWindow?
         for (key, isPrimary) in [("primary", true), ("secondary", false)] {
-            guard let w = limits[key] as? [String: Any], let used = number(w["used_percent"]) else { continue }
-            let minutes = number(w["window_minutes"])
+            guard let w = limits[key] as? [String: Any], let used = MeterFile.percentage(w["used_percent"]) else { continue }
+            let minutes = MeterFile.number(w["window_minutes"])
+            if w["window_minutes"] != nil && !(1...525600).contains(minutes ?? 0) { continue }
             let length = minutes.map { $0 * 60 } ?? (isPrimary ? 5 * 3600 : 7 * 86400)
-            let window = UsageWindow(used: used, resetsAt: date(w["resets_at"]), length: length)
+            let window = UsageWindow(used: used, resetsAt: MeterFile.date(w["resets_at"]), length: length)
             // Which is which by length: the primary is the short one on today's plans, but that is not promised.
             if length <= 86400 { session = window } else { week = window }
         }
@@ -191,29 +191,6 @@ actor LimitsReader {
         return AgentLimits(kind: .codex, plan: limits["plan_type"] as? String, session: session, week: week, updated: updated)
     }
 
-    // MARK: values
-
-    private static func number(_ value: Any?) -> Double? {
-        switch value {
-        case let n as NSNumber: n.doubleValue
-        case let s as String: Double(s)
-        default: nil
-        }
-    }
-
-    /// Epoch seconds or milliseconds, or an ISO 8601 string with or without fractional seconds.
-    private static func date(_ value: Any?) -> Date? {
-        if let n = number(value), !(value is String) {
-            return Date(timeIntervalSince1970: n > 1e12 ? n / 1000 : n)
-        }
-        guard let s = value as? String else { return nil }
-        if let n = Double(s) { return Date(timeIntervalSince1970: n > 1e12 ? n / 1000 : n) }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = iso.date(from: s) { return d }
-        iso.formatOptions = [.withInternetDateTime]
-        return iso.date(from: s)
-    }
 }
 
 /// Reads the limits every 5 s, off the main thread, and raises an alert when a window first drops below
@@ -287,9 +264,9 @@ final class LimitsService {
         for limits in found {
             lines.append("\(limits.kind.rawValue)\(limits.plan.map { " (\($0))" } ?? "")  reported "
                 + Fmt.duration(now.timeIntervalSince(limits.updated)) + " ago")
-            for (name, w) in [("5 hours", limits.session), ("week", limits.week)] {
+            for w in [limits.session, limits.week] {
                 guard let w else { continue }
-                var line = "  \(name): \(Int(w.left.rounded()))% left"
+                var line = "  \(Fmt.duration(w.length)): \(Int(w.left.rounded()))% left"
                 if let resets = w.resetsAt { line += ", resets in " + Fmt.duration(resets.timeIntervalSince(now)) }
                 if let out = w.runsOut(now) { line += ", runs out in " + Fmt.duration(out.timeIntervalSince(now)) + " at this pace" }
                 lines.append(line)

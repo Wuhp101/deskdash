@@ -86,10 +86,11 @@ the meter's own terms: percent left for a window, the amount for a balance, the 
 on file, with no figure, pace estimate or low-balance alert for the new period), and "Reported 12d ago" when there is nothing else to say and `updatedAt`
 is more than 6 hours old.
 
-"Runs out" is estimated from the pace up to the report, dated from `updatedAt` (the share used is as of then), and
-only from a report less than an hour old: Claude and Codex report only as they are used, so an hour without a report
-most likely means an hour unused, and a script that stopped writing says nothing about the pace. An older report, or
-one whose estimate has already passed, notes when the period resets instead; the header shows the report's age.
+The desktop display and widgets use the report timestamp to estimate when an allowance runs out.
+They skip estimates for unknown sample times, timestamps over two minutes ahead, readings more than an
+hour old, or projected exhaustion times that have already passed. Display refreshes do not advance the
+estimate. Built-in Claude and Codex quota reports require a source timestamp. Codex log modification
+times, unrelated quota IDs, and malformed percentages are not evidence of current plan usage.
 
 ### Which meters each size shows
 

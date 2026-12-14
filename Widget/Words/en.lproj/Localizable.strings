@@ -652,3 +652,5 @@
 "%@ account %d" = "%@ account %d";
 "Use the same number on Macs that share a plan. Choose a different number for a separate account." = "Use the same number on Macs that share a plan. Choose a different number for a separate account.";
 "Reported by %@" = "Reported by %@";
+"Left · %d min" = "Left · %d min";
+"Remaining" = "Remaining";

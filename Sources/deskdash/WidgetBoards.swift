@@ -327,7 +327,8 @@ struct BoardMeter: Equatable, Sendable {
     var rolled = false
 
     static func all(_ feed: WidgetFeed?, at now: Date = Date()) -> [BoardMeter] {
-        if let meters = feed?.meters?.all, !meters.isEmpty {
+        if let meters = feed?.meters?.all {
+            guard !meters.isEmpty else { return [] }
             return MeterPrefs.read().shown(meters, at: now).flatMap { $0 }.map { m in
                 let reading = m.reading(at: now)
                 let label = m.label ?? ""
@@ -351,35 +352,14 @@ struct BoardMeter: Equatable, Sendable {
             add("5h", Words.t("5H"), l.session)
             add("week", Words.t("WEEK"), l.week)
             if l.kind == "claude" {
-                for m in claudeModels() {
-                    out.append(BoardMeter(id: "claude.\(m.name.lowercased())", name: name, label: Words.t("%1$@ WEEK", m.name.uppercased(), m.name), left: max(0, min(100, 100 - m.used)), resetsAt: m.resetsAt,
-                                          length: 7 * 86400, updated: l.updated))
+                let url = URL(fileURLWithPath: WidgetFeed.home + "/.local/state/deskdash/limits/claude.json")
+                guard let data = try? Data(contentsOf: url), let file = Meter.claudeFile(data),
+                      file.limits.updated == l.updated else { continue }
+                for m in file.models {
+                    add(m.name.lowercased(), Words.t("%1$@ WEEK", m.name.uppercased(), m.name), m.window)
                 }
             }
         }
         return out
-    }
-
-    /// Claude's per-model weeks ("weekly_models", which hooks/claude-usage.sh writes), left out of the feed's limits.
-    private static func claudeModels() -> [(name: String, used: Double, resetsAt: Date?)] {
-        let url = URL(fileURLWithPath: WidgetFeed.home + "/.local/state/deskdash/limits/claude.json")
-        guard let data = try? Data(contentsOf: url),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let list = root["weekly_models"] as? [[String: Any]]
-        else { return [] }
-        return list.compactMap { m in
-            guard let name = m["name"] as? String, !name.isEmpty,
-                  let used = (m["used_percentage"] as? NSNumber)?.doubleValue ?? (m["used_percentage"] as? String).flatMap(Double.init)
-            else { return nil }
-            var reset: Date?
-            if let n = (m["resets_at"] as? NSNumber)?.doubleValue {
-                reset = Date(timeIntervalSince1970: n > 1e12 ? n / 1000 : n)
-            } else if let text = m["resets_at"] as? String {
-                let iso = ISO8601DateFormatter()
-                iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                reset = iso.date(from: text) ?? ISO8601DateFormatter().date(from: text)
-            }
-            return (name, used, reset)
-        }
     }
 }

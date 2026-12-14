@@ -394,10 +394,8 @@ extension BoardMeter {
 
     /// When it runs out at the pace so far, if before the reset.
     func runsOut(_ now: Date) -> Date? {
-        let used = 100 - left
-        guard let resetsAt, let elapsed = elapsed(now), elapsed > 0.02, used > 0 else { return nil }
-        let out = now + left / (used / (elapsed * length))
-        return out < resetsAt ? out : nil
+        guard !rolled else { return nil }
+        return Meter.exhaustion(used: (100 - left) / 100, period: length, resets: resetsAt, reported: updated, now: now)
     }
 
     /// Green; amber under 20% left or running out before the reset; red under 10%: the limits page's rule.

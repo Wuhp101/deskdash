@@ -655,3 +655,5 @@
 "%@ account %d" = "%@ 帳號 %d";
 "Use the same number on Macs that share a plan. Choose a different number for a separate account." = "共用額度的 Mac 請設成同一個編號。不同帳號請使用不同編號。";
 "Reported by %@" = "由 %@ 回報";
+"Left · %d min" = "%d 分鐘剩餘";
+"Remaining" = "剩餘";

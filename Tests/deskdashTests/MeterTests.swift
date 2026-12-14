@@ -149,7 +149,7 @@ final class MeterReadingTests: XCTestCase {
             // window: value is the percent used.
             Case(name: "window, on pace", meter: meter(.window, 38, resets: 6120, period: 5 * hour), left: 0.62, level: .ok,
                  pace: 6120 / (5 * hour), note: .resets(now + 6120)),
-            Case(name: "window, running out before the reset", meter: meter(.window, 69, resets: 3.3 * day, period: week),
+            Case(name: "window, running out before the reset", meter: meter(.window, 69, resets: 3.3 * day, period: week, updated: 0),
                  left: 0.31, level: .runningOut, pace: 3.3 / 7) { r in
                 guard case .runsOut(let d) = r.note else { return XCTFail("note \(String(describing: r.note))") }
                 XCTAssertEqual(d.timeIntervalSince(now), 0.31 * (1 - 3.3 / 7) * week / 0.69, accuracy: 1)
@@ -197,10 +197,16 @@ final class MeterReadingTests: XCTestCase {
                 // 99% in the first 10 min of the window: the last 1% went in 6 s, long before now.
                 XCTAssertNil(r.runsOut)
             },
-            Case(name: "window, a report from the future counts as now",
+            Case(name: "window, report ahead by ten minutes is unreliable",
                  meter: meter(.window, 69, resets: 3.3 * day, period: week, updated: 600),
+                 left: 0.31, level: .ok, pace: 3.3 / 7, note: .resets(now + 3.3 * day)),
+            Case(name: "window, no report time means no projection",
+                 meter: meter(.window, 69, resets: 3.3 * day, period: week),
+                 left: 0.31, level: .ok, pace: 3.3 / 7, note: .resets(now + 3.3 * day)),
+            Case(name: "window, allow small clock differences",
+                 meter: meter(.window, 69, resets: 3.3 * day, period: week, updated: 60),
                  left: 0.31, level: .runningOut, pace: 3.3 / 7) { r in
-                XCTAssertEqual(r.runsOut!.timeIntervalSince(now), 0.31 * (1 - 3.3 / 7) * week / 0.69, accuracy: 1)
+                XCTAssertNotNil(r.runsOut)
             },
             Case(name: "budget, running out, report 2 h old: no estimate",
                  meter: meter(.budget, 80, limit: 100, resets: 20 * day, period: 30 * day, updated: -2 * hour),
@@ -229,7 +235,7 @@ final class MeterReadingTests: XCTestCase {
                  left: nil, level: .ok, note: .rolled) { r in
                 XCTAssertEqual(r.meter.value, 20)
             },
-            Case(name: "balance, a grant running out", meter: meter(.balance, 20, limit: 100, resets: 20 * day, period: 30 * day),
+            Case(name: "balance, a grant running out", meter: meter(.balance, 20, limit: 100, resets: 20 * day, period: 30 * day, updated: 0),
                  left: 0.2, level: .runningOut, pace: 2.0 / 3) { r in
                 guard case .runsOut(let d) = r.note else { return XCTFail("note \(String(describing: r.note))") }
                 XCTAssertEqual(d.timeIntervalSince(now), 2.5 * day, accuracy: 1)  // 80 used in 10 days: 20 more in 2.5
@@ -238,7 +244,7 @@ final class MeterReadingTests: XCTestCase {
             // budget: value is what is spent.
             Case(name: "budget, on pace", meter: meter(.budget, 31.2, limit: 100, resets: 12 * day, period: 30 * day), left: 0.688,
                  level: .ok, pace: 0.4, note: .resets(now + 12 * day)),
-            Case(name: "budget, running out", meter: meter(.budget, 80, limit: 100, resets: 20 * day, period: 30 * day), left: 0.2,
+            Case(name: "budget, running out", meter: meter(.budget, 80, limit: 100, resets: 20 * day, period: 30 * day, updated: 0), left: 0.2,
                  level: .runningOut, pace: 2.0 / 3) { r in
                 XCTAssertEqual(r.runsOut!.timeIntervalSince(now), 0.2 * (10 * day) / 0.8, accuracy: 1)
             },
@@ -329,8 +335,10 @@ final class MeterAdapterTests: XCTestCase {
                  json: #"{"updatedAt":1800000000000,"rate_limits":{"five_hour":{"used_percentage":"12","resets_at":1800003600},"seven_day":{"used_percentage":30,"resets_at":1800300000}}}"#,
                  ids: ["claude-5h", "claude-week"], labels: ["LEFT 5H", "LEFT WEEK"]),
             Case(name: "a model without a name is left out",
-                 json: #"{"rate_limits":{"seven_day":{"used_percentage":5}},"weekly_models":[{"name":"","used_percentage":1},{"name":"Opus 5","used_percentage":"x"},{"name":"Opus 5","used_percentage":2}]}"#,
+                 json: #"{"updatedAt":1800000000,"rate_limits":{"seven_day":{"used_percentage":5}},"weekly_models":[{"name":"","used_percentage":1},{"name":"Opus 5","used_percentage":"x"},{"name":"Opus 5","used_percentage":2}]}"#,
                  ids: ["claude-week", "claude-week-opus5"], labels: ["LEFT WEEK", "OPUS 5 WEEK"]),
+            Case(name: "unknown source time", json: #"{"rate_limits":{"five_hour":{"used_percentage":23}}}"#, ids: []),
+            Case(name: "bad usage", json: #"{"updatedAt":1800000000,"rate_limits":{"five_hour":{"used_percentage":true},"seven_day":{"used_percentage":101}}}"#, ids: []),
             Case(name: "no windows", json: #"{"rate_limits":{}}"#, ids: []),
             Case(name: "not limits", json: #"{"hello":1}"#, ids: []),
             Case(name: "not JSON", json: "{", ids: []),
@@ -388,8 +396,45 @@ final class MeterAdapterTests: XCTestCase {
         let week = claude.meters(.init())[1].reading(at: now)
         XCTAssertEqual(week.left! * 100, claude.week!.left, accuracy: 1e-9)
         // The dock's page estimates from now; a meter from the report, 40 s earlier: within a minute of each other.
-        XCTAssertEqual(week.runsOut!.timeIntervalSince(claude.week!.runsOut(now)!), 0, accuracy: 60)
+        XCTAssertEqual(week.runsOut!.timeIntervalSince(claude.at(now).week!.runsOut(now)!), 0, accuracy: 0.001)
         XCTAssertEqual(codex.meters(.init())[0].reading(at: now).level, .critical)
+    }
+
+    func testEmptyFeedDoesNotRestoreDisabledSources() {
+        var feed = WidgetFeed()
+        feed.limits = [.init(kind: "codex", plan: nil, session: .init(used: 40, resetsAt: nil, length: 18000),
+                             week: nil, updated: now)]
+        XCTAssertEqual(BoardMeter.all(feed, at: now).count, 1)
+        feed.meters = MeterList([])
+        XCTAssertEqual(BoardMeter.all(feed, at: now), [])
+    }
+
+    func testSamePaceAcrossRefreshes() {
+        let quota = UsageWindow(used: 72, resetsAt: now + 3 * day, length: 7 * day, sampledAt: now)
+        let projection = quota.runsOut(now)
+        XCTAssertNotNil(projection)
+        XCTAssertEqual(quota.runsOut(now + 600), projection)
+        XCTAssertNil(quota.runsOut(now + 3601))
+        XCTAssertNil(Meter.exhaustion(used: 0.72, period: 7 * day, resets: now + 3 * day, reported: nil, now: now))
+    }
+
+    func testPlanEvidence() {
+        func report(_ stamp: String, _ used: String, _ id: String = "codex") -> String {
+            #"{"timestamp":\#(stamp),"payload":{"type":"token_count","rate_limits":{"limit_id":"\#(id)","primary":{"used_percent":\#(used),"window_minutes":300}}}}"#
+        }
+        let original = report("1800000000", "58")
+        let cases: [([String], Double?)] = [
+            ([original, report("1799999999", "12")], 58),
+            ([original, report("1800000121", "99")], 58),
+            ([original, report("1800000010", "64")], 64),
+            ([report("null", "8")], nil), ([report("1800000000", "98", "other")], nil),
+            ([report("1800000000", "true")], nil), ([report("1800000000", "-5")], nil),
+            ([report("1800000000", "101")], nil), ([report("1800000000", "0")], 0),
+        ]
+        for (rows, expected) in cases {
+            let parsed = LimitsReader.latestSnapshot(in: Data(rows.joined(separator: "\n").utf8), now: now)
+            XCTAssertEqual(parsed?.session?.used, expected)
+        }
     }
 
     /// The readers themselves, on made-up files: Claude's limits file with its model weeks, and a Codex session log.
@@ -401,7 +446,7 @@ final class MeterAdapterTests: XCTestCase {
         try Data(#"{"updatedAt":1800000000000,"plan":"max","rate_limits":{"seven_day":{"used_percentage":54,"resets_at":"2027-01-15T08:00:00Z"}},"weekly_models":[{"name":"Fable","used_percentage":76,"resets_at":"2027-01-15T08:00:00Z"}]}"#.utf8)
             .write(to: claudeFile)
         // Codex files its logs by day; the reader looks back from today.
-        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: now)
         let codexHome = dir.appendingPathComponent("codex")
         let logs = codexHome.appendingPathComponent(String(format: "sessions/%04d/%02d/%02d", c.year!, c.month!, c.day!))
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -411,7 +456,7 @@ final class MeterAdapterTests: XCTestCase {
         var cfg = Config.Limits()
         cfg.claude = claudeFile.path
         cfg.codex = codexHome.path
-        let found = await LimitsReader(cfg).read()
+        let found = await LimitsReader(cfg).read(now: now)
         XCTAssertEqual(found.map(\.kind), [.claude, .codex])
         WordsTests.speak("en")
         let meters = found.flatMap { $0.meters(.init()) }
