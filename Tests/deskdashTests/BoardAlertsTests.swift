@@ -187,3 +187,29 @@ extension BoardAlertsTests {
         XCTAssertEqual(merged, event)
     }
 }
+
+extension BoardAlertsTests {
+    func testHiddenWaitsResumeWithoutAnAlertForOldWork() {
+        for initiallyHidden in [true, false] {
+            var settings = PhoneSettings()
+            var tracker = PhoneAttentionTracker()
+            func events(_ seconds: Double, _ count: Int?, _ other: Int) -> Set<String> {
+                let time = start + seconds
+                let reports = [
+                    RemoteStatus(id: "sample", name: "Example", written: time,
+                                 agents: count.map { .init(waiting: $0) }),
+                    RemoteStatus(id: "other", name: "Example", written: time, agents: .init(waiting: other))
+                ]
+                return tracker.observe(reports, meters: [], settings: settings, at: time).waiting
+            }
+            if !initiallyHidden { XCTAssertTrue(events(0, 0, 0).isEmpty) }
+            settings.hidden = ["sample"]
+            XCTAssertTrue(events(1, 1, 0).isEmpty)
+            settings.hidden = []
+            XCTAssertEqual(events(2, nil, 1), ["other"])
+            XCTAssertTrue(events(3, 2, 1).isEmpty)
+            XCTAssertEqual(events(4, 3, 1), ["sample"])
+            XCTAssertTrue(events(5, 3, 1).isEmpty)
+        }
+    }
+}

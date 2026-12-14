@@ -160,10 +160,29 @@ struct PhoneAttentionTracker {
     private var waits = WaitingTracker()
     private var plans = MeterAlertTracker()
     private var board = BoardAlertTracker()
+    private var awaitingBaseline = Set<String>()
+    private var hidden = Set<String>()
+
+    mutating func updateVisibility(_ settings: PhoneSettings) {
+        let excluded = Set(settings.hidden)
+        if hidden != excluded {
+            // Changing visibility can swap the provider of a merged plan.
+            plans = MeterAlertTracker()
+            hidden = excluded
+        }
+        awaitingBaseline.formUnion(excluded)
+    }
 
     mutating func observe(_ visible: [RemoteStatus], meters: [Meter], settings: PhoneSettings, at now: Date) -> PhoneAttention {
         var result = PhoneAttention()
-        if waits.observe(visible, at: now) && settings.waitingAlerts { result.waiting = waits.triggeredIDs }
+        updateVisibility(settings)
+        let shown = visible.filter { !hidden.contains($0.id) }
+        if waits.observe(shown, at: now) && settings.waitingAlerts {
+            result.waiting = waits.triggeredIDs.subtracting(awaitingBaseline)
+        }
+        for mac in shown where !mac.offline(at: now) && mac.reportedActivity?.waiting != nil {
+            awaitingBaseline.remove(mac.id)
+        }
         if plans.observe(meters, at: now) && settings.planAlerts { result.meters = plans.triggeredIDs }
         let cards = board.observe(visible, settings: settings, at: now)
         if !cards.isEmpty, let mac = settings.boardMac(in: visible, at: now) {

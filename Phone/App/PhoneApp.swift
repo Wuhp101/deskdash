@@ -146,6 +146,8 @@ final class PhoneModel: ObservableObject {
         let language = s.language != settings.language
         settings = s
         if language { Words.use(s.language) }
+        if visibility { attention.updateVisibility(s) }
+        if let snapshot { pruneAttention(snapshot, at: Date()) }
         if visibility { WatchBridge.shared.refresh() }
         if visibility || language { WidgetCenter.shared.reloadAllTimelines() }
         applyAwake()
@@ -179,7 +181,7 @@ final class PhoneModel: ObservableObject {
 
     private func tick() {
         now = Date()
-        if let alert, now >= alert.until { self.alert = nil }
+        if let snapshot { pruneAttention(snapshot, at: now) }
         if settings.turns, !paused, inspected == nil, review == nil, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= settings.seconds {
             step(1, user: false)
         }
@@ -245,6 +247,23 @@ final class PhoneModel: ObservableObject {
 
     // MARK: alerts
 
+    /// Expiry and withdrawal apply even while paused or viewing Settings.
+    /// Pruning must never generate a fresh transition or extend a banner.
+    private func pruneAttention(_ snapshot: PhoneSnapshot, at time: Date) {
+        guard alert != nil || review != nil else { return }
+        let visible = snapshot.shown(at: time)
+        let meters = snapshot.meters(at: time)
+        if let review {
+            let valid = review.current(visible, meters: meters, settings: settings, at: time)
+            if valid != review { self.review = valid }
+        }
+        if let alert {
+            let routes = alert.routes.current(visible, meters: meters, settings: settings, at: time)
+            if time >= alert.until || routes.isEmpty { self.alert = nil }
+            else if routes != alert.routes { self.alert = Alert(routes: routes, until: alert.until) }
+        }
+    }
+
     /// A session that has started to wait, or a meter that has become tight, since the last read: the display goes to
     /// its page and holds it, a frame blinks around it for 20 s (on the 1 s tick, as on the Mac), and, with `sound`
     /// on, a short sound plays. What was already so when the app opened calls nothing.
@@ -253,7 +272,10 @@ final class PhoneModel: ObservableObject {
         let visible = s.shown(at: now)
         let meters = s.meters(at: now)
         let fresh = attention.observe(visible, meters: meters, settings: settings, at: now)
-        guard inspected == nil, !paused, !showSettings, UIApplication.shared.applicationState == .active else { return }
+        guard inspected == nil, !paused, !showSettings, UIApplication.shared.applicationState == .active else {
+            pruneAttention(s, at: now)
+            return
+        }
         if let review {
             var current = review.current(visible, meters: meters, settings: settings, at: now)
             current.include(fresh)
@@ -266,9 +288,10 @@ final class PhoneModel: ObservableObject {
         }
         routes.include(fresh)
         guard !routes.isEmpty else { alert = nil; return }
-        let kind: Alert.Kind = !routes.waiting.isEmpty ? .waiting : !routes.meters.isEmpty ? .limit : .board
         let until = fresh.isEmpty ? alert?.until ?? now : now + 20
-        alert = Alert(kind: kind, routes: routes, until: until)
+        let next = Alert(routes: routes, until: until)
+        alert = next
+        let kind = next.kind
         guard !fresh.isEmpty else { return }
         let destination: DisplayPage = kind == .waiting ? .agents : kind == .limit ? .limits : .board
         if let i = pages.firstIndex(of: destination) {
@@ -280,7 +303,7 @@ final class PhoneModel: ObservableObject {
 
     struct Alert: Equatable {
         enum Kind { case waiting, limit, board }
-        var kind: Kind
+        var kind: Kind { !routes.waiting.isEmpty ? .waiting : !routes.meters.isEmpty ? .limit : .board }
         var routes: PhoneAttention
         var until: Date
         var color: Color { kind == .waiting ? Tint.waiting : Tint.down }

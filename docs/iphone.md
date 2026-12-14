@@ -336,6 +336,10 @@ simultaneous alerts and stays open until you return. New events join without ano
 reviewing. It resolves identifiers against the current visible reports and active rules. An empty
 review can mean a missing report, a changed rule or recovery. It does not prove a task finished.
 The routes are held in memory and cleared on a source change. They are never added to a widget URL.
+Updated reports and setting changes can retire a banner or remove a review item even while
+rotation is paused or settings are open. Turning alerts back on does not restore dismissed routes.
+After showing a hidden Mac, its first readable waiting count establishes a silent baseline.
+Changing visibility also resets the baseline for merged plan readings because their source can change.
 
 The shared editor keeps the last 30 board changes in memory while open. Undo and redo write a
 fresh revision for the affected settings. Changing a different preference leaves history intact.
