@@ -127,7 +127,9 @@ and, if turned on, Yahoo Finance, above). They keep a minute's market prices and
 ## Other Macs: the shared folder
 
 With `share.publish` enabled (the default), the Mac writes to the iPhone app’s iCloud Documents
-folder when available and to any explicit `share.folder`. Clearing the custom folder leaves iCloud reporting
+folder when available and to any explicit `share.folder`. Automatic discovery checks the
+[paired phone identifier](iphone.md#pairing-a-mac-build-with-a-phone-app) in the Mac build.
+It ignores unrelated containers and symbolic links at the root, container or Documents directory. Clearing the custom folder leaves iCloud reporting
 enabled. Turn off publishing to stop future writes and relays from this Mac. Existing copies remain.
 A Mac can relay older clients’ reports from the custom folder into iCloud, keeping the original report time.
 

@@ -107,9 +107,9 @@ copy_words "$appex/Contents/Resources" "$appex/Contents/Info.plist"
 build=$(date +%Y%m%d%H%M%S)
 plutil -replace CFBundleVersion -string "$build" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$build" "$appex/Contents/Info.plist"
-stamp "$app/Contents/Info.plist"
-stamp "$feeder/Contents/Info.plist"
-stamp "$appex/Contents/Info.plist"  # the Macs page compares the other Macs' builds with this one
+stamp_mac "$app/Contents/Info.plist"
+stamp_mac "$feeder/Contents/Info.plist"
+stamp_mac "$appex/Contents/Info.plist"  # the Macs page compares the other Macs' builds with this one
 
 identity=${DESKDASH_WIDGET_SIGN_IDENTITY:-}
 if [ -z "$identity" ]; then

@@ -23,3 +23,21 @@ stamp() {
   plutil -replace DeskdashCommit -string "$commit" "$1"
   plutil -replace DeskdashCommitDate -string "$(git log -1 --format=%ct)" "$1"
 }
+
+# Pin automatic Mac reporting to the paired phone app. Keep local publisher settings out of Git.
+stamp_mac() {
+  stamp "$1"
+  (
+    id=${DESKDASH_PHONE_BUNDLE_ID:-}
+    config="$HOME/Library/Application Support/deskdash/phone-bundle-id"
+    if [ -z "$id" ] && [ -f "$config" ]; then
+      id=$(cat "$config")
+    fi
+    [ -n "$id" ] || exit 0
+    case "$id" in
+      *[!A-Za-z0-9.-]*|.*|*..*) echo "Invalid phone bundle identifier" >&2; exit 1 ;;
+      *.deskdash) plutil -replace DeskdashPhoneBundleID -string "$id" "$1" ;;
+      *) echo "Expected a phone bundle identifier ending in .deskdash" >&2; exit 1 ;;
+    esac
+  )
+}

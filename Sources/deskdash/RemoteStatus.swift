@@ -596,22 +596,30 @@ enum RemoteFolder {
     }
 
     #if os(macOS)
-    /// The deskdash iPhone app's own iCloud folder as this Mac syncs it (docs/iphone.md):
-    /// ~/Library/Mobile Documents/iCloud~<the app's ID, dots as ~>/Documents, for an app ID ending in ".deskdash". macOS
-    /// keeps every iCloud container of the account here, the apps it does not have too, so it shows up once the iPhone
-    /// app has used it. The Macs write into it as well as into `share.folder`, and use it when that is "": then nobody
-    /// has to choose a folder on either side. Nil when no such iPhone app has used iCloud on this account.
+    /// A suffix is not proof that another app's container belongs to this release.
     static var phoneFolder: URL? {
+        let bundle = Bundle.main
+        let identifier = bundle.object(forInfoDictionaryKey: "DeskdashPhoneBundleID") as? String
+        let standalone = !["app", "appex"].contains(bundle.bundleURL.pathExtension)
+        let explicit = standalone ? ProcessInfo.processInfo.environment["DESKDASH_PHONE_BUNDLE_ID"] : nil
+        guard let id = identifier ?? explicit else { return nil }
         let root = URL(fileURLWithPath: WidgetFeed.home + "/Library/Mobile Documents", isDirectory: true)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        for name in names.sorted() where name.hasPrefix("iCloud~") && name.hasSuffix("~deskdash") {
-            let documents = root.appendingPathComponent(name).appendingPathComponent("Documents", isDirectory: true)
-            var isDir: ObjCBool = false
-            if FileManager.default.fileExists(atPath: documents.path, isDirectory: &isDir), isDir.boolValue {
-                return documents
-            }
+        return phoneFolder(in: root, bundleID: id)
+    }
+
+    static func phoneFolder(in root: URL, bundleID: String) -> URL? {
+        let parts = bundleID.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2, parts.last == "deskdash", parts.allSatisfy({ part in
+            !part.isEmpty && part.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) ||
+                (97...122).contains($0) || $0 == 45 }
+        }) else { return nil }
+        let container = root.appendingPathComponent("iCloud~" + parts.joined(separator: "~"), isDirectory: true)
+        let documents = container.appendingPathComponent("Documents", isDirectory: true)
+        for directory in [root, container, documents] {
+            guard let values = try? directory.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+                  values.isSymbolicLink == false, values.isDirectory == true else { return nil }
         }
-        return nil
+        return documents
     }
 
     /// The folder the Macs page reads: `share.folder`, or the iPhone app's folder while that is "".

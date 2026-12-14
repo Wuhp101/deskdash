@@ -42,15 +42,23 @@ final class PhoneFolderTests: XCTestCase {
     }
 
     func testFindsTheIPhonesFolder() throws {
+        let previous = ProcessInfo.processInfo.environment["DESKDASH_PHONE_BUNDLE_ID"]
+        setenv("DESKDASH_PHONE_BUNDLE_ID", "com.example.deskdash", 1)
+        defer {
+            if let previous { setenv("DESKDASH_PHONE_BUNDLE_ID", previous, 1) }
+            else { unsetenv("DESKDASH_PHONE_BUNDLE_ID") }
+        }
         // (folders in Mobile Documents, each with Documents inside unless it ends in "!", what is found)
         let cases: [([String], String?)] = [
             ([], nil),
             (["com~apple~CloudDocs", "iCloud~com~example~notes"], nil),
             (["iCloud~com~example~deskdash"], "iCloud~com~example~deskdash"),
-            (["iCloud~a~deskdash!", "iCloud~b~deskdash", "com~apple~CloudDocs"], "iCloud~b~deskdash"),
+            (["iCloud~a~deskdash!", "iCloud~b~deskdash", "com~apple~CloudDocs"], nil),
             (["iCloud~com~example~deskdash!"], nil),  // no Documents yet: the iPhone has not used it
-            (["iCloud~com~example~deskdashx", "iCloud~org~other~deskdash"], "iCloud~org~other~deskdash"),
-            (["iCloud~b~deskdash", "iCloud~a~deskdash"], "iCloud~a~deskdash"),  // more than one: the same one each time
+            (["iCloud~com~example~deskdashx", "iCloud~org~other~deskdash"], nil),
+            (["iCloud~b~deskdash", "iCloud~a~deskdash"], nil),
+            (["iCloud~a~deskdash", "iCloud~com~example~deskdash"], "iCloud~com~example~deskdash"),
+            (["iCloud~com~example~deskdash!", "iCloud~other~deskdash"], nil),
         ]
         for (folders, expected) in cases {
             let home = FileManager.default.temporaryDirectory.appendingPathComponent("phone-folder-\(UUID().uuidString)")
@@ -162,6 +170,33 @@ extension PhoneFolderTests {
         for (age, scanning, enabled, expected) in cases {
             let result = PublicationSchedule.usage(at: start + age, started: scanning ? start : nil, enabled: enabled)
             XCTAssertEqual(result, expected)
+        }
+    }
+}
+
+extension PhoneFolderTests {
+    func testOnlyPinnedRealDirectoriesCanReceiveReports() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("reports-\(UUID().uuidString)")
+        let id = "com.example.deskdash"
+        for component in ["root", "container", "documents", "none"] {
+            let folder = base.appendingPathComponent(component)
+            let root = folder.appendingPathComponent("Mobile Documents")
+            let container = root.appendingPathComponent("iCloud~com~example~deskdash")
+            let destination = container.appendingPathComponent("Documents")
+            let other = folder.appendingPathComponent("other")
+            try fm.createDirectory(at: other, withIntermediateDirectories: true)
+            for (name, directory) in [("root", root), ("container", container), ("documents", destination)] {
+                if name == component {
+                    try fm.createSymbolicLink(at: directory, withDestinationURL: other)
+                } else {
+                    try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+                }
+            }
+            XCTAssertEqual(RemoteFolder.phoneFolder(in: root, bundleID: id) != nil, component == "none", component)
+            for invalid in ["com..example.deskdash", "", ".deskdash", "com~example.deskdash", "../com.example.deskdash"] {
+                XCTAssertNil(RemoteFolder.phoneFolder(in: root, bundleID: invalid))
+            }
         }
     }
 }

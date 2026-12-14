@@ -39,7 +39,7 @@ publish_fleet() {
     plutil -replace CFBundleVersion -string "$build" "$meta"
     plutil -replace CFBundleShortVersionString -string "$version" "$meta"
     plutil -replace DeskdashRelease -integer "$build" "$meta"
-    stamp "$meta"
+    stamp_mac "$meta"
   done
   # The feeder and the dashboard are the same executable with different arguments.
   cp "$feeder/Contents/MacOS/deskdash" "$dock/Contents/MacOS/deskdash"

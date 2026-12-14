@@ -33,6 +33,18 @@ where its copy is older (`RemoteFolder.relay`), and an iPhone that had a folder 
 iOS still opens it, each Mac's newest file winning (`PhoneShared.folders`; Settings shows it under "Also reads"). Once
 the app has iCloud, iOS refuses the bookmark made before, and the iPhone forgets it.
 
+### Pairing a Mac build with a phone app
+
+On the build machine, set `DESKDASH_PHONE_BUNDLE_ID` to the iPhone app identifier, for example
+`com.example.deskdash`. Alternatively, store that identifier alone in
+`~/Library/Application Support/deskdash/phone-bundle-id`. The Mac build scripts include it
+in the app, feeder and extension before signing. The identifier is public bundle metadata.
+Do not put credentials in that file. Standalone command-line runs use the environment variable.
+
+Installed apps use only the pinned identifier. An unrelated app whose name also ends in
+`.deskdash` cannot become the fallback destination. Without a pin, automatic discovery is off.
+Explicit shared folders still work. Receiving Macs do not need the build configuration file.
+
 ## The second screen
 
 Open the app with the iPhone on a stand. It shows every Mac together, then the sessions, then the plan limits, then
