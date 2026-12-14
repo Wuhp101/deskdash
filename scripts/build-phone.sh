@@ -123,6 +123,8 @@ plutil -replace CFBundleIdentifier -string "$app_id" "$app/Info.plist"
 plutil -replace CFBundleIdentifier -string "$widgets_id" "$appex/Info.plist"
 copy_words "$app" "$app/Info.plist"
 copy_words "$appex" "$appex/Info.plist"
+cp Phone/PrivacyInfo.xcprivacy "$app/"
+cp Phone/PrivacyInfo.xcprivacy "$appex/"
 build_number=$(date +%Y%m%d%H%M)
 for plist in "$app/Info.plist" "$appex/Info.plist"; do
   plutil -replace CFBundleSupportedPlatforms -json "[\"$platform\"]" "$plist"

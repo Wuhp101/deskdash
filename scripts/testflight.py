@@ -56,6 +56,7 @@ def generate(out, app, team, number, revision, shared):
         images=[dict(filename="icon.png", idiom="universal", platform="ios", size="1024x1024")],
         info=dict(author="deskdash", version=1))))
     resources = [ref(p.resolve(), "folder") for p in sorted(Path("Widget/Words").glob("*.lproj"))]
+    watch_resources = resources + [ref(Path("Watch/PrivacyInfo.xcprivacy").resolve(), "text.xml")]
     resources.append(ref(Path("Phone/PrivacyInfo.xcprivacy").resolve(), "text.xml"))
     common = [Path(p) for p in shared] + [Path("Widget/Extension/" + name + ".swift") for name in ("Demo", "ReportSignal")]
     for directory in ("Shared", "Widgets"):
@@ -81,7 +82,7 @@ def generate(out, app, team, number, revision, shared):
     watch_sources = [Path(p) for p in shared] + sorted(Path("Watch").glob("*.swift"))
     watch_phases = [phase("PBXSourcesBuildPhase", [ref(p.resolve(), "sourcecode.swift") for p in watch_sources]),
                     phase("PBXFrameworksBuildPhase", []),
-                    phase("PBXResourcesBuildPhase", resources + [ref("Watch.xcassets", "folder.assetcatalog")])]
+                    phase("PBXResourcesBuildPhase", watch_resources + [ref("Watch.xcassets", "folder.assetcatalog")])]
     watch_product = obj("PBXFileReference", path="DeskDashWatch.app", explicitFileType="wrapper.application",
                         sourceTree="BUILT_PRODUCTS_DIR")
     watch_config = configs(INFOPLIST_FILE="Watch.plist", PRODUCT_BUNDLE_IDENTIFIER=watch_id,
@@ -146,6 +147,30 @@ def generate(out, app, team, number, revision, shared):
                                                           objects=objects, rootObject=root), indent=2))
 
 
+def check_privacy(manifest, symbols, name):
+    # Targeted checks for direct imports in these products, not a full API audit.
+    require(manifest.get("NSPrivacyTracking") is False and manifest.get("NSPrivacyTrackingDomains") == []
+            and manifest.get("NSPrivacyCollectedDataTypes") == [], f"{name}: review data practices")
+    expected = {}
+    if "_OBJC_CLASS_$_NSUserDefaults" in symbols:
+        expected["NSPrivacyAccessedAPICategoryUserDefaults"] = ["CA92.1"]
+    if symbols.intersection({"_stat", "_lstat", "_fstat", "_fstatat"}):
+        expected["NSPrivacyAccessedAPICategoryFileTimestamp"] = ["3B52.1", "C617.1"]
+    entries = manifest.get("NSPrivacyAccessedAPITypes", [])
+    declared = {entry["NSPrivacyAccessedAPIType"]: sorted(entry["NSPrivacyAccessedAPITypeReasons"])
+                for entry in entries}
+    require(len(entries) == len(declared) and declared == expected,
+            f"{name}: review required reason APIs and privacy manifest")
+
+
+def verify_privacy(bundle, executable, source):
+    manifest = plist(bundle/"PrivacyInfo.xcprivacy")
+    require(manifest == plist(Path(source)/"PrivacyInfo.xcprivacy"), f"{bundle.name}: privacy manifest")
+    imports = subprocess.check_output(["xcrun", "nm", "-u", bundle/executable], text=True)
+    symbols = {line.strip().split("$INODE")[0] for line in imports.splitlines()}
+    check_privacy(manifest, symbols, bundle.name)
+
+
 def verify(out, app, team, number, revision, signed):
     archive = out / "deskdash.xcarchive"
     meta = plist(archive/"Info.plist")["ApplicationProperties"]
@@ -168,7 +193,7 @@ def verify(out, app, team, number, revision, signed):
     for path in ("DeskDashWatch", "Assets.car", "PrivacyInfo.xcprivacy", "en.lproj/Localizable.strings",
                  "zh-Hant.lproj/Localizable.strings", "ja.lproj/Localizable.strings"):
         require((watch/path).is_file(), f"missing Watch {path}")
-    require(plist(watch/"PrivacyInfo.xcprivacy") == plist(Path("Phone/PrivacyInfo.xcprivacy")), "Watch privacy manifest")
+    verify_privacy(watch, "DeskDashWatch", "Watch")
     require((archive/"dSYMs/DeskDashWatch.app.dSYM").is_dir(), "missing Watch symbols")
     if signed:
         subprocess.run(["codesign", "--verify", "--strict", watch], check=True)
@@ -194,7 +219,7 @@ def verify(out, app, team, number, revision, signed):
         require((archive/"dSYMs"/(bundle.name+".dSYM")).is_dir(), "missing debug symbols")
         for lang in ("en", "zh-Hant", "ja"):
             require((bundle/(lang+".lproj")/"Localizable.strings").is_file(), f"missing {lang}")
-        require(plist(bundle/"PrivacyInfo.xcprivacy") == plist(Path("Phone/PrivacyInfo.xcprivacy")), "privacy manifest")
+        verify_privacy(bundle, info["CFBundleExecutable"], "Phone")
         if signed:
             subprocess.run(["codesign", "--verify", "--strict", bundle], check=True)
             # Newer codesign defaults to a human-readable representation. Require a plist.

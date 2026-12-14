@@ -294,3 +294,21 @@ in-app alert card can still display details. Delivery depends on macOS notificat
 ## Local activity records
 
 The activity scanner reads numeric PID JSON records in the Claude sessions directory and JSON records in the configured hook directory. It skips key files, refuses symbolic links at the registry directory and record itself, and reads only regular files up to 256 KiB each. If a scan fails, the next shared status omits activity counts and session details.
+
+## Required reason APIs in Apple mobile builds
+
+The iPhone and iPad app and its widget use their own preferences for app settings
+(`CA92.1`). File validation calls `lstat` and `fstat` to check type and size before
+decoding reports and settings. This covers the app's own storage (`C617.1`) and
+folders explicitly granted in Files (`3B52.1`). The displayed time of a Mac's
+report comes from the report itself. File timestamps are not used to identify a
+device. The Watch companion has a separate manifest. Its current overview receives
+a limited snapshot from the paired phone.
+
+The archive check compares each bundled manifest with its source and checks direct
+imports for these file APIs and user defaults. Run `python3 -I scripts/test-archive-privacy.py`
+from the repository root to test missing or conflicting declarations. These checks do
+not inspect every API, indirect framework call or network recipient. Review changes
+against Apple's [API categories](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
+and [approved reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons)
+and review the App Store privacy answers separately before distribution.
