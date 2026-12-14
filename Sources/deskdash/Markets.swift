@@ -135,6 +135,7 @@ final class MarketsService {
 
     /// One-shot read of every perp's context (for `deskdash snapshot`, which cannot wait for the stream).
     func fetchOnce(_ symbols: [String]) async {
+        guard !symbols.isEmpty else { return }
         struct Universe: Decodable {
             struct Asset: Decodable { let name: String }
             let universe: [Asset]

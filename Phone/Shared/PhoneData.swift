@@ -217,7 +217,7 @@ enum PhoneShared {
             // Seen once the app had iCloud (2026-12-12): iOS refuses the bookmark made before. With the app's own folder
             // there is nothing to choose again (an updated Mac copies the older Macs into it, RemoteFolder.relay), so
             // it is forgotten; without one, Settings offers the folder picker again.
-            note("chosen folder: the bookmark does not resolve (\(error.localizedDescription))" + (usesCloud ? ", forgotten" : ""))
+            note("chosen folder: the bookmark does not resolve (\((error as NSError).code))" + (usesCloud ? ", forgotten" : ""))
             if usesCloud { forgetFolder() }
             return nil
         }
@@ -240,7 +240,7 @@ enum PhoneShared {
     nonisolated(unsafe) private static var trace: [String] = []
 
     /// A line for the trace a read pass leaves in the first folder (.deskdash-iphone.log), so a Mac can tell why a
-    /// folder was not read. Only folder names, counts and errors: nothing from the files.
+    /// folder was not read. Keep only folder roles, counts and numeric error codes.
     private static func note(_ line: String) {
         traceLock.lock()
         trace.append(line)
@@ -280,10 +280,10 @@ enum PhoneShared {
             defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
             let late = bringDown(folder)
             let scan = RemoteFolder.scan(folder, ownID: nil, now: observed)
-            let name = folder == primary && usesCloud ? "iCloud folder" : "chosen folder \(folder.lastPathComponent)"
+            let name = folder == primary && usesCloud ? "iCloud folder" : "chosen folder"
             guard scan.listed else {
                 var why = ""
-                do { _ = try FileManager.default.contentsOfDirectory(atPath: folder.path) } catch { why = " (\(error.localizedDescription))" }
+                do { _ = try FileManager.default.contentsOfDirectory(atPath: folder.path) } catch { why = " (\((error as NSError).code))" }
                 note("\(name): access \(accessing ? "granted" : "not granted"), not listed\(why)")
                 continue
             }

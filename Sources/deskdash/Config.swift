@@ -73,7 +73,7 @@ struct Config: Codable, Equatable, Sendable {
 
     struct Markets: Codable, Equatable, Sendable {
         /// Hyperliquid perp names, e.g. BTC, ETH, SOL, HYPE, kPEPE.
-        var symbols = ["BTC", "ETH", "SOL"]
+        var symbols: [String] = []
         var perPage = 3
 
         /// `perPage` as the markets page draws it: one to five rows fit.
@@ -155,7 +155,7 @@ struct Config: Codable, Equatable, Sendable {
         /// `pages.order`.
         var onClock = true
         /// Covers from Spotify's oEmbed and Apple's iTunes Search (public, no key), looked up once per album.
-        var artwork = true
+        var artwork = false
         /// Each new track takes the screen for `takeoverSeconds`, the way a Telegram post does.
         var takeover = false
         var takeoverSeconds = 5.0

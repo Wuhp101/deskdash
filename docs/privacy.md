@@ -7,27 +7,25 @@ from the code. Each entry names the file and function that does it, so you can c
 
 ## In short
 
-- **No analytics, no telemetry, no crash reports, no accounts, no ads.** deskdash has no dependencies beyond the macOS
-  SDK (`Package.swift`), and the only places it connects to are those in the table below (Hyperliquid, Open-Meteo, Finnhub,
-  Yahoo Finance if you turn it on, Apple's iTunes Search and Spotify, and the cover images those last two point to).
-- **It never reads a credential.** No passwords, API keys, tokens or cookies: it does not open `~/.codex/auth.json`
-  or Claude Code's session keys (`~/.claude/sessions/*.key`), and asks nothing to sign in. The one key it holds is a
-  Finnhub key you paste in yourself, for US stock prices: kept in `~/.local/state/deskdash/widgets/quotes.json`,
-  readable by you only, and sent to Finnhub only, in a request header.
-- **What it reads stays on the Mac.** Your agents' logs, your photos, your system's numbers and the music you play
-  are read locally and written only to files in your home folder for the widgets. None of it is sent anywhere,
-  except the few things each network call below names (a city, coordinates, market symbols, a song's artist and
-  title).
-- **It listens on no port** and runs no server.
-- **Other Macs are off until you choose a folder.** With `share.folder` set, each Mac writes a small status file into
-  that folder and reads the others'; it goes only where your own sync (iCloud Drive, Dropbox, a NAS) takes that
-  folder. See "Other Macs" below.
+- **Storage.** The feeder reads local sources. Shared summaries can include device names, system readings,
+  usage and plan limits. The iPhone app uses its private iCloud container. The Mac also supports a folder
+  you configure, including one synced by another provider. Anyone with access to that folder can read the files.
+- **Network.** The default configuration contains no market symbols, weather location or cover lookups.
+  Existing explicit settings survive an upgrade. The table lists optional services used by the widgets and feeder.
+  These services receive requests directly from your device. The app does not need a deskdash backend.
+- **Keys.** The widgets do not need agent sign-in files. A Finnhub key you enter for US stock prices is stored in
+  `~/.local/state/deskdash/widgets/quotes.json` and sent to Finnhub in a request header.
+- **Distribution.** Apple handles TestFlight and may provide diagnostics and feedback to the developer.
+  The Mac updater uses private iCloud Drive for releases and update receipts. This is separate from device reporting.
+- **Other modes.** The full desktop service can also request public channels from Telegram (channel names),
+  and Dyson setup contacts Dyson for authentication and device discovery. Configured purifiers use local MQTT.
+  These integrations are separate from the widget feeder.
 
 ## Network: what is sent, to whom, when, and how to turn it off
 
 | Who | Sent | When | Turn it off |
 |---|---|---|---|
-| **Hyperliquid** (`wss://api.hyperliquid.xyz/ws`, `https://api.hyperliquid.xyz/info`) | The market symbols in `markets.symbols`: by default `BTC`, `ETH`, `SOL` | The feeder holds a WebSocket open while it runs, one subscription per symbol, and asks for 24 hours of 15-minute candles every 10 minutes. Paused in Low Power Mode | `"markets": { "symbols": [] }` in `~/.config/deskdash/config.json` |
+| **Hyperliquid** (`wss://api.hyperliquid.xyz/ws`, `https://api.hyperliquid.xyz/info`) | The market symbols in `markets.symbols`: empty by default | The feeder holds a WebSocket open while it runs, one subscription per symbol, and asks for 24 hours of 15-minute candles every 10 minutes. Paused in Low Power Mode | `"markets": { "symbols": [] }` in `~/.config/deskdash/config.json` |
 | **Open-Meteo forecast** (`https://api.open-meteo.com/v1/forecast`) | The latitude and longitude of the place you chose, and °C or °F | Every 15 minutes (2 after a failure), only once a place is chosen. No place is set until you choose one | Choose no place, or `"weather": { "enabled": false }` |
 | **Open-Meteo city search** (`https://geocoding-api.open-meteo.com/v1/search`) | The city name you typed, and English or Chinese | Only when you press Search in the app's Clock & Weather tab | Don't search |
 | **Hyperliquid, from the widgets** (`https://api.hyperliquid.xyz/info`) | Nothing of yours: every perp's prices, and 24 hours of candles for each crypto pair you typed (`BTC-USD`) | While a markets page shows; at most once a minute per symbol | Type no crypto pairs |
@@ -51,7 +49,7 @@ Where each is in the code:
   symbol may use: `QuoteSources` in `Sources/deskdash/WidgetFeed.swift`, written by the app's `PriceSources`
   (`Widget/Host/SectionTabs.swift`).
 - Covers: `Sources/deskdash/NowPlaying.swift`, `CoverLookup` and `NowPlayingService.lookUpCover`, which returns at
-  once when `music.artwork` is off (`Config.Music.artwork`, on by default).
+  once when `music.artwork` is off (`Config.Music.artwork`, off by default).
 
 Not in the widgets: the dock screen's app (`deskdash` without `widgets`) can also watch public Telegram channels
 (`t.me`) and connect a Dyson purifier (Dyson's cloud once, then the purifier on your network). Those services are
@@ -115,10 +113,15 @@ and, if turned on, Yahoo Finance, above). They keep a minute's market prices and
 
 ## Other Macs: the shared folder
 
-Off until `share.folder` is set (in the app's Macs tab, or the config); deskdash itself sends nothing over the network
-for it. Each Mac writes `<folder>/<machine id>.json` and reads the other `.json` files there. Where the folder's
-contents go is up to whatever syncs it: iCloud Drive keeps it in your iCloud account, Dropbox in yours, a NAS share on
-your network. Anyone who can read that folder can read these files.
+With `share.publish` enabled (the default), the Mac writes to the iPhone app’s iCloud Documents
+folder when available and to any explicit `share.folder`. Clearing the custom folder leaves iCloud reporting
+enabled. Turn off publishing to stop future writes and relays from this Mac. Existing copies remain.
+A Mac can relay older clients’ reports from the custom folder into iCloud, keeping the original report time.
+
+The iPhone and Mac also share layout settings in `settings/phone.json`. The iPhone records its read time,
+build and device count in `settings/phone-seen.json`. The last 300 diagnostic lines in `.deskdash-iphone.log`
+can include app or widget read times, access results, counts and error codes. Older versions could include
+folder names or system error descriptions. Widgets can use the last snapshot stored in the local app group.
 
 The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, built by `SharePublisher.build` in
 `Sources/deskdash/Share.swift`; `deskdash share` prints exactly what this Mac would write):
@@ -134,7 +137,8 @@ The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, 
   `share.sessionNames` (off by default: a session's title can say what you are working on);
 - tokens counted today and in the last 7 days, by agent (counts only);
 - the meters this Mac shows (Claude's and Codex's plan windows, and your meter files' values), with when each was
-  reported.
+  reported;
+- build information and whether the report was direct or relayed, when available.
 
 What it reads: the other `.json` files in the folder, each at most 256 KB; a file that is only an iCloud placeholder is
 asked for with `FileManager.startDownloadingUbiquitousItem` (`RemoteFolder.scan`). The feeder puts the other Macs into
