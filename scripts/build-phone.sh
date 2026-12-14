@@ -113,8 +113,10 @@ cat > "$icons/Contents.json" <<'JSON'
 { "images": [ { "filename": "icon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" } ],
   "info": { "author": "deskdash", "version": 1 } }
 JSON
-xcrun actool "$out/Icons.xcassets" --compile "$app" --platform $sdk_name --minimum-deployment-target 17.0 \
-  --target-device iphone --target-device ipad --app-icon AppIcon --output-partial-info-plist "$out/icon.plist" --output-format human-readable-text >/dev/null
+# The asset compiler may retain another Xcode build's working directory.
+xcrun actool "$PWD/$out/Icons.xcassets" --compile "$PWD/$app" --platform $sdk_name --minimum-deployment-target 17.0 \
+  --target-device iphone --target-device ipad --app-icon AppIcon --output-partial-info-plist "$PWD/$out/icon.plist" \
+  --output-format human-readable-text >"$out/actool.log" || { cat "$out/actool.log" >&2; exit 1; }
 /usr/libexec/PlistBuddy -c "Merge $out/icon.plist" "$app/Info.plist" >/dev/null
 cp Phone/Widgets-Info.plist "$appex/Info.plist"
 plutil -replace CFBundleIdentifier -string "$app_id" "$app/Info.plist"
