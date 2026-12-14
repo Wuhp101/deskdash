@@ -100,7 +100,7 @@ final class WidgetFeeder {
                     tokens.tick()
                     limits.tick()
                     stats.sample()
-                    share.publish()
+                    share.publish(scanningSince: tokens.activeScan)
                 }
                 continue
             }
@@ -115,7 +115,7 @@ final class WidgetFeeder {
             photos.tick()
             remotes.tick()
             exporter.tick()
-            share.tick()
+            share.tick(scanningSince: tokens.activeScan)
         }
     }
 
@@ -136,7 +136,10 @@ final class WidgetFeeder {
                                (NSWorkspace.screensDidWakeNotification, false), (NSWorkspace.didWakeNotification, false)] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    if name == NSWorkspace.didWakeNotification { self?.share.resume() }
+                    if name == NSWorkspace.didWakeNotification {
+                        self?.tokens.resume()
+                        self?.share.resume()
+                    }
                     self?.set(displaysAsleep: asleep)
                 }
             }

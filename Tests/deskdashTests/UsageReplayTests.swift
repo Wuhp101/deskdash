@@ -276,3 +276,31 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    @MainActor
+    func testWakeDiscardsInFlightScanAndChecksAgain() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = root.appendingPathComponent("archived_sessions")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let date = Date()
+        let time = ISO8601DateFormatter().string(from: date)
+        let row = #"{"timestamp":"\#(time)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":20,"output_tokens":5}}}}"#
+        try (row + "\n").write(to: dir.appendingPathComponent("rollout-example.jsonl"), atomically: true, encoding: .utf8)
+        let dashboard = Dashboard(config: Config())
+        let service = TokensService(dash: dashboard)
+        service.apply(.init(claude: "", codex: root.path, gemini: "", muse: "", history: ""), enabled: true)
+        for waking in [true, false] {
+            service.tick()
+            XCTAssertNotNil(service.activeScan)
+            if waking { service.resume() }
+            for _ in 0..<200 where service.activeScan != nil { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertNil(service.activeScan)
+            if waking {
+                XCTAssertNil(dashboard.tokens)
+            } else {
+                XCTAssertEqual(dashboard.tokens?.on(LocalDay.of(date)).total, 25)
+            }
+        }
+    }
+}

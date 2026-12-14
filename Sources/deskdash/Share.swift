@@ -56,6 +56,14 @@ struct RelaySchedule {
 }
 
 struct PublicationSchedule {
+    enum Usage: Equatable { case ready, waiting, omit }
+
+    /// Give an active scan a few ticks. A slow drive must not prevent system heartbeats.
+    static func usage(at now: Date, started: Date?, enabled: Bool) -> Usage {
+        guard enabled, let started else { return .ready }
+        return (0..<5).contains(now.timeIntervalSince(started)) ? .waiting : .omit
+    }
+
     private var checked: Date?
     private var retry = false
 
@@ -173,23 +181,26 @@ final class SharePublisher {
     }
 
     /// Called once a second.
-    func tick(_ now: Date = Date()) {
+    func tick(_ now: Date = Date(), scanningSince: Date?) {
         relayTick(now)
         // Not before the first system sample (or half a minute, where there is none): a status without figures is news to nobody.
         guard due(now), dash.stats != nil || now.timeIntervalSince(started) > 30 else { return }
-        publish(now)
+        publish(now, scanningSince: scanningSince)
     }
 
-    func publish(_ now: Date = Date()) {
+    func publish(_ now: Date = Date(), scanningSince: Date?) {
         guard dash.config.share.publish else { return }
+        let usage = PublicationSchedule.usage(at: now, started: scanningSince, enabled: dash.config.share.usage)
+        guard usage != .waiting else { return }
         let phone = RemoteFolder.phoneFolder
         let folders = targets(phone: phone)
-        schedule.record(at: now, retry: false)
+        schedule.record(at: now, retry: usage == .omit)
         guard !folders.isEmpty else {
             last = nil
             return
         }
-        let status = build(now)
+        var status = build(now)
+        if usage == .omit { status.tokens = nil }
         if reported == nil, folders == lastFolders, now >= writtenAt, let last, last.sameAs(status), now.timeIntervalSince(writtenAt) < max(every, 180) { return }
         var problem: String?
         var wrote = false

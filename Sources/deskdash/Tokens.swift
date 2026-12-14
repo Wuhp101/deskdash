@@ -1075,7 +1075,7 @@ final class TokensService {
     private let dash: Dashboard
     private var current: Config.Tokens?
     private var scanner: TokenScanner?
-    private var scanning = false
+    private(set) var activeScan: Date?
     private var scannedAt = Date.distantPast
     private var showing = false
 
@@ -1092,20 +1092,28 @@ final class TokensService {
         dash.tokens = nil  // Never publish the previous source while the replacement is scanning.
     }
 
+    /// Discard a result that started before sleep and rescan before publishing on wake.
+    func resume() {
+        scannedAt = .distantPast
+        dash.tokens = nil
+    }
+
     /// On the clock tick: a scan as the tokens page comes up and every 10 s while it shows, so its count keeps up with
     /// the agents; otherwise every 5 min, which keeps the rotation and the history file current.
     func tick() {
         let onPage = dash.page == .tokens
         defer { showing = onPage }
-        guard let scanner, !scanning else { return }
-        let age = Date().timeIntervalSince(scannedAt)
-        guard age < 0 || age >= (onPage ? 10 : 300) || (onPage && !showing) else { return }
-        scanning = true
-        scannedAt = Date()
+        guard let scanner, activeScan == nil else { return }
+        let now = Date()
+        let age = now.timeIntervalSince(scannedAt)
+        guard age < 0 || age >= (onPage ? 10 : 300) || (onPage && !showing)
+            || !Calendar.current.isDate(scannedAt, inSameDayAs: now) else { return }
+        activeScan = now
+        scannedAt = now
         Task(priority: .utility) {
-            let history = await scanner.refresh(save: true)
-            scanning = false
-            guard self.scanner === scanner else { return }  // the settings changed while it ran
+            let history = await scanner.refresh(now: now, save: true)
+            activeScan = nil
+            guard self.scanner === scanner, scannedAt == now else { return }  // the settings changed while it ran
             if history != dash.tokens { dash.tokens = history }
         }
     }

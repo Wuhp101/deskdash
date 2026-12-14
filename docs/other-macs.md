@@ -24,6 +24,11 @@ this Mac from relaying. Older copies can remain on receivers.
 ## Reading usage totals
 
 Status publication and token scans run separately. New senders include the scan time.
+After wake the Mac discards in-flight results and starts another scan. When publication
+is due during a scan, the Mac waits up to five seconds, then publishes the other categories
+without usage and checks again within a minute while awake. If a file that contributed
+to today's total disappears or cannot be read, deskdash keeps its local cursor and
+withholds current usage until the evidence can be checked again.
 A fresh CPU sample cannot extend a token reading past ten minutes or local midnight.
 A scan more than 30 seconds ahead of the report or receiver is ignored. The ten-minute
 window allows two normal five-minute scan intervals. A Mac with no counts in seven days,

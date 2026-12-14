@@ -85,6 +85,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(control(_:)), name: Control.notification, object: nil,
             suspensionBehavior: .deliverImmediately)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.tokens.resume()
+                self?.share.resume()
+            }
+        }
         Task { await runClock() }
     }
 
@@ -106,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             tokens.tick()
             limits.tick()
             photos.tick()
-            share.tick()
+            share.tick(scanningSince: tokens.activeScan)
             if n % 5 == 0 {
                 if !options.windowed { displays.check() }
                 let silent = dash.config.alerts.sound && SystemAudio.isSilent

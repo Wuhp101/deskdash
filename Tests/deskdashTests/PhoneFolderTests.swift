@@ -150,3 +150,18 @@ extension PhoneFolderTests {
         XCTAssertTrue(receipt.shouldReplace(nil, at: now))
     }
 }
+
+extension PhoneFolderTests {
+    func testUsageScanCannotBlockHeartbeat() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let cases: [(Double, Bool, Bool, PublicationSchedule.Usage)] = [
+            (0, true, true, .waiting), (4.99, true, true, .waiting),
+            (5, true, true, .omit), (600, true, true, .omit), (-1, true, true, .omit),
+            (0, false, true, .ready), (1, true, false, .ready)
+        ]
+        for (age, scanning, enabled, expected) in cases {
+            let result = PublicationSchedule.usage(at: start + age, started: scanning ? start : nil, enabled: enabled)
+            XCTAssertEqual(result, expected)
+        }
+    }
+}
