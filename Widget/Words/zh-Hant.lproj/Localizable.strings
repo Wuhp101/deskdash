@@ -667,3 +667,7 @@
 "Open deskdash to check iCloud sync." = "打開 deskdash 檢查 iCloud 同步狀態。";
 "%d recent reports" = "%d 台近期有回報";
 "%d delayed reports" = "%d 台回報延遲";
+"Activity unavailable" = "無工作狀態資料";
+"No session details available" = "目前沒有工作明細";
+"%d excluded · %d unverified periods" = "未計入 %d 台 · %d 台期間未確認";
+"%d Macs excluded from totals" = "有 %d 台 Mac 未計入總數";

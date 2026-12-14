@@ -425,7 +425,7 @@ struct DisplayView: View {
                             if target == .agents {
                                 Text(Words.t("Agents")).font(.dash(26, .heavy))
                                 if snapshot.sessions(at: model.now).isEmpty {
-                                    Text(Words.t("No agent working")).foregroundStyle(Ink.muted)
+                                    Text(Words.t("No session details available")).foregroundStyle(Ink.muted)
                                     PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
                                 } else { PortraitWork(snapshot: snapshot, now: model.now) }
                             } else {
@@ -1075,7 +1075,13 @@ struct TokensPage: View {
                 }
             }
 
-            let total = max(1, agents.reduce(0) { $0 + $1.tokens })
+            if t.excluded > 0 || t.legacy > 0 {
+                Text(t.legacy == 0 ? Words.t("%d Macs excluded from totals", t.excluded)
+                     : Words.t("%d excluded · %d unverified periods", t.excluded, t.legacy))
+                    .font(.dash(13, .semibold)).foregroundStyle(Tint.waiting)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            let total = max(1, t.today == 0 ? t.week : t.today)
             GeometryReader { g in
                 HStack(spacing: 3) {
                     ForEach(agents, id: \.agent) { a in
@@ -1148,7 +1154,7 @@ struct TokensPage: View {
     static func name(_ agent: String) -> String {
         switch agent {
         case "claude": "Claude"
-        case "codex": "ChatGPT"
+        case "codex": "Codex"
         case "gemini": "Gemini"
         case "muse": "Muse"
         default: agent.capitalized

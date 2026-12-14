@@ -350,7 +350,9 @@ struct MacAgents: View {
             if mac.offline(at: now) {
                 // Its last counts are not news: when it was heard from, where nothing else says so.
                 if seen, !compact { LastSeen(mac: mac, now: now, size: size) }
-            } else if a.waiting + a.working == 0 {
+            } else if mac.agents == nil {
+                if !compact { Text(Words.t("Activity unavailable")).foregroundStyle(Palette.secondary) }
+            } else if a.waiting == 0 && a.working == 0 {
                 if !compact {
                     Text(Words.t("No agent working")).foregroundStyle(Palette.secondary)
                 }
@@ -359,7 +361,7 @@ struct MacAgents: View {
                 if a.working > 0 { count(a.working, Palette.working, Words.t("working")) }
             }
             if !compact { Spacer(minLength: 0) }
-            if tokens, let t = mac.tokens, t.today > 0 {
+            if tokens, let t = mac.currentTokens(at: now), t.today > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     if !compact { Text(Words.t("[macs] TODAY")).font(.dash(size * 0.75, .heavy)).foregroundStyle(Palette.secondary) }
                     Text(Words.tokens(t.today)).foregroundStyle(compact ? Palette.secondary : Palette.text)

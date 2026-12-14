@@ -674,3 +674,7 @@
 "Open deskdash to check iCloud sync." = "deskdash を開いて iCloud の同期状況を確認してください。";
 "%d recent reports" = "%d 台から最近の報告";
 "%d delayed reports" = "%d 台の報告が遅延";
+"Activity unavailable" = "作業状況は不明です";
+"No session details available" = "作業の詳細はありません";
+"%d excluded · %d unverified periods" = "除外 %d 台 · 期間未確認 %d 台";
+"%d Macs excluded from totals" = "合計から除外した Mac は %d 台";

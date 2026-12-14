@@ -82,6 +82,17 @@ The iPhone also writes `settings/phone-seen.json` (when it last read the folder,
 every 5 minutes, so the Mac's tab can say whether the iPhone is reading. Settings › Data on the iPhone shows when it
 last read the folder and when each Mac last wrote.
 
+## Token coverage
+
+The totals describe recent reports. If a Mac stops reporting, its counts leave the total
+until a fresh report arrives. This can lower the displayed total even though no history
+was erased. Reports must be from today and match the receiving device’s local day and
+seven-day boundaries. Older clients do not record boundaries. Same-day readings from
+those Macs are included with an unverified-period count. Missing or inconsistent
+readings are excluded. Percentages use all reported tokens in the period, so the
+named agents can add up to less than 100% when a breakdown is incomplete.
+Codex counts represent local Codex activity and cannot establish usage in ChatGPT chat.
+
 ## The widgets
 
 One widget, **Your Macs**, in every size:

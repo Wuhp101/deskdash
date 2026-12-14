@@ -242,6 +242,7 @@ final class SharePublisher {
                            byAgent: history.on(today).agents.mapValues(\.total).filter { $0.value > 0 },
                            weekByAgent: week.agents.mapValues(\.total).filter { $0.value > 0 })
         }
+        tokens?.stamp(at: now)
         let builtIn = dash.limits.flatMap { $0.meters(dash.config.limits) }
         let custom = cfg.customMeters ? meterFiles.read(after: Set(builtIn.map(\.id))) : []
         let status = RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every,

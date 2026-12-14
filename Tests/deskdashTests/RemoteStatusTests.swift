@@ -502,3 +502,60 @@ extension ReportSummaryTests {
         XCTAssertLessThanOrEqual(RemoteStatus.phoneTimeline(many, from: now).count, 32)
     }
 }
+
+extension ReportSummaryTests {
+    func testUsageWindows() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        var other = calendar
+        other.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 8 * 3600))
+        let midnight = calendar.startOfDay(for: now)
+        let check = midnight + 60
+        var sample = mac("a")
+        sample.written = check
+        sample.tokens = .init(today: 10, week: 40, byAgent: [:], weekByAgent: [:])
+        XCTAssertNotNil(sample.currentTokens(at: check, calendar: calendar))
+        sample.tokens?.stamp(at: check, calendar: calendar)
+        let data = try sample.encodedReport(delivery: .relayed)
+        let copy = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: data)
+        XCTAssertEqual(copy.currentTokens(at: check, calendar: calendar)?.today, 10)
+        XCTAssertNil(copy.currentTokens(at: check, calendar: other))
+        XCTAssertNil(copy.currentTokens(at: check + 600, calendar: calendar))
+        for delta in [-1.0, 0.0, 50.0] {
+            sample.written = midnight + delta
+            sample.tokens?.stamp(at: sample.written, calendar: calendar)
+            XCTAssertEqual(sample.currentTokens(at: check, calendar: calendar) != nil, delta >= 0)
+        }
+        sample.tokens?.weekStart = nil
+        XCTAssertNil(sample.currentTokens(at: check, calendar: calendar))
+        sample.tokens?.stamp(at: check, calendar: calendar)
+        sample.tokens?.week = 9
+        XCTAssertNil(sample.currentTokens(at: check, calendar: calendar))
+    }
+}
+
+extension ReportSummaryTests {
+    func testUsageCoverage() {
+        var good = mac("a")
+        good.tokens = .init(today: 10, week: 30, byAgent: ["codex": 7], weekByAgent: ["codex": 20])
+        var legacy = good
+        legacy.id = "b"
+        good.tokens?.stamp(at: now)
+        var old = good
+        old.id = "c"
+        old.written = now - 5000
+        var malformed = good
+        malformed.id = "d"
+        malformed.tokens?.byAgent = ["codex": 8, "claude": 3]
+        var overflow = good
+        overflow.id = "e"
+        overflow.tokens?.week = Int.max
+        let total = TokenTotals([good, legacy, old, malformed, overflow, mac("f")], at: now)
+        XCTAssertEqual(total.today, 20)
+        XCTAssertEqual(total.week, 60)
+        XCTAssertEqual(total.byAgent, ["codex": 14])
+        XCTAssertEqual(total.weekByAgent, ["codex": 40])
+        XCTAssertEqual(total.legacy, 1)
+        XCTAssertEqual(total.excluded, 4)
+    }
+}

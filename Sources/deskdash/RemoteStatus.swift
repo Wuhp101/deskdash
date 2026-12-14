@@ -129,6 +129,15 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         /// Today's by agent (claude, codex, gemini, muse), and the 7 days'.
         var byAgent: [String: Int] = [:]
         var weekByAgent: [String: Int] = [:]
+        /// Absolute boundaries avoid transmitting a location or a time zone name.
+        var dayStart: Date?
+        var weekStart: Date?
+
+        mutating func stamp(at date: Date, calendar: Calendar = .current) {
+            let start = calendar.startOfDay(for: date)
+            dayStart = start
+            weekStart = calendar.date(byAdding: .day, value: -6, to: start)
+        }
 
         init(today: Int, week: Int, byAgent: [String: Int], weekByAgent: [String: Int]) {
             (self.today, self.week, self.byAgent, self.weekByAgent) = (today, week, byAgent, weekByAgent)
@@ -136,6 +145,8 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            dayStart = try c.decodeIfPresent(Date.self, forKey: .dayStart)
+            weekStart = try c.decodeIfPresent(Date.self, forKey: .weekStart)
             today = (try? c.decodeIfPresent(Int.self, forKey: .today)) ?? 0
             week = (try? c.decodeIfPresent(Int.self, forKey: .week)) ?? 0
             byAgent = (try? c.decodeIfPresent([String: Int].self, forKey: .byAgent)) ?? [:]
@@ -176,6 +187,27 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         build = try? c.decodeIfPresent(Build.self, forKey: .build)
         observedAt = try? c.decodeIfPresent(Date.self, forKey: .observedAt)
         phoneDelivery = try? c.decodeIfPresent(PhoneDelivery.self, forKey: .phoneDelivery)
+    }
+
+    /// Comparing weekly totals only makes sense for the same seven local calendar days.
+    /// Old clients lack boundaries. Keep their same-day readings, flagged as unverified.
+    func currentTokens(at now: Date, calendar: Calendar = .current) -> Tokens? {
+        guard !offline(at: now), calendar.isDate(written, inSameDayAs: now), let tokens,
+              tokens.today >= 0, tokens.week >= tokens.today else { return nil }
+        // Partial breakdowns are fine. Negative or over-reported components are not.
+        for (counts, total) in [(tokens.byAgent, tokens.today), (tokens.weekByAgent, tokens.week)] {
+            var remaining = total
+            for value in counts.values {
+                guard (0...remaining).contains(value) else { return nil }
+                remaining -= value
+            }
+        }
+        let start = calendar.startOfDay(for: now)
+        if tokens.dayStart != nil || tokens.weekStart != nil {
+            guard tokens.dayStart == start, let week = calendar.date(byAdding: .day, value: -6, to: start),
+                  tokens.weekStart == week else { return nil }
+        }
+        return tokens
     }
 
     /// How old a file may be before its Mac shows as offline.
@@ -662,5 +694,45 @@ struct ReportSummary: Equatable, Sendable {
             reportingActivity += 1
             waiting += min(Int.max - waiting, count)
         }
+    }
+}
+
+/// The tokens of every Mac together (`PhoneSnapshot.tokens`).
+struct TokenTotals: Equatable {
+    struct Mac: Equatable {
+        var name: String
+        var today: Int
+        var week: Int
+    }
+
+    var today = 0
+    var week = 0
+    var byAgent: [String: Int] = [:]
+    var weekByAgent: [String: Int] = [:]
+    var macs: [Mac] = []
+    var excluded = 0
+    var legacy = 0
+
+    init(_ visible: [RemoteStatus], at now: Date) {
+        for mac in visible {
+            guard let tokens = mac.currentTokens(at: now),
+                  tokens.week <= Int.max - self.week else { self.excluded += 1; continue }
+            if tokens.dayStart == nil { self.legacy += 1 }
+            guard tokens.week > 0 else { continue }
+            let today = tokens.today
+            self.today += today
+            self.week += tokens.week
+            if today > 0 { for (agent, n) in tokens.byAgent { self.byAgent[agent, default: 0] += n } }
+            for (agent, n) in tokens.weekByAgent { self.weekByAgent[agent, default: 0] += n }
+            self.macs.append(.init(name: mac.name, today: today, week: tokens.week))
+        }
+        self.macs.sort { ($0.today, $0.week) > ($1.today, $1.week) }
+    }
+
+    /// The agents to show, Claude and Codex first, then the others by name; only those with any.
+    func agents(week: Bool) -> [(agent: String, tokens: Int)] {
+        let counts = week ? weekByAgent : byAgent
+        return (["claude", "codex"] + counts.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
+            .compactMap { a in counts[a].flatMap { $0 > 0 ? (a, $0) : nil } }
     }
 }

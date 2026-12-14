@@ -143,7 +143,7 @@ The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, 
 - the battery's level and state, on a laptop;
 - how many agent sessions need you, are working, are done and are idle. Their names and projects only with
   `share.sessionNames` (off by default: a session's title can say what you are working on);
-- tokens counted today and in the last 7 days, by agent (counts only);
+- tokens counted today and in the last 7 days, by agent, plus both period start times. These can reveal the local UTC offset;
 - plan windows and report times. Custom meters require opt-in, including after an upgrade;
 - build information and whether the report was direct or relayed, when available.
 

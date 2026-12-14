@@ -55,26 +55,16 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
         return RemoteStatus.merge([], shown(at: now), now: now)
     }
 
-    /// The tokens every Mac counted: today's from the Macs heard from today, the last 7 days' from every Mac, by agent
+    /// Only recent, comparable daily and weekly windows. Keep legacy coverage visible, by agent
     /// and by Mac (the Macs with any, most first).
     func tokens(at now: Date) -> TokenTotals {
-        var t = TokenTotals()
-        for mac in shown(at: now) {
-            guard let tokens = mac.tokens, tokens.today > 0 || tokens.week > 0 else { continue }
-            let today = Calendar.current.isDate(mac.written, inSameDayAs: now) ? tokens.today : 0
-            t.today += today
-            t.week += tokens.week
-            if today > 0 { for (agent, n) in tokens.byAgent { t.byAgent[agent, default: 0] += n } }
-            for (agent, n) in tokens.weekByAgent { t.weekByAgent[agent, default: 0] += n }
-            t.macs.append(.init(name: mac.name, today: today, week: tokens.week))
-        }
-        t.macs.sort { ($0.today, $0.week) > ($1.today, $1.week) }
-        return t
+        TokenTotals(shown(at: now), at: now)
     }
 
     static func demo(_ now: Date) -> PhoneSnapshot {
         var macs = WidgetFeed.demoMacs(now)
         for index in macs.indices {
+            macs[index].tokens?.stamp(at: now)
             macs[index].phoneDelivery = macs[index].id == "demo-office" ? .relayed : .direct
             macs[index].observedAt = min(now, macs[index].written + 6)
         }
@@ -477,27 +467,5 @@ enum PhoneShared {
             return fresh
         }
         return last
-    }
-}
-
-/// The tokens of every Mac together (`PhoneSnapshot.tokens`).
-struct TokenTotals: Equatable {
-    struct Mac: Equatable {
-        var name: String
-        var today: Int
-        var week: Int
-    }
-
-    var today = 0
-    var week = 0
-    var byAgent: [String: Int] = [:]
-    var weekByAgent: [String: Int] = [:]
-    var macs: [Mac] = []
-
-    /// The agents to show, Claude and Codex first, then the others by name; only those with any.
-    func agents(week: Bool) -> [(agent: String, tokens: Int)] {
-        let counts = week ? weekByAgent : byAgent
-        return (["claude", "codex"] + counts.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
-            .compactMap { a in counts[a].flatMap { $0 > 0 ? (a, $0) : nil } }
     }
 }
