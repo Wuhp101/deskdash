@@ -616,7 +616,8 @@
 "Updates enabled. See Other Macs for results." = "有効にしました。「ほかの Mac」で結果を確認できます。";
 "Could not change update settings." = "アップデート設定を変更できませんでした。";
 "No deskdash login service found." = "deskdash ログインサービスが見つかりません。";
-"Update verified · %@" = "更新を確認済み · %@";
+"Running build %@" = "実行中のビルド %@";
+"Installation reported · %@ · %@" = "インストールの報告 · %@ · %@";
 "Waiting to update · %@" = "更新待ち · %@";
 "Previous version restored · %@" = "以前のバージョンに復元 · %@";
 "Update failed · %@" = "更新失敗 · %@";

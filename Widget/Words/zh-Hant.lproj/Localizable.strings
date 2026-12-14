@@ -609,7 +609,8 @@
 "Updates enabled. See Other Macs for results." = "已啟用更新。請到「其他 Mac」查看結果。";
 "Could not change update settings." = "無法變更更新設定。";
 "No deskdash login service found." = "找不到 deskdash 登入服務。";
-"Update verified · %@" = "已確認更新 · %@";
+"Running build %@" = "執行中的版本 %@";
+"Installation reported · %@ · %@" = "曾回報安裝 · %@ · %@";
 "Waiting to update · %@" = "等待更新 · %@";
 "Previous version restored · %@" = "已回復上一版 · %@";
 "Update failed · %@" = "更新失敗 · %@";

@@ -172,11 +172,8 @@ private func report(_ outcome: UpdateReceipt.Outcome, _ build: Int) {
     let receipt = UpdateReceipt(outcome: outcome, build: build, checked: Date())
     guard let data = try? JSONEncoder().encode(receipt) else { return }
     try? data.write(to: support.appendingPathComponent("last.json"), options: .atomic)
-    guard let id = try? String(contentsOfFile: home + "/.local/state/deskdash/machine-id", encoding: .utf8),
-          let url = UpdateReceipt.file(home: home, id: id.trimmingCharacters(in: .whitespacesAndNewlines)),
-          fm.fileExists(atPath: channel.path) else { return }
-    try? make(url.deletingLastPathComponent())
-    try? data.write(to: url, options: .atomic)
+    guard let id = try? String(contentsOfFile: home + "/.local/state/deskdash/machine-id", encoding: .utf8) else { return }
+    receipt.publish(home: home, id: id.trimmingCharacters(in: .whitespacesAndNewlines))
 }
 
 private func check() throws {

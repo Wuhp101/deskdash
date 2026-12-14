@@ -17,10 +17,68 @@ struct UpdateReceipt: Codable, Equatable, Sendable {
         return channel(home: home).appendingPathComponent("receipts/\(id).json")
     }
 
-    static func read(home: String, id: String) -> Self? {
-        guard let url = file(home: home, id: id), let data = try? Data(contentsOf: url),
-              let receipt = try? JSONDecoder().decode(Self.self, from: data), receipt.build >= 0,
-              receipt.checked.timeIntervalSince1970.isFinite else { return nil }
-        return receipt
+    func valid(at now: Date) -> Bool {
+        guard checked.timeIntervalSince1970.isFinite, checked.timeIntervalSince1970 >= 0, checked <= now + 120,
+              (0...99_999_999_999_999).contains(build) else { return false }
+        switch outcome {
+        case .installed, .restored: return build > 0
+        case .paused: return build == 0
+        case .failed, .waiting: return true  // the manifest may still be unavailable
+        }
     }
+
+    #if os(macOS)
+    // Pin both directory handles so replacing a path in the synced folder cannot
+    // redirect the final read or rename. Do not create the private channel here.
+    private static func withFolder<T>(home: String, create: Bool, _ body: (Int32) -> T?) -> T? {
+        let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+        let channelFD = open(channel(home: home).path, flags)
+        guard channelFD >= 0 else { return nil }
+        defer { close(channelFD) }
+        if create, mkdirat(channelFD, "receipts", 0o700) != 0 && errno != EEXIST { return nil }
+        let dir = openat(channelFD, "receipts", flags)
+        guard dir >= 0 else { return nil }
+        defer { close(dir) }
+        return body(dir)
+    }
+
+    static func read(home: String, id: String, now: Date = Date()) -> Self? {
+        guard let name = file(home: home, id: id)?.lastPathComponent else { return nil }
+        return withFolder(home: home, create: false) { dir in
+            let fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { return nil }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            defer { try? handle.close() }
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 4096,
+                  let data = try? handle.read(upToCount: 4097), data.count <= 4096,
+                  data.count == info.st_size,
+                  let receipt = try? JSONDecoder().decode(Self.self, from: data), receipt.valid(at: now) else { return nil }
+            return receipt
+        }
+    }
+
+    @discardableResult
+    func publish(home: String, id: String) -> Bool {
+        guard valid(at: Date()), let name = Self.file(home: home, id: id)?.lastPathComponent,
+              let data = try? JSONEncoder().encode(self) else { return false }
+        return Self.withFolder(home: home, create: true) { dir in
+            var info = stat()
+            if fstatat(dir, name, &info, AT_SYMLINK_NOFOLLOW) == 0 {
+                guard info.st_mode & S_IFMT == S_IFREG else { return false }
+            } else if errno != ENOENT { return false }
+            let temp = ".receipt-" + UUID().uuidString
+            let fd = openat(dir, temp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { return false }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            do {
+                try handle.write(contentsOf: data)
+                try handle.close()
+                if renameat(dir, temp, dir, name) == 0 { return true }
+            } catch { try? handle.close() }
+            unlinkat(dir, temp, 0)  // only our unpublished scratch file
+            return false
+        } ?? false
+    }
+    #endif
 }

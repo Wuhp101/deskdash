@@ -89,13 +89,14 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     struct Build: Codable, Equatable, Sendable {
         var commit: String
         var date: Date
+        var release: Int? = nil  // private signed bundles only, comparable with updates' receipts
 
         /// The running bundle's; nil when it was not stamped.
         static var current: Build? {
             let info = Bundle.main.infoDictionary ?? [:]
             guard let commit = info["DeskdashCommit"] as? String, !commit.isEmpty,
                   let seconds = Double(info["DeskdashCommitDate"] as? String ?? "") else { return nil }
-            return Build(commit: commit, date: Date(timeIntervalSince1970: seconds))
+            return Build(commit: commit, date: Date(timeIntervalSince1970: seconds), release: info["DeskdashRelease"] as? Int)
         }
 
         /// An older commit than `other`'s: a Mac on it lacks what `other` has.
@@ -291,6 +292,11 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
             return (0...30).map { now + Double($0) * 60 }
         }
         return dates.sorted()
+    }
+
+    /// Installation history alone cannot attest to the version running now.
+    func confirms(_ receipt: UpdateReceipt, at now: Date) -> Bool {
+        receipt.outcome == .installed && receipt.valid(at: now) && build?.release == receipt.build && !offline(at: now)
     }
 
     func offline(at now: Date) -> Bool { !plausible(at: now) || now.timeIntervalSince(written) > offlineAfter }

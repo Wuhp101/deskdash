@@ -606,7 +606,8 @@
 "Updates enabled. See Other Macs for results." = "Updates enabled. See Other Macs for results.";
 "Could not change update settings." = "Could not change update settings.";
 "No deskdash login service found." = "No deskdash login service found.";
-"Update verified · %@" = "Update verified · %@";
+"Running build %@" = "Running build %@";
+"Installation reported · %@ · %@" = "Installation reported · %@ · %@";
 "Waiting to update · %@" = "Waiting to update · %@";
 "Previous version restored · %@" = "Previous version restored · %@";
 "Update failed · %@" = "Update failed · %@";

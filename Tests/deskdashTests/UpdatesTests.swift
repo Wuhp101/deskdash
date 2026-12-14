@@ -237,3 +237,72 @@ extension UpdatesTests {
         XCTAssertTrue(paused)
     }
 }
+
+extension UpdatesTests {
+    func testInstallationEvidence() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        for (outcome, build, offset, valid) in [
+            (UpdateReceipt.Outcome.installed, 0, 0.0, false), (.installed, 23, 120, true),
+            (.installed, 23, 121, false), (.restored, 0, 0, false), (.restored, 2, 0, true),
+            (.failed, 0, 0, true), (.waiting, 0, 0, true), (.paused, 0, 0, true),
+            (.paused, 3, 0, false), (.installed, 100_000_000_000_000, 0, false)
+        ] {
+            let receipt = UpdateReceipt(outcome: outcome, build: build, checked: now + offset)
+            XCTAssertEqual(receipt.valid(at: now), valid)
+        }
+        let installed = UpdateReceipt(outcome: .installed, build: 23, checked: now - 3600)
+        let rows: [(Int?, Double, Bool)] = [(nil, 0, false), (23, 0, true), (22, 0, false),
+                                          (24, 0, false), (23, -301, false), (23, 121, false)]
+        for (release, offset, expected) in rows {
+            let status = RemoteStatus(id: "example", name: "Sample", written: now + offset,
+                                      build: .init(commit: "example", date: now - 7200, release: release))
+            let (encoder, decoder) = RemoteStatus.coder()
+            let decoded = try decoder.decode(RemoteStatus.self, from: encoder.encode(status))
+            XCTAssertEqual(decoded.confirms(installed, at: now), expected)
+            XCTAssertFalse(decoded.confirms(.init(outcome: .failed, build: 23, checked: now), at: now))
+        }
+    }
+
+    func testPrivateReceiptBoundary() throws {
+        let fm = FileManager.default
+        let id = "0123456789abcdef"
+        let receipt = UpdateReceipt(outcome: .installed, build: 42, checked: Date(timeIntervalSince1970: 1_700_000_000))
+        for kind in ["normal", "channel", "receipts", "file", "oversized", "future"] {
+            let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let channel = UpdateReceipt.channel(home: root.path)
+            let file = try XCTUnwrap(UpdateReceipt.file(home: root.path, id: id))
+            let records = file.deletingLastPathComponent()
+            let target = root.appendingPathComponent("other")
+            try fm.createDirectory(at: target, withIntermediateDirectories: true)
+            try fm.createDirectory(at: channel.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(receipt)
+            if kind == "channel" { try fm.createSymbolicLink(at: channel, withDestinationURL: target) }
+            else { try fm.createDirectory(at: channel, withIntermediateDirectories: true) }
+            if kind == "receipts" { try fm.createSymbolicLink(at: records, withDestinationURL: target) }
+            else if kind != "normal" { try fm.createDirectory(at: records, withIntermediateDirectories: true) }
+            switch kind {
+            case "normal":
+                XCTAssertTrue(receipt.publish(home: root.path, id: id))
+                XCTAssertEqual(UpdateReceipt.read(home: root.path, id: id), receipt)
+                let paused = UpdateReceipt(outcome: .paused, build: 0, checked: receipt.checked + 1)
+                XCTAssertTrue(paused.publish(home: root.path, id: id))
+                XCTAssertEqual(UpdateReceipt.read(home: root.path, id: id), paused)
+                continue
+            case "file":
+                let original = target.appendingPathComponent("example.json")
+                try data.write(to: original)
+                try fm.createSymbolicLink(at: file, withDestinationURL: original)
+            case "oversized": try (data + Data(repeating: 32, count: 4096)).write(to: file)
+            case "future":
+                try JSONEncoder().encode(UpdateReceipt(outcome: .installed, build: 42, checked: Date() + 7200)).write(to: file)
+            default: try data.write(to: file)
+            }
+            XCTAssertNil(UpdateReceipt.read(home: root.path, id: id), kind)
+            if ["channel", "receipts", "file"].contains(kind) {
+                let paused = UpdateReceipt(outcome: .paused, build: 0, checked: receipt.checked)
+                XCTAssertFalse(paused.publish(home: root.path, id: id), kind)
+                XCTAssertEqual(try Data(contentsOf: file), data)
+            }
+        }
+    }
+}

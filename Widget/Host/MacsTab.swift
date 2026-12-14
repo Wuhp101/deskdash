@@ -14,21 +14,29 @@ final class MacsFinder: ObservableObject {
     @Published var error: String?
     @Published var read: Date?
     private var folderFor = ""
+    private var request: UUID?
 
     var ownID: String? { RemoteFolder.ownID() }
 
     /// Reads `folder` off the main thread (iCloud may make a read wait while it brings a file down).
-    func load(_ folder: String) {
-        if folderFor != folder { scan = RemoteFolder.Scan() }
+    func load(_ folder: String, periodic: Bool = false) {
+        if periodic, folderFor == folder, request != nil { return }
+        let token = UUID()
+        request = token
+        if folderFor != folder {
+            (scan, own, receipts, read) = (RemoteFolder.Scan(), nil, [:], nil)
+        }
         folderFor = folder
         guard !folder.isEmpty else {
+            request = nil
             (scan, own, read) = (RemoteFolder.Scan(), nil, nil)
             return
         }
         DispatchQueue.global(qos: .utility).async {
             let (scan, own, updates) = Self.look(folder, ownID: RemoteFolder.ownID())
             DispatchQueue.main.async {
-                guard self.folderFor == folder else { return }
+                guard self.request == token, self.folderFor == folder else { return }
+                self.request = nil
                 let now = Date()
                 var fresh = scan
                 fresh.macs = scan.macs.map { current in
@@ -41,6 +49,7 @@ final class MacsFinder: ObservableObject {
 
     /// The same, at once, for drawing the tab offscreen.
     func loadNow(_ folder: String) {
+        request = nil
         folderFor = folder
         (scan, own, receipts) = Self.look(folder, ownID: ownID)
         read = Date()
@@ -49,9 +58,12 @@ final class MacsFinder: ObservableObject {
     private static func look(_ folder: String, ownID: String?) -> (RemoteFolder.Scan, RemoteStatus?, [String: UpdateReceipt]) {
         let url = URL(fileURLWithPath: RemoteFolder.expand(folder), isDirectory: true)
         let scan = RemoteFolder.scan(url, ownID: ownID)
-        let own = ownID.flatMap { id in
-            (try? Data(contentsOf: url.appendingPathComponent(RemoteFolder.fileName(id))))
-                .flatMap { try? RemoteFolder.coder().decode(RemoteStatus.self, from: $0) }
+        let own = ownID.flatMap { id -> RemoteStatus? in
+            guard !id.hasPrefix("."), !id.contains("/"), !id.contains("\0"),
+                  let data = try? RemoteFolder.boundedData(url.appendingPathComponent(RemoteFolder.fileName(id))),
+                  let report = try? RemoteFolder.coder().decode(RemoteStatus.self, from: data),
+                  report.id == id, report.plausible(at: Date()) else { return nil }
+            return report
         }
         var updates: [String: UpdateReceipt] = [:]
         for id in scan.macs.map(\.id) + [ownID].compactMap({ $0 }) {
@@ -64,6 +76,11 @@ final class MacsFinder: ObservableObject {
 struct MacsTab: View {
     @ObservedObject var model: SettingsModel
     @StateObject private var finder: MacsFinder
+    @Environment(\.colorScheme) private var scheme
+
+    private var warning: Color {
+        scheme == .dark ? .orange : Color(red: 0.58, green: 0.26, blue: 0.02)
+    }
 
     init(model: SettingsModel, finder: MacsFinder = MacsFinder()) {
         self.model = model
@@ -124,7 +141,10 @@ struct MacsTab: View {
                        + "project's name can say what you are working on, and the file goes wherever the folder syncs."))
             }
             Section(t("Macs found")) {
-                found(folder)
+                TimelineView(.periodic(from: .now, by: 60)) { tick in
+                    found(folder, now: tick.date)
+                        .onChange(of: tick.date) { _, _ in finder.load(folder, periodic: true) }
+                }
             }
         }
         .formStyle(.grouped)
@@ -133,8 +153,7 @@ struct MacsTab: View {
     }
 
     @ViewBuilder
-    private func found(_ folder: String) -> some View {
-        let now = Date()
+    private func found(_ folder: String, now: Date) -> some View {
         let scan = finder.scan
         if folder.isEmpty {
             Note(t("Choose a folder first."))
@@ -173,14 +192,14 @@ struct MacsTab: View {
         return LabeledContent {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(offline ? t("Last heard from %@", ago) : Words.t("Recent report") + " · " + ago)
-                    .foregroundStyle(offline ? .orange : .secondary)
+                    .foregroundStyle(offline ? warning : Color.secondary)
                 Text(Self.buildText(mac.build))
                     .font(.caption)
-                    .foregroundStyle(behind ? Color.orange : Color.secondary)
+                    .foregroundStyle(behind ? warning : Color.secondary)
                 if let receipt = finder.receipts[mac.id] {
-                    Text(Self.updateText(receipt, now: now))
+                    Text(Self.updateText(receipt, mac: mac, now: now))
                         .font(.caption)
-                        .foregroundStyle(receipt.outcome == .installed ? Color.secondary : Color.orange)
+                        .foregroundStyle(mac.confirms(receipt, at: now) ? Color.secondary : warning)
                 }
             }
         } label: {
@@ -193,10 +212,14 @@ struct MacsTab: View {
         }
     }
 
-    static func updateText(_ receipt: UpdateReceipt, now: Date) -> String {
+    static func updateText(_ receipt: UpdateReceipt, mac: RemoteStatus, now: Date) -> String {
         let ago = Self.ago(receipt.checked, now)
         switch receipt.outcome {
-        case .installed: return Words.t("Update verified · %@", ago)
+        case .installed:
+            if mac.confirms(receipt, at: now) {
+                return Words.t("Running build %@", String(receipt.build))
+            }
+            return Words.t("Installation reported · %@ · %@", String(receipt.build), ago)
         case .waiting: return Words.t("Waiting to update · %@", ago)
         case .restored: return Words.t("Previous version restored · %@", ago)
         case .failed: return Words.t("Update failed · %@", ago)
@@ -297,7 +320,7 @@ struct MacReportSheet: View {
                 .frame(width: 540, height: 480)
                 .onChange(of: tick.date, initial: true) { _, _ in
                     feed.load()
-                    finder.load(RemoteFolder.shared(model.config.value("share", "folder") as? String ?? ""))
+                    finder.load(RemoteFolder.shared(model.config.value("share", "folder") as? String ?? ""), periodic: true)
                 }
         }
     }

@@ -179,10 +179,15 @@ macOS asks once before a program may read iCloud Drive: the settings app and the
 Set `share.publish` to false to stop publishing. Clearing `share.folder` alone leaves automatic iCloud sharing on.
 Changes apply when the next report replaces the file. They cannot recall copies on other devices.
 
-Status, phone settings and receipt readers accept regular files up to 256 KiB. They reject symbolic links at the
+Status, phone settings and mobile read receipt readers accept regular files up to 256 KiB. They reject symbolic links at the
 file or its immediate parent. Choose the actual shared directory when configuring a folder. The same size limit
 applies before publishing these files, so an oversized update leaves the previous copy in place. The iPhone
 diagnostic log also uses bounded reads. These checks do not authenticate the author of a shared file.
+
+Private Mac builds can include their release number alongside the commit and date in a shared status report.
+The separate private update channel limits installation receipts to regular files of at most 4 KiB. Its reader
+and writer reject symlinks at the channel, receipts folder and receipt file. Matching a recent report to a receipt
+provides operational evidence only. The updater independently checks release signatures before installation.
 
 ## Removing every trace
 
