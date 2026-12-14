@@ -265,7 +265,14 @@ An active gauge rearms after three points of recovery. Daily usage requires a ve
 window and alerts at most once per observed day for an unchanged source and rule. Replayed,
 stale or missing samples cannot rearm alerts. The highlight reflects the latest value even when
 the chime is suppressed. Waiting and plan alerts have independent switches. These are in-app
-alerts on iPhone, with no push delivery. Night hours suppress sound.
+alerts on iPhone and iPad, with no push delivery. Night hours suppress sound.
+
+Tap **Review alerts** while the frame is showing to see waiting work on the affected Macs, the
+plan windows that crossed a threshold and the board cards that triggered. The review combines
+simultaneous alerts and stays open until you return. New events join without another chime while
+reviewing. It resolves identifiers against the current visible reports and active rules. An empty
+review can mean a missing report, a changed rule or recovery. It does not prove a task finished.
+The routes are held in memory and cleared on a source change. They are never added to a widget URL.
 
 The shared editor keeps the last 30 board changes in memory while open. Undo and redo write a
 fresh revision for the affected settings. Changing a different preference leaves history intact.

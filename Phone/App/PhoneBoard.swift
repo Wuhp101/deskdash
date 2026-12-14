@@ -77,7 +77,7 @@ struct PhoneBoardPage: View {
         }
     }
 
-    private func tile(_ card: ReportCard, mac: RemoteStatus?, at now: Date) -> some View {
+    func tile(_ card: ReportCard, mac: RemoteStatus?, at now: Date) -> some View {
         let settings = model.settings
         let result = value(card, mac: mac, at: now)
         let local = card == .clock || card == .date

@@ -104,3 +104,57 @@ extension BoardAlertsTests {
         XCTAssertEqual(settings.cardRows(columns: 3, mac: mac, at: start), [[.cpu], [.agents], [.clock, .date]])
     }
 }
+
+extension BoardAlertsTests {
+    func testSimultaneousRoutesAndLiveRevalidation() {
+        var settings = PhoneSettings()
+        settings.boardEnabled = true
+        settings.boardCards = [.battery]
+        settings.boardSource = "one"
+        settings[limit: .battery] = 20
+        var tracker = PhoneAttentionTracker()
+        func reports(_ second: Double, _ waiting: Int, _ level: Double) -> [RemoteStatus] {
+            ["one", "two"].map {
+                RemoteStatus(id: $0, name: "Same name", written: start + second,
+                             battery: .init(level: level, charging: false, onPower: false, minutesLeft: nil, lowPower: false),
+                             agents: .init(waiting: waiting))
+            }
+        }
+        func plans(_ second: Double, low: Bool) -> [Meter] {
+            ["window", "week"].map {
+                Meter(id: $0, name: "Same plan", label: nil, kind: .window, value: low ? 95 : 10, limit: nil, unit: nil,
+                      resetsAt: start + 60, windowSeconds: 3600, updatedAt: start + second,
+                      group: nil, plan: nil, warnBelow: nil, critBelow: nil, planBelowAlert: low)
+            }
+        }
+        XCTAssertTrue(tracker.observe(reports(0, 0, 0.3), meters: plans(0, low: false), settings: settings, at: start).isEmpty)
+        let macs = reports(1, 1, 0.1)
+        let readings = plans(1, low: true)
+        let event = tracker.observe(macs, meters: readings, settings: settings, at: start + 1)
+        XCTAssertEqual(event.waiting, ["one", "two"])
+        XCTAssertEqual(event.meters, ["week", "window"])
+        XCTAssertEqual(event.board, ["one": [.battery: 20]])
+        for offset in [1.0, 2.0, 3.0] {
+            XCTAssertTrue(tracker.observe(macs, meters: readings, settings: settings, at: start + offset).isEmpty)
+            XCTAssertEqual(event.current(macs, meters: readings, settings: settings, at: start + offset), event)
+        }
+        XCTAssertTrue(event.current(reports(2, 0, 0.5), meters: plans(2, low: false), settings: settings, at: start + 2).isEmpty)
+        XCTAssertTrue(event.current(macs, meters: readings, settings: settings, at: start + 3600).isEmpty)
+        XCTAssertTrue(event.current(macs, meters: readings, settings: settings, at: start + 60).meters.isEmpty)
+        settings.hidden = ["one"]
+        settings.planAlerts = false
+        let remaining = event.current(macs, meters: readings, settings: settings, at: start + 3)
+        XCTAssertEqual(remaining, PhoneAttention(waiting: ["two"]))
+        settings.hidden = []
+        settings.waitingAlerts = false
+        settings[limit: .battery] = 15
+        XCTAssertTrue(event.current(macs, meters: readings, settings: settings, at: start + 3).isEmpty)
+        settings[limit: .battery] = 20
+        settings.boardSource = "two"
+        XCTAssertTrue(event.current(macs, meters: readings, settings: settings, at: start + 3).isEmpty)
+        var merged = remaining
+        merged.include(event)
+        merged.include(event)
+        XCTAssertEqual(merged, event)
+    }
+}

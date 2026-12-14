@@ -781,3 +781,7 @@
 "Turn the page by tapping either side. At night the screen dims and turns red." = "點一下畫面左側或右側即可翻頁。夜間畫面會調暗並轉為紅色。";
 "Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting." = "隱藏的 Mac 也會從共用這份設定的其他裝置上隱藏。這台 Mac 仍會繼續回報。";
 "This iPad only" = "只套用在這台 iPad";
+
+"Review alerts" = "查看提醒";
+"Dismiss alert" = "關閉提醒";
+"No matching alerts in recent reports" = "近期回報中沒有符合的提醒";

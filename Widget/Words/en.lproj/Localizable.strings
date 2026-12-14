@@ -778,3 +778,7 @@
 "Turn the page by tapping either side. At night the screen dims and turns red." = "Turn the page by tapping either side. At night the screen dims and turns red.";
 "Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting." = "Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting.";
 "This iPad only" = "This iPad only";
+
+"Review alerts" = "Review alerts";
+"Dismiss alert" = "Dismiss alert";
+"No matching alerts in recent reports" = "No matching alerts in recent reports";

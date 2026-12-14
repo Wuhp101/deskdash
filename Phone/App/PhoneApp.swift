@@ -100,9 +100,8 @@ final class PhoneModel: ObservableObject {
     @Published private(set) var settings: PhoneSettings
 
     private var timer: Timer?
-    private var waits = WaitingTracker()
-    private var meterAlerts = MeterAlertTracker()
-    private var boardAlerts = BoardAlertTracker()
+    private var attention = PhoneAttentionTracker()
+    @Published var review: PhoneAttention?
     private var lastRead = Date.distantPast
     private var lastTurn = Date()
     private var lastWidgetPresence: [String] = []
@@ -167,7 +166,7 @@ final class PhoneModel: ObservableObject {
     private func tick() {
         now = Date()
         if let alert, now >= alert.until { self.alert = nil }
-        if settings.turns, !paused, inspected == nil, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= settings.seconds {
+        if settings.turns, !paused, inspected == nil, review == nil, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= settings.seconds {
             step(1, user: false)
         }
         if PhoneReportScope.due(at: now, lastRead: lastRead, hasSource: hasSource,
@@ -236,13 +235,26 @@ final class PhoneModel: ObservableObject {
     /// on, a short sound plays. What was already so when the app opened calls nothing.
     func callForAttention(_ s: PhoneSnapshot) {
         let now = Date()
-        let waiting = waits.observe(s.shown(at: now), at: now) && settings.waitingAlerts
-        let tight = meterAlerts.observe(s.meters(at: now), at: now) && settings.planAlerts
-        let crossings = boardAlerts.observe(s.macs, settings: settings, at: now)
-        guard inspected == nil, !paused, !showSettings, UIApplication.shared.applicationState == .active,
-              waiting || tight || !crossings.isEmpty else { return }
-        let kind: Alert.Kind = waiting ? .waiting : tight ? .limit : .board
-        alert = Alert(kind: kind, until: now.addingTimeInterval(20))
+        let visible = s.shown(at: now)
+        let meters = s.meters(at: now)
+        let fresh = attention.observe(visible, meters: meters, settings: settings, at: now)
+        guard inspected == nil, !paused, !showSettings, UIApplication.shared.applicationState == .active else { return }
+        if let review {
+            var current = review.current(visible, meters: meters, settings: settings, at: now)
+            current.include(fresh)
+            self.review = current
+            return
+        }
+        var routes = PhoneAttention()
+        if let existing = alert, now < existing.until {
+            routes = existing.routes.current(visible, meters: meters, settings: settings, at: now)
+        }
+        routes.include(fresh)
+        guard !routes.isEmpty else { alert = nil; return }
+        let kind: Alert.Kind = !routes.waiting.isEmpty ? .waiting : !routes.meters.isEmpty ? .limit : .board
+        let until = fresh.isEmpty ? alert?.until ?? now : now + 20
+        alert = Alert(kind: kind, routes: routes, until: until)
+        guard !fresh.isEmpty else { return }
         let destination: DisplayPage = kind == .waiting ? .agents : kind == .limit ? .limits : .board
         if let i = pages.firstIndex(of: destination) {
             page = i
@@ -254,6 +266,7 @@ final class PhoneModel: ObservableObject {
     struct Alert: Equatable {
         enum Kind { case waiting, limit, board }
         var kind: Kind
+        var routes: PhoneAttention
         var until: Date
         var color: Color { kind == .waiting ? Tint.waiting : Tint.down }
     }
@@ -276,9 +289,8 @@ final class PhoneModel: ObservableObject {
         page = 0
         alert = nil
         problem = nil
-        waits = WaitingTracker()
-        meterAlerts = MeterAlertTracker()
-        boardAlerts = BoardAlertTracker()
+        attention = PhoneAttentionTracker()
+        review = nil
         snapshot = PhoneShared.demo ? .demo(Date()) : PhoneShared.readSnapshot()
         applyAwake()
         WidgetCenter.shared.reloadAllTimelines()
@@ -336,7 +348,26 @@ struct RootView: View {
                 WidgetGallery(snapshot: model.snapshot, now: model.now)
             } else if model.hasSource {
                 // At night grey first, then red (below), so every color keeps its brightness in red, as StandBy does.
-                DisplayView(model: model).grayscale(model.night ? 1 : 0)
+                DisplayView(model: model)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if let alert = model.alert {
+                            HStack {
+                                Button {
+                                    model.review = alert.routes
+                                    model.alert = nil
+                                } label: {
+                                    Label(Words.t("Review alerts"), systemImage: "bell.fill")
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                Button { model.alert = nil; model.deferTurn() } label: {
+                                    Image(systemName: "xmark").frame(width: 44, height: 44)
+                                }.accessibilityLabel(Words.t("Dismiss alert"))
+                            }
+                            .font(.headline).foregroundStyle(alert.color).background(.black)
+                            .padding(.horizontal, 12)
+                        }
+                    }
+                    .grayscale(model.night ? 1 : 0)
                 if model.night {
                     // As StandBy at night: everything red and dim, by multiplying, so nothing moves.
                     Color(red: 1, green: 0.16, blue: 0.1).blendMode(.multiply).ignoresSafeArea().allowsHitTesting(false)
@@ -437,6 +468,8 @@ struct DisplayView: View {
                         } else { ProgressView() }
                     }.padding().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
+            } else if let review = model.review {
+                ReminderReview(model: model, routes: review)
             } else if g.size.width > g.size.height && g.size.height < 540 {
                 StandByView(model: model)
             } else {

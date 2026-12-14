@@ -109,3 +109,59 @@ struct BoardAlertTracker {
         return fired
     }
 }
+
+/// Local routes only. Keep identifiers, never a snapshot, session name or stale value.
+/// Opening a reminder resolves the current visible reports again.
+struct PhoneAttention: Equatable, Sendable {
+    var waiting: Set<String> = []
+    var meters: Set<String> = []
+    var board: [String: [ReportCard: Int]] = [:]
+
+    var isEmpty: Bool { waiting.isEmpty && meters.isEmpty && board.isEmpty }
+
+    mutating func include(_ newer: Self) {
+        waiting.formUnion(newer.waiting)
+        meters.formUnion(newer.meters)
+        for (id, rules) in newer.board {
+            board[id, default: [:]].merge(rules) { _, latest in latest }
+        }
+    }
+
+    func current(_ visible: [RemoteStatus], meters readings: [Meter], settings: PhoneSettings, at now: Date) -> Self {
+        var result = Self()
+        if settings.waitingAlerts {
+            for mac in visible where waiting.contains(mac.id) && !settings.hidden.contains(mac.id) &&
+                !mac.offline(at: now) && (mac.reportedActivity?.waiting ?? 0) > 0 {
+                result.waiting.insert(mac.id)
+            }
+        }
+        if settings.planAlerts {
+            for meter in readings where meters.contains(meter.id) && MeterAlertTracker.isLow(meter, at: now) {
+                result.meters.insert(meter.id)
+            }
+        }
+        if let mac = settings.boardMac(in: visible, at: now), let rules = board[mac.id] {
+            for (card, limit) in rules where settings[limit: card] == limit && settings.warning(card, mac: mac, at: now) {
+                result.board[mac.id, default: [:]][card] = limit
+            }
+        }
+        return result
+    }
+}
+
+struct PhoneAttentionTracker {
+    private var waits = WaitingTracker()
+    private var plans = MeterAlertTracker()
+    private var board = BoardAlertTracker()
+
+    mutating func observe(_ visible: [RemoteStatus], meters: [Meter], settings: PhoneSettings, at now: Date) -> PhoneAttention {
+        var result = PhoneAttention()
+        if waits.observe(visible, at: now) && settings.waitingAlerts { result.waiting = waits.triggeredIDs }
+        if plans.observe(meters, at: now) && settings.planAlerts { result.meters = plans.triggeredIDs }
+        let cards = board.observe(visible, settings: settings, at: now)
+        if !cards.isEmpty, let mac = settings.boardMac(in: visible, at: now) {
+            for card in cards { result.board[mac.id, default: [:]][card] = settings[limit: card] }
+        }
+        return result
+    }
+}

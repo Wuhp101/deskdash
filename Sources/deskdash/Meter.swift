@@ -645,25 +645,41 @@ struct MeterAlertTracker {
     private var baseline = false
     private(set) var triggered: Meter?
 
+    private(set) var triggeredIDs: Set<String> = []
+
+    private static func currentSample(_ meter: Meter, at now: Date) -> Date? {
+        guard let stamp = meter.updatedAt, stamp <= now + 120, now.timeIntervalSince(stamp) <= Meter.staleAfter,
+              meter.resetsAt.map({ $0 > now }) ?? true else { return nil }
+        return stamp
+    }
+
+    static func isLow(_ meter: Meter, at now: Date) -> Bool {
+        currentSample(meter, at: now) != nil && belowThreshold(meter, at: now)
+    }
+
+    private static func belowThreshold(_ meter: Meter, at now: Date) -> Bool {
+        if let measured = meter.planBelowAlert {
+            return measured
+        } else if meter.kind == .window && (meter.id.hasPrefix("claude-") || meter.id.hasPrefix("chatgpt-")) {
+            // Clients predating planBelowAlert used the default threshold.
+            return 100 - meter.value < 20
+        } else {
+            return meter.reading(at: now).level == .critical
+        }
+    }
+
     mutating func observe(_ meters: [Meter], at now: Date) -> Bool {
         observations = observations.filter { now.timeIntervalSince($0.value.sample) <= Meter.staleAfter }
         triggered = nil
+        triggeredIDs.removeAll()
         for meter in meters {
-            guard let stamp = meter.updatedAt, stamp <= now + 120, now.timeIntervalSince(stamp) <= Meter.staleAfter,
-                  meter.resetsAt.map({ $0 > now }) ?? true else { continue }
+            guard let stamp = Self.currentSample(meter, at: now) else { continue }
             let previous = observations[meter.id]
             if let previous, previous.sample >= stamp { continue }
-            let low: Bool
-            if let measured = meter.planBelowAlert {
-                low = measured
-            } else if meter.kind == .window && (meter.id.hasPrefix("claude-") || meter.id.hasPrefix("chatgpt-")) {
-                // Clients predating planBelowAlert used the default threshold.
-                low = 100 - meter.value < 20
-            } else {
-                low = meter.reading(at: now).level == .critical
-            }
+            let low = Self.belowThreshold(meter, at: now)
             let newPeriod = previous?.reset.map { stamp >= $0 } ?? false
             if baseline && low && (previous?.low != true || newPeriod) {
+                triggeredIDs.insert(meter.id)
                 if triggered == nil || meter.value > (triggered?.value ?? 0) { triggered = meter }
             }
             observations[meter.id] = Observation(sample: stamp, reset: meter.resetsAt, low: low)

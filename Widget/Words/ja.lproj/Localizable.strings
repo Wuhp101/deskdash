@@ -788,3 +788,7 @@
 "Turn the page by tapping either side. At night the screen dims and turns red." = "画面の左右をタップしてページを切り替えます。夜間は画面が暗くなり、赤色に変わります。";
 "Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting." = "非表示にした Mac は同じ設定を共有するほかのデバイスでも非表示になります。Mac は引き続きレポートを送信します。";
 "This iPad only" = "この iPad のみ";
+
+"Review alerts" = "通知を確認";
+"Dismiss alert" = "通知を閉じる";
+"No matching alerts in recent reports" = "最近のレポートに該当する通知はありません";

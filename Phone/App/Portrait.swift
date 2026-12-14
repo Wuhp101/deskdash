@@ -260,8 +260,10 @@ struct PortraitWork: View {
             .scrollBounceBehavior(.basedOnSize)
     }
 
+    var waitingOnly = false
+
     var groupsView: some View {
-        let sessions = snapshot.work(at: now)
+        let sessions = snapshot.work(at: now).filter { !waitingOnly || $0.state == "waiting" }
         let states = WidgetFeed.Session.states
         let groups = Dictionary(grouping: sessions) { states.contains($0.state) ? $0.state : "unknown" }
         return VStack(spacing: 22) {
@@ -367,32 +369,80 @@ struct PortraitLimits: View {
     let now: Date
 
     var body: some View {
-        let meters = snapshot.meters(at: now).sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
-        ScrollView {
-            VStack(spacing: 12) {
-                ForEach(Array(meters.enumerated()), id: \.offset) { _, meter in
-                    VStack(alignment: .leading, spacing: 9) {
-                        MeterBar(meter: meter, now: now, size: 17)
-                        if let updated = meter.updatedAt {
-                            HStack(spacing: 6) {
-                                if let source = meter.reportedBy {
-                                    Text(verbatim: source).lineLimit(1).truncationMode(.middle)
-                                }
-                                Spacer(minLength: 0)
-                                Text(Words.t("Reported %@", Say.ago(updated, now: now))).fixedSize()
+        ScrollView { rows(snapshot.meters(at: now)) }
+            .scrollBounceBehavior(.basedOnSize)
+    }
+
+    func rows(_ readings: [Meter]) -> some View {
+        let meters = readings.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
+        return VStack(spacing: 12) {
+            ForEach(Array(meters.enumerated()), id: \.offset) { _, meter in
+                VStack(alignment: .leading, spacing: 9) {
+                    MeterBar(meter: meter, now: now, size: 17)
+                    if let updated = meter.updatedAt {
+                        HStack(spacing: 6) {
+                            if let source = meter.reportedBy {
+                                Text(verbatim: source).lineLimit(1).truncationMode(.middle)
                             }
-                            .font(.dash(13, .medium)).foregroundStyle(Ink.muted)
+                            Spacer(minLength: 0)
+                            Text(Words.t("Reported %@", Say.ago(updated, now: now))).fixedSize()
                         }
-                        if let reset = meter.resetsAt, reset > now {
-                            let date = reset.formatted(.dateTime.locale(Words.locale).month().day().hour().minute())
-                            Label(Words.t("Resets %@", date), systemImage: "clock")
-                                .font(.dash(13, .medium)).foregroundStyle(Ink.muted)
+                        .font(.dash(13, .medium)).foregroundStyle(Ink.muted)
+                    }
+                    if let reset = meter.resetsAt, reset > now {
+                        let date = reset.formatted(.dateTime.locale(Words.locale).month().day().hour().minute())
+                        Label(Words.t("Resets %@", date), systemImage: "clock")
+                            .font(.dash(13, .medium)).foregroundStyle(Ink.muted)
+                    }
+                }
+                .padding(16).plate(meter.reading(at: now).rolled ? Ink.muted : Tint.level(meter.reading(at: now).level))
+            }
+        }
+    }
+}
+
+struct ReminderReview: View {
+    @ObservedObject var model: PhoneModel
+    let routes: PhoneAttention
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { model.review = nil; model.deferTurn() } label: {
+                Label(Words.t("Return"), systemImage: "chevron.left").font(.headline).frame(minHeight: 44)
+            }
+            ScrollView {
+                if let snapshot = model.snapshot {
+                    let now = model.now
+                    let visible = snapshot.shown(at: now)
+                    let meters = snapshot.meters(at: now)
+                    let live = routes.current(visible, meters: meters, settings: model.settings, at: now)
+                    VStack(alignment: .leading, spacing: 16) {
+                        if live.isEmpty {
+                            Text(Words.t("No matching alerts in recent reports")).foregroundStyle(Ink.muted)
+                        }
+                        if !live.waiting.isEmpty {
+                            let filtered = PhoneSnapshot(written: snapshot.written, macs: visible.filter { live.waiting.contains($0.id) })
+                            PortraitWork(snapshot: filtered, now: now, waitingOnly: true).groupsView
+                        }
+                        if !live.meters.isEmpty {
+                            Text(Words.t("Plan limits")).font(.headline)
+                            PortraitLimits(snapshot: snapshot, now: now).rows(meters.filter { live.meters.contains($0.id) })
+                        }
+                        ForEach(visible) { mac in
+                            if let rules = live.board[mac.id] {
+                                Text(mac.name).font(.headline)
+                                ForEach(model.settings.boardCards.filter { rules[$0] != nil }, id: \.self) { card in
+                                    PhoneBoardPage(model: model, snapshot: snapshot, wide: false).tile(card, mac: mac, at: now)
+                                }
+                            }
                         }
                     }
-                    .padding(16).plate(meter.reading(at: now).rolled ? Ink.muted : Tint.level(meter.reading(at: now).level))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: 760, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity)
     }
 }

@@ -931,10 +931,11 @@ struct WaitingTracker {
     }
     private var seen: [String: Sample] = [:]
     private var started = false
+    private(set) var triggeredIDs: Set<String> = []
 
     mutating func observe(_ visible: [RemoteStatus], at now: Date) -> Bool {
         seen = seen.filter { now.timeIntervalSince($0.value.written) < RemoteStatus.forgetAfter }
-        var increased = false
+        triggeredIDs.removeAll()
         for mac in visible where !mac.offline(at: now) {
             let starts = mac.sessions?.filter { $0.state == "waiting" && $0.since <= mac.written }.map(\.since)
             guard let count = mac.reportedActivity?.waiting, count >= 0 else { continue }
@@ -942,12 +943,12 @@ struct WaitingTracker {
             if let before, before.written >= mac.written { continue }
             let dates = starts.flatMap { $0.count == count ? Set($0) : nil }
             if started && count > 0 {
-                if count > (before?.count ?? 0) { increased = true }
-                if let previous = before?.starts, let dates, !dates.isSubset(of: previous) { increased = true }
+                if count > (before?.count ?? 0) { triggeredIDs.insert(mac.id) }
+                if let previous = before?.starts, let dates, !dates.isSubset(of: previous) { triggeredIDs.insert(mac.id) }
             }
             seen[mac.id] = Sample(written: mac.written, count: count, starts: dates)
         }
         started = true
-        return increased
+        return !triggeredIDs.isEmpty
     }
 }
