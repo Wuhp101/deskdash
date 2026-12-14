@@ -111,6 +111,7 @@ final class AgentsService {
     private var tracker = SessionTracker()
     private var probing: Task<Void, Never>?
     private var tools: [LocalTool] = []
+    private var toolAlerts = LocalToolAlerts()
     private var lastSources: Config.Agents?
 
     init(dash: Dashboard) {
@@ -133,6 +134,7 @@ final class AgentsService {
            previous.otherHooks != current.otherHooks || previous.stateDir != current.stateDir {
             scan(alerts: false)
         }
+        toolAlerts.configure(current.localTools)
         monitorTools()
     }
 
@@ -143,7 +145,7 @@ final class AgentsService {
         probing?.cancel()
         dash.toolReadings = []
         guard !sources.isEmpty else { return }
-        probing = Task { [dash] in
+        probing = Task { [weak self, dash] in
             while !Task.isCancelled {
                 let previous = dash.toolReadings
                 let readings = await withTaskGroup(of: LocalTool.Reading.self) { group in
@@ -157,6 +159,13 @@ final class AgentsService {
                 }
                 guard !Task.isCancelled else { return }
                 dash.toolReadings = readings
+                let now = Date()
+                if let events = self?.toolAlerts.observe(readings, sources: dash.config.agents.localTools,
+                                                         at: now, quiet: dash.quiet(at: now)) {
+                    for field in LocalTool.Count.allCases where events.contains(field) {
+                        Notifier.post(.localZero(field), sound: "")
+                    }
+                }
                 try? await Task.sleep(for: .seconds(30))
             }
         }

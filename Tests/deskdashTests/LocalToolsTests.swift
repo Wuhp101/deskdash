@@ -201,3 +201,85 @@ extension LocalToolsTests {
         }
     }
 }
+
+extension LocalToolsTests {
+    private func reading(_ tool: LocalTool, _ offset: Double, _ count: Int?,
+                         failure: LocalTool.Failure? = nil) -> LocalTool.Reading {
+        let sample = ModelSample(provider: tool.provider, sampled: now + offset,
+                                 loaded: count, processing: count, generating: count)
+        return .init(id: tool.id, provider: tool.provider, port: tool.port, sample: sample, failure: failure)
+    }
+
+    func testObservedZeroTransitions() {
+        var tool = LocalTool(.custom)
+        tool.enabled = true
+        tool.alertField = .generating
+        var tracker = LocalToolAlerts()
+        // Sample time, observation time, measured jobs, failure, quiet hours, expected notification.
+        let rows: [(Double, Double, Int?, Bool, Bool, Bool)] = [
+            (0, 0, 0, false, false, false),
+            (30, 30, 3, false, false, false),
+            (60, 60, 2, false, false, false),
+            (90, 90, 0, false, false, true),
+            (90, 91, 0, false, false, false),
+            (60, 92, 2, false, false, false),
+            (120, 120, 0, false, false, false),
+            (150, 150, 2, false, false, false),
+            (180, 180, 0, false, true, false),
+            (210, 210, 0, false, false, false),
+            (240, 240, 1, false, false, false),
+            (240, 250, 1, true, false, false),
+            (270, 270, 0, false, false, false),
+            (300, 300, 1, false, false, false),
+            (310, 310, nil, false, false, false),
+            (330, 330, 0, false, false, false),
+            (360, 360, 1, false, false, false),
+            (420, 420, 0, false, false, false),
+            (450, 450, 1, false, false, false),
+            (480, 510, 0, false, false, false),
+            (520, 520, 2, false, false, false),
+            (550, 550, 0, false, false, true)
+        ]
+        for (timestamp, observed, count, failed, quiet, expected) in rows {
+            let sample = reading(tool, timestamp, count, failure: failed ? .unreachable : nil)
+            let events = tracker.observe([sample], sources: [tool], at: now + observed, quiet: quiet)
+            XCTAssertEqual(events, expected ? [.generating] : [], "sample \(timestamp)")
+        }
+    }
+
+    func testLocalReminderScopeAndOptIn() throws {
+        for (provider, fields) in [(ModelProvider.ollama, [LocalTool.Count.loaded]), (.studio, [.loaded]),
+                                   (.llama, [.processing]), (.custom, [.loaded, .processing, .generating])] {
+            var tool = LocalTool(provider)
+            XCTAssertNil(tool.alertField)
+            XCTAssertEqual(tool.alertOptions, fields)
+            tool.enabled = true
+            let baseline = tool
+            for field in fields {
+                tool.alertField = field
+                XCTAssertEqual(try JSONDecoder().decode(LocalTool.self, from: JSONEncoder().encode(tool)).alertField, field)
+                XCTAssertFalse(tool.publishesCounts)
+                XCTAssertEqual(tool.probeConfiguration, baseline.probeConfiguration)
+                var tracker = LocalToolAlerts()
+                let first = reading(tool, 0, 1)
+                let last = reading(tool, 30, 0)
+                XCTAssertTrue(tracker.observe([first], sources: [tool], at: now, quiet: false).isEmpty)
+                tracker.configure([baseline])
+                XCTAssertTrue(tracker.observe([last], sources: [tool], at: now + 30, quiet: false).isEmpty)
+                var second = tool
+                second.id = UUID()
+                let both = [tool, second]
+                let active = both.map { reading($0, 60, 1) }
+                let inactive = both.map { reading($0, 90, 0) }
+                XCTAssertTrue(tracker.observe(active, sources: both, at: now + 60, quiet: false).isEmpty)
+                XCTAssertEqual(tracker.observe(inactive, sources: both, at: now + 90, quiet: false), [field])
+                tracker.configure([])
+                XCTAssertTrue(tracker.observe(active, sources: both, at: now + 60, quiet: false).isEmpty)
+                second.port += 1
+                XCTAssertTrue(tracker.observe([reading(second, 90, 0)], sources: [second], at: now + 90, quiet: false).isEmpty)
+            }
+            tool.notifyOnZero = "unsupported"
+            XCTAssertNil(tool.alertField)
+        }
+    }
+}

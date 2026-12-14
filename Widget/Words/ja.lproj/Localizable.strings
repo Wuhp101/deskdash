@@ -767,3 +767,15 @@
 "Share active request count" = "処理中のリクエスト数を共有";
 "Share generation count" = "生成中のタスク数を共有";
 "Cannot read reports right now. Retrying automatically." = "現在レポートを読み込めません。自動的に再試行します。";
+"An AI task needs your attention" = "対応が必要な AI タスクがあります";
+"An AI task reported completion" = "AI タスクから完了の報告がありました";
+"A plan reached its alert threshold" = "プランの使用量が通知のしきい値に達しました";
+"Loaded model count dropped to zero" = "読み込み済みのモデル数がゼロになりました";
+"Active request count dropped to zero" = "処理中のリクエスト数がゼロになりました";
+"Active generation count dropped to zero" = "生成中のタスク数がゼロになりました";
+"Notification preview" = "通知のプレビュー";
+"Notify when count drops to zero" = "件数がゼロになったときに通知";
+"While monitoring, macOS can show a silent notification. Zero does not confirm success." = "監視中は macOS が音なしで通知できます。件数がゼロでも成功したとは限りません。";
+"Loaded models" = "読み込み済みのモデル";
+"Active generations" = "生成中のタスク";
+"Active requests" = "処理中のリクエスト";

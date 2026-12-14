@@ -52,8 +52,16 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
     var share = false
     // Keep the legacy all-or-nothing switch off after a field edit, including on downgrade.
     var sharedCounts: [String]?
+    var notifyOnZero: String?
 
-    enum Count: String, CaseIterable {
+    var alertOptions: [Count] { capabilities.filter { $0 != .available } }
+
+    var alertField: Count? {
+        get { alertOptions.first { $0.rawValue == notifyOnZero } }
+        set { notifyOnZero = newValue.flatMap { alertOptions.contains($0) ? $0.rawValue : nil } }
+    }
+
+    enum Count: String, CaseIterable, Sendable {
         case available, loaded, processing, generating
     }
 
@@ -89,6 +97,7 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
         result.alias = ""
         result.share = false
         result.sharedCounts = nil
+        result.notifyOnZero = nil
         return result
     }
 
@@ -221,6 +230,59 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
         } catch let error as Failure { result.failure = error }
         catch { result.failure = .unreachable }
         return result
+    }
+}
+
+/// A zero count describes a measurement, never the outcome of a job.
+struct LocalToolAlerts {
+    private struct Observation {
+        let source: LocalTool
+        let field: LocalTool.Count
+        let sampled: Date
+        let observed: Date
+        let count: Int
+    }
+    private var observations: [UUID: Observation] = [:]
+
+    mutating func configure(_ sources: [LocalTool]) {
+        observations = observations.filter { id, old in
+            sources.prefix(8).contains {
+                $0.id == id && $0.enabled && $0.alertField == old.field && $0.probeConfiguration == old.source
+            }
+        }
+    }
+
+    mutating func observe(_ readings: [LocalTool.Reading], sources: [LocalTool],
+                          at now: Date, quiet: Bool) -> Set<LocalTool.Count> {
+        var events = Set<LocalTool.Count>()
+        var next: [UUID: Observation] = [:]
+        for tool in sources.prefix(8) where tool.enabled {
+            guard let field = tool.alertField, tool.url != nil,
+                  let reading = readings.first(where: { $0.matches(tool) }), reading.failure == nil,
+                  let sample = reading.sample, sample.provider == tool.provider, sample.current(now) else { continue }
+            let value: Int? = switch field {
+            case .available: nil
+            case .loaded: sample.loaded
+            case .generating: sample.generating
+            case .processing: sample.processing
+            }
+            guard let count = value, count >= 0 else { continue }
+            let current = Observation(source: tool.probeConfiguration, field: field, sampled: sample.sampled, observed: now, count: count)
+            next[tool.id] = current
+            guard let old = observations[tool.id], old.source == current.source, old.field == field else { continue }
+            let elapsed = sample.sampled.timeIntervalSince(old.sampled)
+            if elapsed <= 0 {
+                next[tool.id] = old.sampled > now ? current : old
+                continue
+            }
+            // A missed poll, sleep or a delayed report breaks continuity.
+            if !quiet, elapsed <= 45, (0...45).contains(now.timeIntervalSince(old.observed)),
+               now.timeIntervalSince(old.sampled) <= 90, old.count > 0, count == 0 {
+                events.insert(field)
+            }
+        }
+        observations = next
+        return events
     }
 }
 #endif

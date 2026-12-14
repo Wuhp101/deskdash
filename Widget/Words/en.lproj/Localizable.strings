@@ -757,3 +757,15 @@
 "Share active request count" = "Share active request count";
 "Share generation count" = "Share generation count";
 "Cannot read reports right now. Retrying automatically." = "Cannot read reports right now. Retrying automatically.";
+"An AI task needs your attention" = "An AI task needs your attention";
+"An AI task reported completion" = "An AI task reported completion";
+"A plan reached its alert threshold" = "A plan reached its alert threshold";
+"Loaded model count dropped to zero" = "Loaded model count dropped to zero";
+"Active request count dropped to zero" = "Active request count dropped to zero";
+"Active generation count dropped to zero" = "Active generation count dropped to zero";
+"Notification preview" = "Notification preview";
+"Notify when count drops to zero" = "Notify when count drops to zero";
+"While monitoring, macOS can show a silent notification. Zero does not confirm success." = "While monitoring, macOS can show a silent notification. Zero does not confirm success.";
+"Loaded models" = "Loaded models";
+"Active generations" = "Active generations";
+"Active requests" = "Active requests";

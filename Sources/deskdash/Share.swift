@@ -77,6 +77,7 @@ struct PublicationSchedule {
             copy.localTools = agents.localTools.prefix(8).filter(\.publishesCounts).map { tool in
                 var clean = tool
                 clean.alias = ""
+                clean.notifyOnZero = nil
                 return clean
             }
             return copy

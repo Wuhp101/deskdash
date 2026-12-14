@@ -22,15 +22,13 @@ final class Chime {
     private var playedAt = Date.distantPast
     private var gap: TimeInterval = 0
     private var sound: NSSound?
-    private var message = (title: "", body: "")
 
-    func ring(_ kind: Kind, _ cfg: Config.Alerts, quiet: Bool, title: String, body: String) {
+    func ring(_ kind: Kind, _ cfg: Config.Alerts, quiet: Bool) {
         guard cfg.sound, !quiet else { return }
         if let ringing, ringing > kind { return }
         ringing = kind
         since = Date()
         gap = cfg.repeatSeconds
-        message = (title, body)
         play(kind, cfg)
     }
 
@@ -50,8 +48,7 @@ final class Chime {
     }
 
     /// `deskdash ctl chime KIND`: one ring, whatever `alerts.sound` says, to hear what it sounds like.
-    func preview(_ kind: Kind, _ cfg: Config.Alerts, title: String, body: String) {
-        message = (title, body)
+    func preview(_ kind: Kind, _ cfg: Config.Alerts) {
         play(kind, cfg, force: true)
     }
 
@@ -62,7 +59,7 @@ final class Chime {
         case .limit: cfg.limit
         }
         playedAt = Date()
-        if cfg.notify { return Notifier.post(title: message.title, body: message.body, sound: name) }
+        if cfg.notify { return Notifier.post(force ? .preview : .agent(kind), sound: name) }
         guard !name.isEmpty, let next = NSSound(named: NSSound.Name(name)) else {
             if !name.isEmpty || force { log("sound: no system sound named '\(name)'") }
             return
@@ -85,7 +82,25 @@ final class Chime {
 /// Addition, not a scripted app, so unlike AppleScript aimed at Music it needs no Automation permission. Like any app's
 /// notification it stays quiet in a Focus (Sleep among them) and while the Mac is muted.
 enum Notifier {
-    static func post(title: String, body: String, sound: String) {
+    /// Only event types reach Notification Center or the process argument list.
+    enum Notice {
+        case agent(Chime.Kind), localZero(LocalTool.Count), preview
+
+        var body: String {
+            switch self {
+            case .agent(.waiting): Words.t("An AI task needs your attention")
+            case .agent(.done): Words.t("An AI task reported completion")
+            case .agent(.limit): Words.t("A plan reached its alert threshold")
+            case .localZero(.loaded): Words.t("Loaded model count dropped to zero")
+            case .localZero(.processing): Words.t("Active request count dropped to zero")
+            case .localZero(.generating): Words.t("Active generation count dropped to zero")
+            case .localZero(.available), .preview: Words.t("Notification preview")
+            }
+        }
+    }
+
+    static func post(_ event: Notice, sound: String) {
+        let body = event.body, title = "deskdash"
         var script = "display notification \(quote(body)) with title \(quote(title))"
         if !sound.isEmpty { script += " sound name \(quote(sound))" }
         let osascript = Process()

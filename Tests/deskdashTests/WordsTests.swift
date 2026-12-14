@@ -32,6 +32,7 @@ final class WordsTests: XCTestCase {
         let list = try String(contentsOf: root.appendingPathComponent("scripts/widget-sources.sh"), encoding: .utf8)
         let shared = list.components(separatedBy: "WIDGET_SHARED=\"").last?.components(separatedBy: "\"").first ?? ""
         files += shared.split(separator: " ").map { root.appendingPathComponent(String($0)) }
+        files.append(root.appendingPathComponent("Sources/deskdash/Sound.swift"))
         return files
     }
 

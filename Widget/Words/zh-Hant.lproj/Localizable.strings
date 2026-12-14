@@ -760,3 +760,15 @@
 "Share active request count" = "分享處理中的請求數";
 "Share generation count" = "分享正在生成的工作數";
 "Cannot read reports right now. Retrying automatically." = "暫時無法讀取回報，會自動重試。";
+"An AI task needs your attention" = "有 AI 工作等你處理";
+"An AI task reported completion" = "有 AI 工作回報已完成";
+"A plan reached its alert threshold" = "方案用量已達提醒門檻";
+"Loaded model count dropped to zero" = "已載入的模型數降至零";
+"Active request count dropped to zero" = "處理中的請求數降至零";
+"Active generation count dropped to zero" = "生成中的工作數降至零";
+"Notification preview" = "通知預覽";
+"Notify when count drops to zero" = "數量降至零時通知";
+"While monitoring, macOS can show a silent notification. Zero does not confirm success." = "監控期間，macOS 可顯示靜音通知。數量降至零無法確認工作是否成功。";
+"Loaded models" = "已載入的模型";
+"Active generations" = "生成中的工作";
+"Active requests" = "處理中的請求";

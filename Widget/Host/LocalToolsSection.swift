@@ -110,6 +110,16 @@ private struct LocalToolRow: View {
                     }
                 }
             }
+            Picker(Words.t("Notify when count drops to zero"), selection: $source.alertField) {
+                Text(Words.t("Off")).tag(LocalTool.Count?.none)
+                ForEach(source.alertOptions, id: \.self) { field in
+                    Text(field.metric).tag(Optional(field))
+                }
+            }
+            if source.alertField != nil {
+                Text(Words.t("While monitoring, macOS can show a silent notification. Zero does not confirm success."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Text(Words.t("Shared counts include provider and sample time")).font(.caption).foregroundStyle(.secondary)
             ForEach(source.capabilities, id: \.self) { field in
                 Toggle(field.title, isOn: $source[sharing: field])
@@ -134,6 +144,15 @@ private extension ModelProvider {
 }
 
 private extension LocalTool.Count {
+    var metric: String {
+        switch self {
+        case .loaded: Words.t("Loaded models")
+        case .generating: Words.t("Active generations")
+        case .processing: Words.t("Active requests")
+        case .available: Words.t("Off")
+        }
+    }
+
     var title: String {
         switch self {
         case .available: Words.t("Share available model count")

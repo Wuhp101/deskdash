@@ -244,7 +244,7 @@ final class Dashboard {
 
     /// The sound, and the card unless one that outranks it is up.
     private func raise(_ kind: Chime.Kind, title: String, body: String, session: String?) {
-        chime.ring(kind, config.alerts, quiet: quietNow, title: title, body: body)
+        chime.ring(kind, config.alerts, quiet: quietNow)
         guard config.alerts.card else { return }
         if let current = card, current.kind > kind, cardFor.map(stillOn) ?? true { return }
         showCard(AlertCard(kind: kind, title: title, body: body), for: (kind, session))
@@ -311,7 +311,7 @@ final class Dashboard {
         case .limit: L10n.limitLow("Claude Code", week: false, left: 15)
         }
         let body = L10n.t("A preview of deskdash's alert")
-        chime.preview(kind, config.alerts, title: title, body: body)
+        chime.preview(kind, config.alerts)
         showCard(AlertCard(kind: kind, title: title, body: body), for: nil)
     }
 
@@ -413,9 +413,12 @@ final class Dashboard {
     private var alertUp: Bool { anyWaiting || doneFlash || card != nil || chime.ringing != nil }
 
     /// Quiet hours: alerts make no sound. The schedule's (weekdays' or the weekend's), or the menu's.
-    var quietNow: Bool {
-        if let m = manualQuiet, m.scheduled == scheduledQuiet { return m.on }
-        return scheduledQuiet
+    var quietNow: Bool { quiet(at: now) }
+
+    func quiet(at date: Date) -> Bool {
+        let scheduled = config.schedule.quietWindow(at: date)?.contains(date) ?? false
+        if let m = manualQuiet, m.scheduled == scheduled { return m.on }
+        return scheduled
     }
 
     var keepAwakeNow: Bool {

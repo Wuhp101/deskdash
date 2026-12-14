@@ -205,3 +205,21 @@ runs. Removing or pausing the source stops checks. Each Mac has its own list of 
   every minute even in power-saving mode. iCloud delivery can take longer. Pausing a source or
   revoking an individual field triggers a new report on the next eligible check. Disabling all
   publishing stops writes and does not erase previously delivered files.
+
+### Local reminders
+
+Choose **Notify when count drops to zero** for an individual monitored source in Sources → Agents.
+The default is Off. A local reminder does not require sharing any counts. The setting stays on that
+Mac. Available choices depend on the source. Only the loaded-model count, active-request count or
+active-generation count can trigger a reminder. A drop to zero says nothing about the outcome of a job.
+
+The first valid observation establishes a baseline. A later positive-to-zero transition requires
+two measurements no more than 45 seconds apart and no more than 45 seconds between observations.
+A failed check, a missing count, a pause or a changed rule breaks continuity. Identical events in
+one polling round produce one notice. Quiet hours suppress notices without replaying them later.
+
+Mac notifications use the existing Script Editor notification channel. The local reminder requests
+no sound and does not open a window. Notification Center gets a fixed localized event description.
+This applies to session and allowance notifications too. The notification command omits task titles,
+project names, tool aliases, model names, account details and usage numbers. The separately enabled
+in-app alert card can still display details. Delivery depends on macOS notification settings.
