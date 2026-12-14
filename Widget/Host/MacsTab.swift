@@ -107,7 +107,10 @@ struct MacsTab: View {
                     Button(t("Use iCloud Drive")) { useICloud() }
                         .disabled(!FileManager.default.fileExists(atPath: Self.iCloudRoot))
                     if !selected.isEmpty {
-                        Button(phone == nil ? t("Stop sharing") : Words.t("Use automatic folder")) { set("folder", "") }
+                        Button(phone == nil ? t("Stop sharing") : Words.t("Use automatic folder")) {
+                            model.config.clearFolder(automaticAvailable: phone != nil)
+                            model.config.save()
+                        }
                     }
                 }
                 if let error = finder.error { Note(error) }

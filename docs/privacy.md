@@ -131,6 +131,17 @@ folder when available and to any explicit `share.folder`. Automatic discovery ch
 [paired phone identifier](iphone.md#pairing-a-mac-build-with-a-phone-app) in the Mac build.
 It ignores unrelated containers and symbolic links at the root, container or Documents directory. Clearing the custom folder leaves iCloud reporting
 enabled. Turn off publishing to stop future writes and relays from this Mac. Existing copies remain.
+In the Mac settings, **Stop sharing** clears the selected folder and turns publishing off,
+including when the automatic iCloud folder appears later. **Use automatic folder** only clears
+the custom location and keeps the current publishing choice.
+
+On first launch with no configuration file, the usual defaults apply. If an existing file
+cannot be decoded, or disappears while the process is running, the feeder and dock dashboard
+pause publishing and relaying until they load valid settings. The widget settings window
+refuses to overwrite an unreadable file or a file changed since it was loaded. Reloading
+discards unsaved changes. A deliberately removed configuration is treated as a new installation
+on the next launch. To keep publishing off across launches, save `share.publish` as `false`.
+
 A Mac can relay older clients’ reports from the custom folder into iCloud, keeping the original report time.
 
 The iPhone, iPad and Mac also share layout settings in `settings/phone.json`.

@@ -16,7 +16,14 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if welcome.showing {
+            if model.config.needsReload {
+                VStack(spacing: 16) {
+                    Text(Words.t("Settings unavailable")).font(.headline)
+                    Text(Words.t("Check config.json, then reload. Unsaved edits will be discarded."))
+                        .multilineTextAlignment(.center)
+                    Button(Words.t("Look again")) { model.config = ConfigFile.load() }
+                }.padding(32).frame(minWidth: 400, minHeight: 220)
+            } else if welcome.showing {
                 WelcomeView(model: model, welcome: welcome).fontDesign(.rounded)
             } else {
                 SettingsView(model: model)

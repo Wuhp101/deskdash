@@ -42,8 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     init(options: Options) {
         self.options = options
         store = ConfigStore(path: options.configPath)
-        let loaded = store.load()
-        dash = Dashboard(config: loaded.config ?? Config())
+        let loaded = store.loadForDisplay()
+        dash = Dashboard(config: loaded.config)
         dash.configError = loaded.error
         dash.demo = options.demo
         markets = MarketsService(dash: dash)
@@ -130,12 +130,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     private func reloadConfig() {
-        let loaded = store.load()
+        saveTask?.cancel()
+        let loaded = store.loadForDisplay(previous: dash.config)
         if dash.configError != loaded.error {
             dash.configError = loaded.error
             if let error = loaded.error { log(error) }
         }
-        guard let config = loaded.config, config != dash.config else { return }
+        let config = loaded.config
+        guard config != dash.config else { return }
         let previous = dash.config
         dash.config = config
         if previous.agents != config.agents { agents.reconfigure(from: previous.agents) }
@@ -420,7 +422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     /// Applies a change from Settings at once; writes config.json once the edits pause.
     private func commitSettings(_ config: Config) {
-        guard config != dash.config else { return }
+        guard dash.configError == nil, config != dash.config else { return }
         let previous = dash.config
         dash.config = config
         if previous.agents != config.agents { agents.reconfigure(from: previous.agents) }

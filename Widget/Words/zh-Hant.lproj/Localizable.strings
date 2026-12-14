@@ -805,3 +805,5 @@
 "Cannot read comparison input." = "無法讀取比對資料。";
 "--compare-usage needs a source and a time zone" = "--compare-usage 需要資料來源和時區。";
 "Incomplete scan. Unread folders: %d. Unread logs: %d." = "掃描未完成。無法讀取 %d 個資料夾、%d 份紀錄。";
+"Settings unavailable" = "無法讀取或儲存設定";
+"Check config.json, then reload. Unsaved edits will be discarded." = "請檢查 config.json，再重新載入。尚未儲存的修改將會捨棄。";

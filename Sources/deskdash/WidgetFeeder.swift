@@ -42,8 +42,8 @@ final class WidgetFeeder {
 
     init(options: Options) {
         store = ConfigStore(path: WidgetHome.configPath(options.configPath))
-        let loaded = store.load()
-        dash = Dashboard(config: loaded.config ?? Config())
+        let loaded = store.loadForDisplay()
+        dash = Dashboard(config: loaded.config)
         if let error = loaded.error { log(error) }
         markets = MarketsService(dash: dash)
         weather = WeatherService(dash: dash)
@@ -120,9 +120,10 @@ final class WidgetFeeder {
     }
 
     private func reload() {
-        let loaded = store.load()
+        let loaded = store.loadForDisplay(previous: dash.config)
         if let error = loaded.error { log(error) }
-        guard let config = loaded.config, config != dash.config else { return }
+        let config = loaded.config
+        guard config != dash.config else { return }
         let previous = dash.config
         dash.config = config
         if previous.agents != config.agents { agents.reconfigure(from: previous.agents) }

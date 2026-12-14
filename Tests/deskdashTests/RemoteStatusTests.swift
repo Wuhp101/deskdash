@@ -119,6 +119,43 @@ final class RemoteStatusDecodingTests: XCTestCase {
         XCTAssertEqual(try decoder.decode(WidgetFeed.self, from: encoder.encode(feed)), feed)
     }
 
+    @MainActor func testDisplayPrivacyDuringConfigRecovery() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("config.json")
+        let store = ConfigStore(path: file.path)
+        XCTAssertTrue(store.loadForDisplay().config.share.publish)
+        let disabled = Data(#"{"share":{"publish":false},"language":"ja"}"#.utf8)
+        try disabled.write(to: file)
+        let previous = store.loadForDisplay().config
+        XCTAssertFalse(previous.share.publish)
+        for bad in ["{", "null", "{share:null}", "{share:{publish:null}}",
+                    "{share:{usage:null}}", "{share:{publish:1}}", "{language:5}"] {
+            let bytes = Data(bad.utf8)
+            try bytes.write(to: file, options: .atomic)
+            let startup = ConfigStore(path: file.path).loadForDisplay()
+            XCTAssertNotNil(startup.error, bad)
+            XCTAssertFalse(startup.config.share.publish, bad)
+            let live = store.loadForDisplay(previous: previous)
+            XCTAssertFalse(live.config.share.publish, bad)
+            XCTAssertEqual(live.config.language, "ja")
+            XCTAssertFalse(live.config.dyson.enabled)
+            XCTAssertTrue(live.config.tokens.history.isEmpty)
+            XCTAssertTrue(live.config.agents.localTools.isEmpty)
+            store.save(Config())
+            XCTAssertEqual(try Data(contentsOf: file), bytes)
+        }
+        try fm.moveItem(at: file, to: dir.appendingPathComponent("moved.json"))
+        XCTAssertFalse(store.loadForDisplay(previous: previous).config.share.publish)
+        for enabled in [false, true] {
+            try Data("{share:{publish:\(enabled),},}".utf8).write(to: file, options: .atomic)
+            let restored = store.loadForDisplay(previous: previous)
+            XCTAssertNil(restored.error)
+            XCTAssertEqual(restored.config.share.publish, enabled)
+        }
+    }
+
     func testConfig() throws {
         let decoder = JSONDecoder()
         decoder.allowsJSON5 = true

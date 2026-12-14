@@ -57,47 +57,6 @@ func t(_ key: String, _ values: Any...) -> String { Words.format(key, values) }
 
 // MARK: the settings
 
-/// deskdash's config file for this Mac, edited key by key: what is not shown here (or set by hand) is kept.
-struct ConfigFile {
-    static let url = URL(fileURLWithPath: WidgetFeed.home + "/.config/deskdash/config.json")
-
-    var root: [String: Any]
-
-    static func load() -> ConfigFile {
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return ConfigFile(root: [:]) }
-        // JSON5's comments and trailing commas, as deskdash allows them, taken out for JSONSerialization.
-        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
-            var out = "", inString = false, escaped = false, prev: Character = " "
-            for c in line {
-                if !inString, prev == "/", c == "/" { out.removeLast(); break }
-                if c == "\"", !escaped { inString.toggle() }
-                escaped = c == "\\" && !escaped
-                out.append(c)
-                prev = c
-            }
-            return out
-        }
-        let cleaned = lines.joined(separator: "\n")
-            .replacingOccurrences(of: #",(\s*[}\]])"#, with: "$1", options: .regularExpression)
-        let root = (try? JSONSerialization.jsonObject(with: Data(cleaned.utf8))) as? [String: Any] ?? [:]
-        return ConfigFile(root: root)
-    }
-
-    func value(_ section: String, _ key: String) -> Any? { (root[section] as? [String: Any])?[key] }
-
-    mutating func set(_ section: String, _ key: String, _ value: Any?) {
-        var part = root[section] as? [String: Any] ?? [:]
-        part[key] = value
-        root[section] = part.isEmpty ? nil : part
-    }
-
-    func save() {
-        guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]) else { return }
-        try? FileManager.default.createDirectory(at: Self.url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: Self.url, options: .atomic)
-    }
-}
-
 /// A result of Open-Meteo's city search (free, no key), as deskdash's own Settings uses it.
 struct Place: Identifiable, Decodable {
     let id: Int

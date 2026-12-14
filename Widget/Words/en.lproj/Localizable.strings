@@ -802,3 +802,5 @@
 "Cannot read comparison input." = "Cannot read comparison input.";
 "--compare-usage needs a source and a time zone" = "--compare-usage needs a source and a time zone";
 "Incomplete scan. Unread folders: %d. Unread logs: %d." = "Incomplete scan. Unread folders: %d. Unread logs: %d.";
+"Settings unavailable" = "Settings unavailable";
+"Check config.json, then reload. Unsaved edits will be discarded." = "Check config.json, then reload. Unsaved edits will be discarded.";

@@ -288,7 +288,7 @@ extension Config {
         photos = try c.get(.photos, d.photos)
         schedule = try c.get(.schedule, d.schedule)
         alerts = try c.get(.alerts, d.alerts)
-        share = try c.get(.share, d.share)
+        share = c.contains(.share) ? try c.decode(Share.self, forKey: .share) : d.share
     }
 }
 
@@ -490,13 +490,13 @@ extension Config.Share {
         let d = Self()
         folder = try c.get(.folder, d.folder)
         name = try c.get(.name, d.name)
-        publish = try c.get(.publish, d.publish)
-        sessionNames = try c.get(.sessionNames, d.sessionNames)
-        systemMetrics = try c.get(.systemMetrics, d.systemMetrics)
-        activity = try c.get(.activity, d.activity)
-        usage = try c.get(.usage, d.usage)
-        allowances = try c.get(.allowances, d.allowances)
-        customMeters = try c.get(.customMeters, d.customMeters)
+        publish = c.contains(.publish) ? try c.decode(Bool.self, forKey: .publish) : d.publish
+        sessionNames = c.contains(.sessionNames) ? try c.decode(Bool.self, forKey: .sessionNames) : d.sessionNames
+        systemMetrics = c.contains(.systemMetrics) ? try c.decode(Bool.self, forKey: .systemMetrics) : d.systemMetrics
+        activity = c.contains(.activity) ? try c.decode(Bool.self, forKey: .activity) : d.activity
+        usage = c.contains(.usage) ? try c.decode(Bool.self, forKey: .usage) : d.usage
+        allowances = c.contains(.allowances) ? try c.decode(Bool.self, forKey: .allowances) : d.allowances
+        customMeters = c.contains(.customMeters) ? try c.decode(Bool.self, forKey: .customMeters) : d.customMeters
     }
 }
 
@@ -536,6 +536,8 @@ struct DailyWindow: Equatable, Sendable {
 final class ConfigStore {
     let path: String
     private var stamp: Date?
+    private var sawFile = false
+    private var loadFailed = false
 
     init(path explicit: String?) {
         path = explicit.map { ($0 as NSString).expandingTildeInPath }
@@ -545,7 +547,11 @@ final class ConfigStore {
     /// Returns the config, or nil plus a readable error when the file exists but does not parse.
     func load() -> (config: Config?, error: String?) {
         stamp = Self.modified(path)
-        guard FileManager.default.fileExists(atPath: path) else { return (Config(), nil) }
+        var info = stat()
+        if lstat(path, &info) != 0 && errno == ENOENT && !sawFile {
+            return (Config(), nil)
+        }
+        sawFile = true
         do {
             let decoder = JSONDecoder()
             decoder.allowsJSON5 = true
@@ -558,6 +564,33 @@ final class ConfigStore {
         } catch {
             return (nil, "config.json: \(error.localizedDescription)")
         }
+    }
+
+    /// Invalid settings must never opt a Mac back into publication or external
+    /// providers. Preserve display placement when a live edit fails.
+    func loadForDisplay(previous: Config? = nil) -> (config: Config, error: String?) {
+        let result = load()
+        loadFailed = result.config == nil
+        if let config = result.config { return (config, nil) }
+        var safe = Config()
+        safe.share.publish = false
+        safe.dyson.enabled = false
+        safe.agents.claude = false
+        safe.agents.codex = false
+        safe.agents.otherHooks = false
+        safe.limits.claude = ""
+        safe.limits.codex = ""
+        safe.tokens.claude = ""
+        safe.tokens.codex = ""
+        safe.tokens.gemini = ""
+        safe.tokens.muse = ""
+        safe.tokens.history = ""
+        if let previous {
+            safe.display = previous.display
+            safe.language = previous.language
+            safe.pages = previous.pages
+        }
+        return (safe, result.error)
     }
 
     var changed: Bool { Self.modified(path) != stamp }
@@ -580,13 +613,14 @@ final class ConfigStore {
 
     /// Writes config.json from the Settings window. Comments in a hand-edited file are not kept.
     func save(_ config: Config) {
-        guard let body = Self.customized(config) else { return }
+        guard !loadFailed, !changed, let body = Self.customized(config) else { return }
         let text = "// deskdash settings that differ from the defaults, written by the Settings window.\n"
             + "// Hand edits are fine too; config.example.json documents every key.\n"
             + String(decoding: body, as: UTF8.self) + "\n"
         do {
             try Data(text.utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
             stamp = Self.modified(path)
+            sawFile = true
         } catch {
             log("could not save \(path): \(error.localizedDescription)")
         }
