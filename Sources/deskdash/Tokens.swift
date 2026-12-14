@@ -259,6 +259,7 @@ actor TokenScanner {
         var modified: Int  // when the file was last seen written, seconds since 1970
         var offset = 0  // bytes read, up to the end of the last whole line; a Gemini session's size when last read
         var codexTotal = TokenCount()
+        var provisional: [Int: TokenCount] = [:]  // cumulative fallback already counted in earlier chunks
         var codexTime = Int.min
         var codexRecords = false  // this rollout has token_usage_records, which count instead
     }
@@ -276,6 +277,7 @@ actor TokenScanner {
     private var sessions: [String: [Int: TokenCount]] = [:]  // each Gemini session's count by day, as last read
     private var counted: [Int: DayTokens] = [:]  // what the logs on disk hold, by day
     private var history: [Int: DayTokens]?  // the history file, and what has been added to it since
+    private var codexFloor: [Int: TokenCount] = [:]  // on-disk counts may include deleted logs
     private var saved: [Int: DayTokens]?
     private var savedAt: Date?
     private var zoneBlock = Int.min  // the quarter-hour whose UTC offset is `zoneOffset`
@@ -303,6 +305,7 @@ actor TokenScanner {
                 history = [:]
                 if save { file = nil }
             }
+            codexFloor = history?.mapValues { $0[.codex] } ?? [:]
             saved = history
         }
         let started = Date()
@@ -593,7 +596,11 @@ actor TokenScanner {
             }
         }
         if !place.codexRecords {
-            for (tokens, time) in totals { add(tokens, .codex, at: time) }
+            for (tokens, time) in totals {
+                let date = day(of: time)
+                place.provisional[date, default: TokenCount()] += tokens
+                counted[date, default: DayTokens()][.codex] += tokens
+            }
         }
         return used
     }
@@ -683,7 +690,16 @@ actor TokenScanner {
         else { return }
         if entry.type == "token_usage_record" {
             guard let tokens = payload.usage?.tokens, tokens.total > 0 else { return }
-            place.codexRecords = true
+            // A response record supersedes the entire rollout's cumulative fallback, even across
+            // refreshes or read chunks. Never subtract a different rollout or a prior archive.
+            if !place.codexRecords {
+                for (date, fallback) in place.provisional {
+                    counted[date, default: DayTokens()][.codex] -= fallback
+                    history?[date]?[.codex] = codexFloor[date] ?? TokenCount()
+                }
+                place.provisional.removeAll()
+                place.codexRecords = true
+            }
             if let id = payload.response_id, !id.isEmpty, !seen.insert(("codex:" + id).hashValue).inserted { return }
             add(tokens, .codex, at: time)
         } else if payload.type == "token_count", let total = payload.info?.total_token_usage?.tokens,

@@ -20,8 +20,23 @@ final class UsageReplayTests: XCTestCase {
             ([start, total(2, 0, 0, 0), total(3, 50, 10, 3)], 183),
             ([total(0, 10, 99, 0), total(1, -1, 0, 4)], 0),
         ]
+        // A response can arrive a scan later than its cumulative summary.
+        let incremental = dir.appendingPathComponent("rollout-incremental.jsonl")
+        try (start + "\n").write(to: incremental, atomically: true, encoding: .utf8)
         var sum = 0
         let config = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: "")
+        let later = record.replacingOccurrences(of: "sample", with: "later")
+        let live = TokenScanner(config)
+        let clock = Date()
+        for (index, row) in [("", 130), (later, 14), (later, 14), (start, 14)].enumerated() {
+            let handle = try FileHandle(forWritingTo: incremental)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data((row.0 + "\n").utf8))
+            try handle.close()
+            let result = await live.refresh(now: clock.addingTimeInterval(Double(index * 301)), save: false)
+            sum = row.1
+            XCTAssertEqual(result.days.values.reduce(0) { $0 + $1.total }, sum, "append step \(index)")
+        }
         for (index, row) in rows.enumerated() {
             try (row.0.joined(separator: "\n") + "\n").write(to: dir.appendingPathComponent("rollout-\(index).jsonl"),
                                                            atomically: true, encoding: .utf8)
