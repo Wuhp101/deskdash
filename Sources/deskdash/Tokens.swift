@@ -269,12 +269,26 @@ enum LocalDay {
 actor TokenScanner {
     private typealias Agent = TokenAgent
 
+    /// Sessions rewritten atomically can change twice within one second without changing size.
+    private struct FileVersion: Equatable {
+        var seconds = 0
+        var nanos = 0
+        var inode: UInt64 = 0
+
+        init() {}
+        init(_ info: stat) {
+            seconds = Int(info.st_mtimespec.tv_sec)
+            nanos = Int(info.st_mtimespec.tv_nsec)
+            inode = UInt64(info.st_ino)
+        }
+    }
+
     private struct Transcript {
         let path: String
         let key: String  // Codex's rollouts move to archived_sessions/: they keep their place by file name
         let agent: Agent
         let size: Int
-        let modified: Int  // seconds since 1970
+        let modified: FileVersion
     }
 
     /// A Claude reply's usage: the largest of its lines so far.
@@ -286,7 +300,7 @@ actor TokenScanner {
     private struct Place {
         var path: String
         var agent: Agent
-        var modified: Int  // when the file was last seen written, seconds since 1970
+        var modified: FileVersion
         var offset = 0  // bytes read, up to the end of the last whole line; a Gemini session's size when last read
         var compressedSize: Int?  // offset always refers to uncompressed bytes
         var codexTotal = TokenCount()
@@ -302,6 +316,9 @@ actor TokenScanner {
     private var file: URL?  // the history file; nil once it turns out to be one not to write over
     private var needsBackup = false
     private var places: [String: Place] = [:]
+    // Keep today's contributing cursors through temporary disconnections. A failed pass
+    // must not renew the recorded totals as a fresh measurement.
+    private var contributions: [Int: Set<String>] = [:]
     private var walkedAt: Int?  // the last thorough pass
     private var listed: [String: (stamp: Int, folders: [String])] = [:]  // each folder when last listed: its time, in ns
     private var archiveInsertions: [Int]?  // rollback only the new IDs if decompression fails
@@ -344,15 +361,34 @@ actor TokenScanner {
         }
         let started = Date()
         let clock = Int(now.timeIntervalSince1970)
-        let thorough = walkedAt.map { clock - $0 >= 300 } ?? true
-        let (transcripts, present) = find(now: clock, thorough: thorough)
+        let today = LocalDay.of(now)
+        let thorough = walkedAt.map { clock < $0 || clock - $0 >= 300 } ?? true
+        let (transcripts, present) = find(now: clock, thorough: thorough, today: today)
         var bytes = 0
+        var failed = Set<String>()
         // Each file's reads in a pool of its own: FileHandle's chunks are autoreleased, and a first pass over every
         // log otherwise held them all until it ended (12.7 GB at its peak for 12.7 GB of logs).
-        for transcript in transcripts { bytes += autoreleasepool { read(transcript) } }
+        for transcript in transcripts {
+            let before = counted[today]?[transcript.agent]
+            let result = autoreleasepool { read(transcript) }
+            if before != counted[today]?[transcript.agent] {
+                contributions[today, default: []].insert(transcript.key)
+            }
+            if result < 0 { failed.insert(transcript.key) } else { bytes += result }
+        }
+        let required = contributions[today] ?? []
+        let complete = required.isSubset(of: present) && failed.isDisjoint(with: required)
+            && required.allSatisfy { key in
+                guard let path = places[key]?.path else { return false }
+                return access(path, R_OK) == 0
+            }
         if thorough {
             walkedAt = clock
-            places = places.filter { present.contains($0.key) }  // deleted
+            contributions = contributions.filter { (today - 6...today + 1).contains($0.key) }
+            // Cumulative rollouts lack response IDs. Losing their cursor causes double counting
+            // if an archive vanishes for a pass and then returns.
+            places = places.filter { present.contains($0.key) || required.contains($0.key)
+                || !$0.value.provisional.isEmpty }
             recent = recent.filter { $0.value.time >= clock - 86_400 }
         }
 
@@ -366,7 +402,8 @@ actor TokenScanner {
             // The first pass reads every log; what it held is freed, but stays the process's until handed back.
             malloc_zone_pressure_relief(nil, 0)
         }
-        let report = TokenHistory(days: merged, scanned: now, observedToday: counted[LocalDay.of(now)] ?? DayTokens())
+        let report = TokenHistory(days: merged, scanned: now,
+                                  observedToday: complete ? (counted[today] ?? DayTokens()) : nil)
         if save, let file, merged != saved,
            savedAt.map({ now.timeIntervalSince($0) >= 600 || LocalDay.of($0) != LocalDay.of(now) }) ?? true {
             if needsBackup {
@@ -424,13 +461,14 @@ actor TokenScanner {
     /// file. In between, a quick pass looks only where something is likely to have changed: in the folders that gained a
     /// file (a new session), and at the logs written in the last day, with their sessions' subagent folders. A session
     /// resumed after longer waits for the next thorough pass.
-    private func find(now: Int, thorough: Bool) -> ([Transcript], Set<String>) {
+    private func find(now: Int, thorough: Bool, today: Int) -> ([Transcript], Set<String>) {
         let recent = now - 86_400
         var out: [Transcript] = []
         var keys = Set<String>()
         if thorough { listed = [:] }
         func add(_ path: String, _ key: String, _ agent: Agent, _ entry: Entry? = nil) {
-            guard keys.insert(key).inserted, let file = entry ?? Self.entry(at: path) else { return }
+            guard !keys.contains(key), let file = entry ?? Self.entry(at: path) else { return }
+            keys.insert(key)
             out.append(Transcript(path: path, key: key, agent: agent, size: file.size, modified: file.modified))
         }
         /// The logs in a folder that changed, every one on a thorough pass and the new ones on a quick pass, and
@@ -457,7 +495,7 @@ actor TokenScanner {
         /// On a quick pass: the logs written in the last day. Returns their keys.
         func hot(_ agent: Agent) -> [String] {
             var found: [String] = []
-            for (key, place) in places where place.agent == agent && place.modified >= recent {
+            for (key, place) in places where place.agent == agent && (place.modified.seconds >= recent || contributions[today]?.contains(key) == true) {
                 add(place.path, key, agent)
                 found.append(key)
             }
@@ -465,7 +503,6 @@ actor TokenScanner {
         }
         // The day folders (YYYY/MM/DD) where a new Codex or Muse session starts: yesterday's to tomorrow's, whichever
         // zone the agent dates them in.
-        let today = LocalDay.of(Date(timeIntervalSince1970: Double(now)))
         let days = (today - 1...today + 1).map { day in
             let date = LocalDay.civil(day)
             return String(format: "%04d/%02d/%02d", date.year, date.month, date.day)
@@ -538,7 +575,7 @@ actor TokenScanner {
         let name: String
         let isDirectory: Bool
         var size = 0
-        var modified = 0  // seconds since 1970
+        var modified = FileVersion()
     }
 
     /// A folder's subfolders and files, with each file's size and modification time: readdir and fstatat, a fraction of
@@ -558,7 +595,7 @@ actor TokenScanner {
                 out.append(Entry(name: name, isDirectory: true))
             } else if type == DT_REG || type == DT_UNKNOWN, fstatat(dirfd(dir), name, &info, AT_SYMLINK_NOFOLLOW) == 0 {
                 out.append(Entry(name: name, isDirectory: info.st_mode & S_IFMT == S_IFDIR, size: Int(info.st_size),
-                                 modified: Int(info.st_mtimespec.tv_sec)))
+                                 modified: FileVersion(info)))
             }
         }
         return out
@@ -567,29 +604,33 @@ actor TokenScanner {
     private static func entry(at path: String) -> Entry? {
         var info = stat()
         guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
-        return Entry(name: "", isDirectory: false, size: Int(info.st_size), modified: Int(info.st_mtimespec.tv_sec))
+        return Entry(name: "", isDirectory: false, size: Int(info.st_size), modified: FileVersion(info))
     }
 
     // MARK: reading them
 
-    /// Reads a log from where the last scan stopped, a few MB at a time; returns the bytes read.
+    /// A nonnegative byte count includes unchanged logs. A negative result means the source
+    /// could not be checked on this pass, including a file being rewritten.
     private func read(_ transcript: Transcript) -> Int {
         if transcript.agent == .gemini { return readSession(transcript) }
         if transcript.path.hasSuffix(".zst") { return readCompressed(transcript) }
-        var place = places[transcript.key] ?? Place(path: transcript.path, agent: transcript.agent, modified: 0)
-        if transcript.size < place.offset {  // rewritten: read it again; what was counted stays counted
-            place = Place(path: transcript.path, agent: transcript.agent, modified: 0)
+        var place = places[transcript.key] ?? Place(path: transcript.path, agent: transcript.agent, modified: FileVersion())
+        if transcript.size < place.offset {
+            // Never turn a truncated copy into a new cumulative session.
+            if !place.provisional.isEmpty { return -1 }
+            place.offset = 0
         }
         place.compressedSize = nil
         place.path = transcript.path
         place.modified = transcript.modified
-        guard transcript.size > place.offset, let handle = FileHandle(forReadingAtPath: transcript.path) else {
+        guard transcript.size > place.offset else {
             places[transcript.key] = place
-            return 0
+            return transcript.size == 0 ? -1 : 0
         }
+        guard let handle = FileHandle(forReadingAtPath: transcript.path) else { return -1 }
         defer { try? handle.close() }
         let start = place.offset
-        do { try handle.seek(toOffset: UInt64(place.offset)) } catch { return 0 }
+        do { try handle.seek(toOffset: UInt64(place.offset)) } catch { return -1 }
         let chunk = 4 << 20
         var pending = Data()
         while true {
@@ -604,16 +645,16 @@ actor TokenScanner {
             if !more { break }
         }
         places[transcript.key] = place
-        return place.offset - start
+        return place.offset + pending.count >= transcript.size ? place.offset - start : -1
     }
 
     /// A completed archive may contain additional records past the prefix we read while live.
     /// Keep the same cursor and provisional counts across the move. A failed stream must not
     /// change history or suppress a response ID when the complete archive becomes available.
     private func readCompressed(_ transcript: Transcript) -> Int {
-        var place = places[transcript.key] ?? Place(path: transcript.path, agent: transcript.agent, modified: 0)
-        guard place.compressedSize != transcript.size || place.modified != transcript.modified,
-              let (process, output) = Zstd.stream(URL(fileURLWithPath: transcript.path)) else { return 0 }
+        var place = places[transcript.key] ?? Place(path: transcript.path, agent: transcript.agent, modified: FileVersion())
+        guard place.compressedSize != transcript.size || place.modified != transcript.modified else { return 0 }
+        guard let (process, output) = Zstd.stream(URL(fileURLWithPath: transcript.path)) else { return -1 }
         let previous = counted
         let priorHistory = history
         archiveInsertions = []
@@ -650,7 +691,7 @@ actor TokenScanner {
             counted = previous
             history = priorHistory
             for key in archiveInsertions ?? [] { seen.remove(key) }
-            return 0
+            return -1
         }
         if !pending.isEmpty { _ = lines(in: pending + Data([0x0A]), transcript.agent, &place) }
         place.path = transcript.path
@@ -851,13 +892,14 @@ actor TokenScanner {
             return 0
         }
         guard let data = FileManager.default.contents(atPath: transcript.path),
-              let session = try? decoder.decode(GeminiSession.self, from: data)
-        else { return 0 }  // being written: the next scan tries again
+              let session = try? decoder.decode(GeminiSession.self, from: data),
+              let messages = session.messages
+        else { return -1 }  // being written: the next scan tries again
         places[transcript.key] = Place(path: transcript.path, agent: .gemini, modified: transcript.modified,
                                        offset: transcript.size)
         var replies: [String: GeminiSession.Message] = [:]  // by id: a later copy replaces an earlier one
         var unnamed: [GeminiSession.Message] = []
-        for message in session.messages ?? [] where message.tokens != nil && !(message.model ?? "").isEmpty {
+        for message in messages where message.tokens != nil && !(message.model ?? "").isEmpty {
             if let id = message.id { replies[id] = message } else { unnamed.append(message) }
         }
         var byDay: [Int: TokenCount] = [:]
@@ -1057,7 +1099,7 @@ final class TokensService {
         defer { showing = onPage }
         guard let scanner, !scanning else { return }
         let age = Date().timeIntervalSince(scannedAt)
-        guard age >= (onPage ? 10 : 300) || (onPage && !showing) else { return }
+        guard age < 0 || age >= (onPage ? 10 : 300) || (onPage && !showing) else { return }
         scanning = true
         scannedAt = Date()
         Task(priority: .utility) {

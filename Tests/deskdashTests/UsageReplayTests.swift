@@ -226,3 +226,53 @@ extension UsageReplayTests {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), saved)
     }
 }
+
+extension UsageReplayTests {
+    func testMissingSourceDoesNotRenewOrDoubleCounts() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let online = root.appendingPathComponent("provider")
+        let offline = root.appendingPathComponent("disconnected")
+        let dir = online.appendingPathComponent("archived_sessions")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let start = Calendar.current.startOfDay(for: Date()) + 3600
+        let time = ISO8601DateFormatter().string(from: start)
+        let file = dir.appendingPathComponent("rollout-sample.jsonl")
+        let row = #"{"timestamp":"\#(time)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":20,"output_tokens":5}}}}"#
+        try (row + "\n").write(to: file, atomically: true, encoding: .utf8)
+        let live = TokenScanner(.init(claude: "", codex: online.path, gemini: "", muse: "", history: ""))
+        for (offset, connected, expected) in [(0, true, 25), (10, false, 25), (600, false, 25),
+                                               (601, true, 25), (910, true, 25), (920, true, 30)] {
+            if offset == 10 { try FileManager.default.moveItem(at: online, to: offline) }
+            if offset == 601 { try FileManager.default.moveItem(at: offline, to: online) }
+            if offset == 920 {
+                let next = row.replacingOccurrences(of: "20,", with: "25,")
+                try (row + "\n" + next + "\n").write(to: file, atomically: true, encoding: .utf8)
+            }
+            let now = start + Double(offset)
+            let result = await live.refresh(now: now, save: false)
+            XCTAssertEqual(result.on(LocalDay.of(now)).total, expected, "retained at \(offset)")
+            XCTAssertEqual(result.report(at: now)?.today, connected ? expected : nil, "at \(offset)")
+        }
+    }
+
+    func testInterruptedSessionRewrite() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = root.appendingPathComponent("tmp/sample/chats")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let now = Calendar.current.startOfDay(for: Date()) + 7200
+        let time = ISO8601DateFormatter().string(from: now)
+        let file = dir.appendingPathComponent("session.json")
+        let live = TokenScanner(.init(claude: "", codex: "", gemini: root.path, muse: "", history: ""))
+        let valid = #"{"startTime":"\#(time)","messages":[{"model":"example","tokens":{"input":4,"output":3}}]}"#
+        let rows: [(String, Int?)] = [(valid, 7), (String(repeating: " ", count: valid.utf8.count), nil),
+                                      ("{", nil), ("{}", nil), (valid, 7),
+                                      (valid.replacingOccurrences(of: ":3}", with: ":8}"), 12),
+                                      (valid.replacingOccurrences(of: ":3}", with: ":12}"), 16)]
+        for (index, row) in rows.enumerated() {
+            try row.0.write(to: file, atomically: true, encoding: .utf8)
+            let date = now + Double(index * 10)
+            let result = await live.refresh(now: date, save: false)
+            XCTAssertEqual(result.report(at: date)?.today, row.1, "row \(index)")
+        }
+    }
+}
