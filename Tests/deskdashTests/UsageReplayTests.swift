@@ -289,6 +289,7 @@ extension UsageReplayTests {
             let now = start + Double(offset)
             let result = await live.refresh(now: now, save: false)
             XCTAssertEqual(result.on(LocalDay.of(now)).total, expected, "retained at \(offset)")
+            XCTAssertEqual(result.unreadLogs, connected ? 0 : 1, "diagnostic at \(offset)")
             XCTAssertEqual(result.report(at: now)?.today, connected ? expected : nil, "at \(offset)")
         }
     }
@@ -339,6 +340,83 @@ extension UsageReplayTests {
             } else {
                 XCTAssertEqual(dashboard.tokens?.on(LocalDay.of(date)).total, 25)
             }
+        }
+    }
+}
+
+extension UsageReplayTests {
+    func testNewUnreadableLogBlocksPartialPublicationUntilQuickRetry() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let chats = root.appendingPathComponent("tmp/example/chats")
+        let logs = root.appendingPathComponent("archived_sessions")
+        for dir in [chats, logs] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+        let start = Calendar.current.startOfDay(for: Date()) + 3600
+        let stamp = ISO8601DateFormatter().string(from: start)
+        let codex = #"{"timestamp":"\#(stamp)","type":"token_usage_record","payload":{"response_id":"example","usage":{"input_tokens":7,"output_tokens":3}}}"#
+        try (codex + "\n").write(to: logs.appendingPathComponent("rollout-example.jsonl"), atomically: true, encoding: .utf8)
+        let file = chats.appendingPathComponent("session-example.json")
+        let cfg = Config.Tokens(claude: "", codex: root.path, gemini: root.path, muse: "", history: "")
+        let live = TokenScanner(cfg)
+        let day = LocalDay.of(start)
+        func session(_ usage: String) -> String {
+            #"{"startTime":"\#(stamp)","messages":[{"model":"test","tokens":\#(usage)}]}"#
+        }
+        let partial = session(#"{"input":8,"output":-1}"#)
+        let valid = session(#"{"input":8,"cached":4,"output":2,"thoughts":1,"tool":2,"total":13}"#)
+        let rows: [(String?, Int?)] = [("{", nil), (nil, nil), ("", nil), (nil, nil), (partial, nil), (valid, 23), (nil, 23),
+                                     (session(#"{"input":8,"output":3,"total":1}"#), nil),
+                                      (session(#"{"input":8,"cached":10,"output":3,"total":11}"#), nil),
+                                      (session(#"{"input":9223372036854775807,"output":2}"#), nil),
+                                      (valid, 23), (session(#"{"input":8,"cached":4,"output":2,"thoughts":1,"tool":2,"total":17}"#), 27)]
+        for (index, item) in rows.enumerated() {
+            // In-place writes keep the folder timestamp unchanged.
+            if let text = item.0 { try text.write(to: file, atomically: false, encoding: .utf8) }
+            let now = start + Double(index * 10)
+            let result = await live.refresh(now: now, save: false)
+            XCTAssertEqual(result.on(day)[.codex].total, 10)
+            XCTAssertEqual(result.report(at: now)?.today, item.1, "pass \(index)")
+            if index == 0 {
+                let report = await TokenScanner.audit(cfg, day: day)
+                let warning = try XCTUnwrap(result.scanWarning)
+                XCTAssertTrue(report.contains(warning))
+                let summary = await TokensService.report(cfg)
+                XCTAssertTrue(summary.contains(warning))
+                XCTAssertTrue(summary.contains(Words.t("Usage unavailable")))
+                XCTAssertFalse(report.contains(file.lastPathComponent))
+            }
+        }
+    }
+}
+
+extension UsageReplayTests {
+    func testUsageLineBoundariesAndUnreadableArchive() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = root.appendingPathComponent("archived_sessions")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let start = Calendar.current.startOfDay(for: Date()) + 7200
+        let stamp = ISO8601DateFormatter().string(from: start)
+        let row = #"{"timestamp":"\#(stamp)","type":"token_usage_record","payload":{"response_id":"first","usage":{"input_tokens":8,"output_tokens":2}}}"#
+        let next = row.replacingOccurrences(of: "first", with: "second")
+        let file = dir.appendingPathComponent("rollout-test.jsonl")
+        let config = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: "")
+        let scanner = TokenScanner(config)
+        let rows: [(String, Int?)] = [(row, 10), (row + "\n", 10),
+                                      (row + "\n" + next.dropLast(5), nil),
+                                      (row + "\n" + next, 20), (row + "\n" + next + "\n", 20)]
+        for (index, sample) in rows.enumerated() {
+            let now = start + Double(index)
+            try sample.0.write(to: file, atomically: false, encoding: .utf8)
+            let result = await scanner.refresh(now: now, save: false)
+            XCTAssertEqual(result.report(at: now)?.today, sample.1, "pass \(index)")
+        }
+        let archive = dir.appendingPathComponent("rollout-damaged.jsonl.zst")
+        try Data([1, 2, 3, 4]).write(to: archive)
+        for seconds in [10.0, 20, 320] {
+            let now = start + seconds
+            let result = await scanner.refresh(now: now, save: false)
+            XCTAssertNil(result.report(at: now))
+            XCTAssertEqual(result.unreadLogs, 1)
+            XCTAssertEqual(result.on(LocalDay.of(now)).total, 20)
         }
     }
 }

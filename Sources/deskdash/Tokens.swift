@@ -73,6 +73,12 @@ struct TokenHistory: Equatable, Sendable {
     var days: [Int: DayTokens] = [:]
     var scanned: Date?
     var observedToday: DayTokens?
+    var unreadLogs = 0
+
+    var scanWarning: String? {
+        guard unreadLogs > 0 else { return nil }
+        return Words.t("Incomplete scan. Unread logs: %d. Totals may be partial.", unreadLogs)
+    }
 
     /// A retained maximum may outlive a removed source or a corrected rollout. Keep historical
     /// totals locally, but never advertise a conflicting count as a current measurement.
@@ -320,6 +326,9 @@ actor TokenScanner {
     // Keep today's contributing cursors through temporary disconnections. A failed pass
     // must not renew the recorded totals as a fresh measurement.
     private var contributions: [Int: Set<String>] = [:]
+    // A newly discovered file can fail before it has a cursor. Retry it even when
+    // the parent directory is unchanged and the writer updates the file in place.
+    private var retry: [String: Transcript] = [:]
     private var walkedAt: Int?  // the last thorough pass
     private var listed: [String: (stamp: Int, folders: [String])] = [:]  // each folder when last listed: its time, in ns
     private var archiveInsertions: [Int]?  // rollback only the new IDs if decompression fails
@@ -372,19 +381,36 @@ actor TokenScanner {
         // Each file's reads in a pool of its own: FileHandle's chunks are autoreleased, and a first pass over every
         // log otherwise held them all until it ended (12.7 GB at its peak for 12.7 GB of logs).
         for transcript in transcripts {
+            // A failed archive may be large. Retry immediately if it changes, otherwise
+            // wait for the next thorough pass without declaring the scan complete.
+            if !thorough, transcript.path.hasSuffix(".zst"), let old = retry[transcript.key],
+               old.path == transcript.path, old.modified == transcript.modified, old.size == transcript.size { continue }
             let before = counted[today]?[transcript.agent]
             let result = autoreleasepool { read(transcript) }
             if before != counted[today]?[transcript.agent] {
                 contributions[today, default: []].insert(transcript.key)
             }
-            if result < 0 { failed.insert(transcript.key) } else { bytes += result }
-        }
-        let required = contributions[today] ?? []
-        let complete = required.isSubset(of: present) && failed.isDisjoint(with: required)
-            && required.allSatisfy { key in
-                guard let path = places[key]?.path else { return false }
-                return access(path, R_OK) == 0
+            if result < 0 {
+                failed.insert(transcript.key)
+                if (transcript.size > 0 || transcript.agent == .gemini) && transcript.modified.seconds >= clock - 86_400 {
+                    retry[transcript.key] = transcript
+                } else {
+                    retry[transcript.key] = nil
+                }
+            } else {
+                retry[transcript.key] = nil
+                bytes += result
             }
+        }
+        retry = retry.filter { $0.value.modified.seconds >= clock - 86_400 }
+        let required = contributions[today] ?? []
+        for key in required {
+            guard present.contains(key), let path = places[key]?.path, access(path, R_OK) == 0 else {
+                failed.insert(key)
+                continue
+            }
+        }
+        let complete = retry.isEmpty && failed.isDisjoint(with: required)
         if thorough {
             walkedAt = clock
             contributions = contributions.filter { (today - 6...today + 1).contains($0.key) }
@@ -406,7 +432,8 @@ actor TokenScanner {
             malloc_zone_pressure_relief(nil, 0)
         }
         let report = TokenHistory(days: merged, scanned: now,
-                                  observedToday: complete ? (counted[today] ?? DayTokens()) : nil)
+                                  observedToday: complete ? (counted[today] ?? DayTokens()) : nil,
+                                  unreadLogs: failed.union(retry.keys).count)
         if save, let file, merged != saved,
            savedAt.map({ now.timeIntervalSince($0) >= 600 || LocalDay.of($0) != LocalDay.of(now) }) ?? true {
             if needsBackup {
@@ -426,10 +453,12 @@ actor TokenScanner {
     static func audit(_ config: Config.Tokens, day: Int) async -> String {
         var logsOnly = config
         logsOnly.history = ""
-        let observed = await TokenScanner(logsOnly).refresh(save: false).on(day)
+        let scan = await TokenScanner(logsOnly).refresh(save: false)
+        let observed = scan.on(day)
         var retained = DayTokens()
         var lines = ["Local day \(LocalDay.key(day)) (\(TimeZone.current.identifier))",
                      "source  evidence  new-input  cache-read  output  total"]
+        if let warning = scan.scanWarning { lines.append(warning) }
         if !config.history.isEmpty {
             let saved = load(Paths.resolve(config.history))
             if saved.damaged { lines.append("History incomplete. Check the original file.") }
@@ -527,7 +556,7 @@ actor TokenScanner {
         for codex in codexHomes {
             // Codex compresses finished rollouts to .jsonl.zst; those are read through zstd, where there is one.
             let rollout = { (name: String) in
-                name.hasPrefix("rollout-") && (name.hasSuffix(".jsonl") || name.hasSuffix(".jsonl.zst") && Zstd.path != nil)
+                name.hasPrefix("rollout-") && (name.hasSuffix(".jsonl") || name.hasSuffix(".jsonl.zst"))
             }
             if thorough {
                 walk(codex + "/sessions", .codex, depth: 3, where: rollout)
@@ -554,6 +583,9 @@ actor TokenScanner {
                     walk(String(key.dropLast("session.jsonl".count)) + "subagent", .muse, depth: 4, where: session)
                 }
             }
+        }
+        for file in retry.values where !keys.contains(file.key) {
+            add(file.path, file.key, file.agent)
         }
         return (out, keys)
     }
@@ -628,7 +660,7 @@ actor TokenScanner {
         place.modified = transcript.modified
         guard transcript.size > place.offset else {
             places[transcript.key] = place
-            return transcript.size == 0 ? -1 : 0
+            return transcript.size == 0 && contributions.values.contains(where: { $0.contains(transcript.key) }) ? -1 : 0
         }
         guard let handle = FileHandle(forReadingAtPath: transcript.path) else { return -1 }
         defer { try? handle.close() }
@@ -647,8 +679,22 @@ actor TokenScanner {
             }
             if !more { break }
         }
+        let complete = finishTail(pending, transcript.agent, &place)
         places[transcript.key] = place
-        return place.offset + pending.count >= transcript.size ? place.offset - start : -1
+        return complete && place.offset >= transcript.size ? place.offset - start : -1
+    }
+
+    /// JSONL writers can close without a newline. Advance over a complete final object
+    /// exactly once. An interrupted write remains at the previous boundary for retry.
+    private func finishTail(_ pending: Data, _ agent: Agent, _ place: inout Place) -> Bool {
+        guard !pending.isEmpty else { return true }
+        if !pending.allSatisfy({ $0 == 32 || $0 == 9 || $0 == 13 }) {
+            struct Boundary: Decodable {}
+            guard (try? decoder.decode(Boundary.self, from: pending)) != nil else { return false }
+            _ = lines(in: pending + Data([10]), agent, &place)
+        }
+        place.offset += pending.count
+        return true
     }
 
     /// A completed archive may contain additional records past the prefix we read while live.
@@ -690,13 +736,12 @@ actor TokenScanner {
             if !more { break }
         }
         process.waitUntilExit()
-        guard !failed, process.terminationStatus == 0, skip == 0 else {
+        guard !failed, process.terminationStatus == 0, skip == 0, finishTail(pending, transcript.agent, &place) else {
             counted = previous
             history = priorHistory
             for key in archiveInsertions ?? [] { seen.remove(key) }
             return -1
         }
-        if !pending.isEmpty { _ = lines(in: pending + Data([0x0A]), transcript.agent, &place) }
         place.path = transcript.path
         place.modified = transcript.modified
         place.offset = total
@@ -916,20 +961,21 @@ actor TokenScanner {
               let session = try? decoder.decode(GeminiSession.self, from: data),
               let messages = session.messages
         else { return -1 }  // being written: the next scan tries again
-        places[transcript.key] = Place(path: transcript.path, agent: .gemini, modified: transcript.modified,
-                                       offset: transcript.size)
         var replies: [String: GeminiSession.Message] = [:]  // by id: a later copy replaces an earlier one
         var unnamed: [GeminiSession.Message] = []
         for message in messages where message.tokens != nil && !(message.model ?? "").isEmpty {
-            if let id = message.id { replies[id] = message } else { unnamed.append(message) }
+            if let id = message.id, !id.isEmpty { replies[id] = message } else { unnamed.append(message) }
         }
         var byDay: [Int: TokenCount] = [:]
         for message in Array(replies.values) + unnamed {
-            guard let tokens = message.tokens?.count, tokens.total > 0,
+            guard let tokens = message.tokens?.count,
                   let time = (message.timestamp ?? session.startTime).flatMap(LocalDay.seconds(iso:))
-            else { continue }
-            byDay[day(of: time), default: TokenCount()] += tokens
+            else { return -1 }
+            if tokens.total > 0 { byDay[day(of: time), default: TokenCount()] += tokens }
         }
+        // Only a fully validated session can replace the previous sample or advance its cursor.
+        places[transcript.key] = Place(path: transcript.path, agent: .gemini, modified: transcript.modified,
+                                       offset: transcript.size)
         for (day, tokens) in sessions[transcript.key] ?? [:] { counted[day, default: DayTokens()][.gemini] -= tokens }
         for (day, tokens) in byDay { counted[day, default: DayTokens()][.gemini] += tokens }
         sessions[transcript.key] = byDay
@@ -952,12 +998,17 @@ actor TokenScanner {
             let tool: Int?
             let total: Int?
 
-            var count: TokenCount {
-                var input = max(0, self.input ?? 0)
-                let cached = max(0, self.cached ?? 0), output = max(0, self.output ?? 0)
-                let thoughts = max(0, self.thoughts ?? 0), tool = max(0, self.tool ?? 0)
-                if cached > 0, total == input + output + thoughts + tool { input = max(0, input - cached) }
-                return TokenCount(input: input + tool, cached: cached, output: output + thoughts)
+            var count: TokenCount? {
+                guard input != nil || output != nil || cached != nil || thoughts != nil || tool != nil else { return nil }
+                let input = input ?? 0, cached = cached ?? 0, output = output ?? 0
+                let thoughts = thoughts ?? 0, tool = tool ?? 0
+                guard [input, cached, output, thoughts, tool].allSatisfy({ (0...Int.max / 5).contains($0) }) else { return nil }
+                let base = input + output + thoughts + tool
+                // Both formats occur. A conflicting total cannot establish cache inclusion.
+                if let total, total != base && total != base + cached { return nil }
+                let included = total == base ? cached : 0
+                guard included <= input else { return nil }
+                return TokenCount(input: input - included + tool, cached: cached, output: output + thoughts)
             }
         }
         let startTime: String?
@@ -1152,12 +1203,28 @@ final class TokensService {
             TokenAgent.allCases.filter { day[$0].total > 0 }.map { "  \($0.rawValue) \(day[$0].total.formatted(number))" }.joined()
         }
         var last: DayTokens?
+        var lastDay: Int?
+        var unavailable = false
         print("Counting today's tokens every 10 s, as the tokens page does while it shows. Control-C stops.")
         while !Task.isCancelled {
-            let today = await scanner.refresh(save: false).on(LocalDay.of(Date()))
+            let history = await scanner.refresh(save: false)
+            let now = Date()
+            let day = LocalDay.of(now)
+            guard history.verified(at: now) else {
+                if !unavailable { print(history.scanWarning ?? Words.t("Usage unavailable")) }
+                unavailable = true
+                last = nil
+                try? await Task.sleep(for: .seconds(10))
+                continue
+            }
+            unavailable = false
+            if lastDay != day { last = nil; lastDay = day }
+            let today = history.on(day)
             if let before = last, today != before {
-                print("\(Date().formatted(date: .omitted, time: .standard))  today \(today.total.formatted(number))"
-                    + "  (+\((today.total - before.total).formatted(number)))" + agents(today))
+                let delta = today.total - before.total
+                let sign = delta > 0 ? "+" : ""
+                print("\(now.formatted(date: .omitted, time: .standard))  today \(today.total.formatted(number))"
+                    + "  (\(sign)\(delta.formatted(number)))" + agents(today))
             } else if last == nil {
                 print("today \(today.total.formatted(number))" + agents(today))
             }
@@ -1178,6 +1245,7 @@ final class TokensService {
         let agents = TokenAgent.allCases.filter { agent in history.days.values.contains { $0[agent].total > 0 } }
         var lines = ["date      " + agents.map { column($0.rawValue) }.joined() + column("total") + column("new input")
             + column("cached") + column("output")]
+        if let warning = history.scanWarning { lines.insert(warning, at: 0) }
         for day in history.days.keys.sorted() {
             let d = history.on(day)
             guard d.total > 0 else { continue }
@@ -1186,7 +1254,8 @@ final class TokensService {
         }
         let streak = history.streak(through: today)
         lines.append("")
-        lines.append("today \(Fmt.tokens(history.on(today).total)) · 7 days \(Fmt.tokens(history.sum(today - 6...today).total))"
+        let current = history.verified(at: Date()) ? Fmt.tokens(history.on(today).total) : Words.t("Usage unavailable")
+        lines.append("today \(current) · 7 days \(Fmt.tokens(history.sum(today - 6...today).total))"
             + " · 30 days \(Fmt.tokens(history.sum(today - 29...today).total)) · all time \(Fmt.tokens(history.allTime))"
             + " · streak \(streak) day\(streak == 1 ? "" : "s")")
         return lines.joined(separator: "\n")

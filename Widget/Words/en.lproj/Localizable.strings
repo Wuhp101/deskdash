@@ -782,3 +782,4 @@
 "Review alerts" = "Review alerts";
 "Dismiss alert" = "Dismiss alert";
 "No matching alerts in recent reports" = "No matching alerts in recent reports";
+"Incomplete scan. Unread logs: %d. Totals may be partial." = "Incomplete scan. Unread logs: %d. Totals may be partial.";
