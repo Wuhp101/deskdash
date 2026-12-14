@@ -9,6 +9,18 @@ struct TokenCount: Codable, Equatable, Sendable {
 
     var total: Int { input + cached + output }
 
+    // A delta may reclassify cached input. Only its resulting counters must
+    // be nonnegative. Do not partially apply a delta that exceeds Int.
+    fileprivate mutating func accumulate(_ delta: TokenCount) -> Bool {
+        let (i, oi) = input.addingReportingOverflow(delta.input)
+        let (c, oc) = cached.addingReportingOverflow(delta.cached)
+        let (o, oo) = output.addingReportingOverflow(delta.output)
+        guard !oi, !oc, !oo, i >= 0, c >= 0, o >= 0,
+              c <= Int.max - i, o <= Int.max - i - c else { return false }
+        self = TokenCount(input: i, cached: c, output: o)
+        return true
+    }
+
     static func + (a: TokenCount, b: TokenCount) -> TokenCount {
         TokenCount(input: a.input + b.input, cached: a.cached + b.cached, output: a.output + b.output)
     }
@@ -361,6 +373,7 @@ actor TokenScanner {
     private var geminiConflicts = Set<String>()
     private var lastGeminiConflictDay = Int.min
     private var geminiTotal: [Int: TokenCount] = [:]
+    private var arithmeticFailure = false
     private var counted: [Int: DayTokens] = [:]  // what the logs on disk hold, by day
     private var history: [Int: DayTokens]?  // the history file, and what has been added to it since
     private var claudeFloor: [Int: TokenCount] = [:]
@@ -444,7 +457,19 @@ actor TokenScanner {
                 return stat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR && access(path, R_OK | X_OK) == 0
             }
         var (transcripts, present) = find(now: clock, thorough: thorough, today: today)
-        if transcripts.contains(where: needsReplay) {
+        let previousHistory = history
+        // Do not reread every transcript on each visible-page tick for unchanged
+        // corrupt input. A changed hot file or the next full walk retries the scan.
+        if arithmeticFailure && !thorough && transcripts.allSatisfy({ file in
+            guard let prior = places[file.key] else { return false }
+            return prior.modified == file.modified && prior.path == file.path &&
+                (prior.compressedSize ?? prior.offset) == file.size
+        }) {
+            return TokenHistory(days: previousHistory ?? [:], scanned: now, unreadLogs: 1,
+                                unreadFolders: unreadFolders.count)
+        }
+        if arithmeticFailure || transcripts.contains(where: needsReplay) {
+            arithmeticFailure = false
             places.removeAll()
             sessions.removeAll()
             geminiTotal.removeAll()
@@ -542,6 +567,14 @@ actor TokenScanner {
 
         var merged = history ?? [:]
         for (day, tokens) in counted { merged[day] = merged[day].map { DayTokens.fuller($0, tokens) } ?? tokens }
+        // Same-day source totals can fit individually while the combined
+        // history exceeds Int. No display, upload or save of partial sums.
+        if arithmeticFailure || !Self.fits(merged) {
+            arithmeticFailure = true
+            history = previousHistory
+            return TokenHistory(days: previousHistory ?? [:], scanned: now,
+                                unreadLogs: max(1, failed.count), unreadFolders: unreadFolders.count)
+        }
         history = merged
         if first {
             let ms = Int(Date().timeIntervalSince(started) * 1000)
@@ -851,6 +884,7 @@ actor TokenScanner {
         guard let (process, output) = Zstd.stream(URL(fileURLWithPath: transcript.path)) else { return -1 }
         let previous = counted
         let priorHistory = history
+        let priorFailure = arithmeticFailure
         archiveInsertions = []
         defer { archiveInsertions = nil }
         var skip = place.offset
@@ -884,6 +918,7 @@ actor TokenScanner {
         guard !failed, process.terminationStatus == 0, skip == 0, finishTail(pending, transcript.agent, &place) else {
             counted = previous
             history = priorHistory
+            arithmeticFailure = priorFailure
             for key in archiveInsertions ?? [] { seen.remove(key) }
             return -1
         }
@@ -939,8 +974,8 @@ actor TokenScanner {
         if !place.codexRecords {
             for (tokens, time) in totals {
                 let date = day(of: time)
-                place.provisional[date, default: TokenCount()] += tokens
-                counted[date, default: DayTokens()][.codex] += tokens
+                if !place.provisional[date, default: TokenCount()].accumulate(tokens) { arithmeticFailure = true }
+                if !counted[date, default: DayTokens()][.codex].accumulate(tokens) { arithmeticFailure = true }
             }
         }
         return used
@@ -1019,11 +1054,11 @@ actor TokenScanner {
                 if oldDay != counts.creditedDay {
                     let prior = TokenCount(input: known.input + known.cacheWrite, cached: known.cacheRead,
                                            output: known.output)
-                    counted[oldDay, default: DayTokens()][.claude] -= prior
+                    if !counted[oldDay, default: DayTokens()][.claude].accumulate(TokenCount() - prior) { arithmeticFailure = true }
                     // Drop this process's provisional maximum, preserving pre-existing history.
                     history?[oldDay]?[.claude] = claudeFloor[oldDay] ?? TokenCount()
                     known.creditedDay = counts.creditedDay
-                    counted[known.creditedDay, default: DayTokens()][.claude] += prior
+                    if !counted[known.creditedDay, default: DayTokens()][.claude].accumulate(prior) { arithmeticFailure = true }
                 }
                 known.time = time
                 recent[key] = known
@@ -1036,7 +1071,7 @@ actor TokenScanner {
             known.cacheRead = max(known.cacheRead, counts.cacheRead)
             known.output = max(known.output, counts.output)
             recent[key] = known
-            counted[known.creditedDay, default: DayTokens()][.claude] += grown
+            if !counted[known.creditedDay, default: DayTokens()][.claude].accumulate(grown) { arithmeticFailure = true }
         }
     }
 
@@ -1083,7 +1118,7 @@ actor TokenScanner {
             // refreshes or read chunks. Never subtract a different rollout or a prior archive.
             if !place.codexRecords {
                 for (date, fallback) in place.provisional {
-                    counted[date, default: DayTokens()][.codex] -= fallback
+                    if !counted[date, default: DayTokens()][.codex].accumulate(TokenCount() - fallback) { arithmeticFailure = true }
                     history?[date]?[.codex] = codexFloor[date] ?? TokenCount()
                 }
                 place.provisional.removeAll()
@@ -1205,7 +1240,7 @@ actor TokenScanner {
         for day in geminiTotal.keys { counted[day]?[.gemini] = TokenCount() }
         geminiTotal.removeAll()
         for (id, reading) in unique where !conflicts.contains(id) && reading.tokens.total > 0 {
-            geminiTotal[reading.day, default: TokenCount()] += reading.tokens
+            if !geminiTotal[reading.day, default: TokenCount()].accumulate(reading.tokens) { arithmeticFailure = true }
         }
         for (day, value) in geminiTotal { counted[day, default: DayTokens()][.gemini] = value }
     }
@@ -1307,7 +1342,7 @@ actor TokenScanner {
 
     private func add(_ tokens: TokenCount, _ agent: Agent, at time: Int) {
         guard tokens.total > 0 else { return }
-        counted[day(of: time), default: DayTokens()][agent] += tokens
+        if !counted[day(of: time), default: DayTokens()][agent].accumulate(tokens) { arithmeticFailure = true }
     }
 
     /// The local day of a time in the logs. This Mac's UTC offset is looked up once per quarter-hour of them: offsets
@@ -1327,8 +1362,18 @@ actor TokenScanner {
         var days: [String: DayTokens]
     }
 
-    /// Preserve unknown or damaged rows before writing valid days back. A failed backup defers
-    /// the write, but the valid rows remain available for display.
+    // Each day has already been checked. Keep every subset sum representable too.
+    private static func fits(_ days: [Int: DayTokens]) -> Bool {
+        var remaining = Int.max
+        for day in days.values {
+            for count in day.agents.values {
+                guard count.total <= remaining else { return false }
+                remaining -= count.total
+            }
+        }
+        return true
+    }
+
     private static func load(_ file: URL) -> (days: [Int: DayTokens], damaged: Bool) {
         guard FileManager.default.fileExists(atPath: file.path) else { return ([:], false) }
         var days: [Int: DayTokens] = [:]
@@ -1345,11 +1390,13 @@ actor TokenScanner {
                 }) else { continue }
                 days[day] = tokens
             }
+            guard fits(days) else { return ([:], true) }
             return (days, days.count != decoded.days.count)
         }
         return (days, true)
     }
 
+    /// Preserve damaged rows before writing valid days back. A failed backup defers the write.
     private static func backup(_ file: URL) -> Bool {
         var aside = file.appendingPathExtension("unreadable")
         if FileManager.default.fileExists(atPath: aside.path) {

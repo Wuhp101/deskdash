@@ -711,3 +711,61 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testOverflowPreservesLastGoodHistoryAndRecovers() async throws {
+        let now = Calendar.current.startOfDay(for: Date()) + 3600
+        let formatter = ISO8601DateFormatter()
+        let big = Int.max / 4
+        func event(_ id: Int, _ input: Int, _ output: Int, days: Int = 0) -> String {
+            let stamp = formatter.string(from: now - Double(days * 86400))
+            return #"{"type":"token_usage_record","timestamp":"\#(stamp)","payload":{"response_id":"sample-\#(id)","usage":{"input_tokens":\#(input),"output_tokens":\#(output)}}}"# + "\n"
+        }
+        let initial = event(0, 7, 4)
+        let counter = (1...5).map { event($0, big, 0) }.joined()
+        let fields = (1...3).map { event($0, big, big) }.joined()
+        let days = (1...3).map { event($0, big, big, days: $0) }.joined()
+        for (name, corrupt) in [("field", counter), ("sum", fields), ("history", days)] {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let logs = root.appendingPathComponent("archived_sessions")
+            try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+            let history = root.appendingPathComponent("history.json")
+            let file = logs.appendingPathComponent("rollout-sample.jsonl")
+            let cfg = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: history.path)
+            let scanner = TokenScanner(cfg)
+            try Data(initial.utf8).write(to: file)
+            let before = await scanner.refresh(now: now, save: true)
+            XCTAssertEqual(before.allTime, 11)
+            let snapshot = try Data(contentsOf: history)
+            try Data((initial + corrupt).utf8).write(to: file, options: .atomic)
+            let bad = await scanner.refresh(now: now + 610, save: true)
+            XCTAssertEqual(bad.allTime, 11, name)
+            XCTAssertNotNil(bad.scanWarning, name)
+            XCTAssertNil(bad.report(at: now + 610), name)
+            let unchanged = await scanner.refresh(now: now + 615, save: true)
+            XCTAssertNil(unchanged.report(at: now + 615), name)
+            XCTAssertEqual(unchanged.days, before.days, name)
+            XCTAssertNotNil(unchanged.scanWarning, name)
+            XCTAssertEqual(try Data(contentsOf: history), snapshot, name)
+            let csv = UsageComparison.header + "\n" + LocalDay.key(LocalDay.of(now, zone: .gmt)) + ",7,0,4,11"
+            let comparison = try await UsageComparison(source: "codex", zone: "UTC").compare(Data(csv.utf8), config: cfg)
+            XCTAssertEqual(comparison.status, 3, name)
+            try Data((initial + event(9, 2, 1)).utf8).write(to: file, options: .atomic)
+            let repaired = await scanner.refresh(now: now + 620, save: true)
+            XCTAssertEqual(repaired.report(at: now + 620)?.today, 14, name)
+            XCTAssertNil(repaired.scanWarning, name)
+        }
+    }
+
+    func testUnrepresentableSavedLifetimeIsPreservedForRecovery() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("history.json")
+        let original = #"{"days":{"2024-02-29":{"claude":{"input":\#(Int.max)}},"2024-03-01":{"codex":{"output":1}}}}"#
+        try Data(original.utf8).write(to: file)
+        let scanner = TokenScanner(.init(claude: "", codex: "", gemini: "", muse: "", history: file.path))
+        let result = await scanner.refresh(save: true)
+        XCTAssertEqual(result.allTime, 0)
+        XCTAssertEqual(try Data(contentsOf: file), Data(original.utf8))
+    }
+}
