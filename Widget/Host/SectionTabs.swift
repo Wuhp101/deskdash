@@ -187,6 +187,16 @@ struct LimitsTab: View {
             }
             .toggleStyle(.checkbox)
             .padding(.horizontal, 8)
+            HStack(spacing: 16) {
+                ForEach(["claude", "codex"], id: \.self) { tool in
+                    let slot = model.binding("limits", tool + "Account", 1)
+                    Stepper(Words.t("%@ account %d", tool == "claude" ? "Claude" : "Codex", slot.wrappedValue),
+                            value: slot, in: 1...99)
+                }
+            }
+            .padding(.horizontal, 8)
+            Text(Words.t("Use the same number on Macs that share a plan. Choose a different number for a separate account."))
+                .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
             MetersTab()
         }
     }

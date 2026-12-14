@@ -276,6 +276,23 @@ final class RemoteFolderTests: XCTestCase {
 }
 
 final class MetersAcrossMacsTests: XCTestCase {
+    func testLocalFileNameStaysLocal() throws {
+        var reading = window("credits", 40, updated: -1).forAccount(2)
+        reading.source = "example-local-file.json"
+        reading.reportedBy = "ignored"
+        let status = mac("example", meters: [reading])
+        for delivery in [RemoteStatus.PhoneDelivery.direct, .relayed, nil] {
+            let data = try status.encodedReport(delivery: delivery)
+            let decoded = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: data)
+            XCTAssertNil(decoded.meters?.all.first?.source)
+            XCTAssertNil(decoded.meters?.all.first?.reportedBy)
+            let received = RemoteStatus.merge([], [decoded], now: now)
+            XCTAssertEqual(received.first?.reportedBy, status.name)
+            XCTAssertEqual(decoded.meters?.all.first?.id, "credits#2")
+            XCTAssertEqual(status.meters?.all.first?.source, reading.source)
+        }
+    }
+
     func testMerge() {
         struct Case {
             let name: String
@@ -286,6 +303,16 @@ final class MetersAcrossMacsTests: XCTestCase {
             var check: (([Meter]) -> Void)? = nil
         }
         let cases: [Case] = [
+            Case(name: "account slots merge only their own reports", local: [window("week", 20, updated: -50)],
+                 remotes: [mac("a", meters: [window("week", 30, updated: -20).forAccount(2)]),
+                           mac("b", meters: [window("week", 45, updated: -5).forAccount(2)])],
+                 expect: [(20, -50), (45, -5)]),
+            Case(name: "future usage cannot conceal a valid report", local: [],
+                 remotes: [mac("a", meters: [window("week", 65, updated: 121)]),
+                           mac("b", meters: [window("week", 50, updated: -5)])], expect: [(50, -5)]),
+            Case(name: "wrong kind does not mask a compatible report", local: [window("week", 5, updated: -300)],
+                 remotes: [mac("a", meters: [window("week", 22, updated: -10)]),
+                           mac("b", meters: [window("week", 1, updated: -5, kind: .balance)])], expect: [(22, -10)]),
             Case(name: "no other Macs", local: [window("claude-week", 40, updated: -60)], remotes: [], expect: [(40, -60)]),
             Case(name: "a newer reading elsewhere wins",
                  local: [window("claude-week", 40, updated: -600)],
@@ -341,7 +368,7 @@ final class MetersAcrossMacsTests: XCTestCase {
                  remotes: [mac("s", age: 1800, meters: [window("claude-week", 52, updated: -1800)])], expect: [(52, -1800)]),
         ]
         for c in cases {
-            let merged = RemoteStatus.merge(c.local, c.remotes)
+            let merged = RemoteStatus.merge(c.local, c.remotes, now: now)
             XCTAssertEqual(merged.count, c.expect.count, c.name)
             for (m, e) in zip(merged, c.expect) {
                 XCTAssertEqual(m.value, e.0, c.name)

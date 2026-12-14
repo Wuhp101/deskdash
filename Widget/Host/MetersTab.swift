@@ -156,6 +156,7 @@ final class MetersModel: ObservableObject {
 
     /// Where a meter comes from: built in (Claude, ChatGPT through Codex), or its file.
     static func source(_ m: Meter) -> String {
+        if let mac = m.reportedBy { return Words.t("Reported by %@", mac) }
         if let file = m.source { return t("File meters/%@", file) }
         if m.id.hasPrefix("claude-") {
             return t("Built in: Claude (status line or desktop app)")
@@ -180,7 +181,7 @@ final class MetersModel: ObservableObject {
         guard age > Meter.staleAfter else { return (text, nil) }
         let builtIn = m.source == nil && (m.id.hasPrefix("claude-") || m.id.hasPrefix("chatgpt-"))
         let why = builtIn
-            ? t("Nothing new since: likely unused since then, so the figure is as it was.")
+            ? Words.t("No newer report. Current usage is unknown.")
             : t("Nothing new since: is the script that writes it still running?")
         return (text, why)
     }

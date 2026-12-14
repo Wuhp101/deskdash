@@ -357,13 +357,23 @@ struct PortraitLimits: View {
                 ForEach(Array(meters.enumerated()), id: \.offset) { _, meter in
                     VStack(alignment: .leading, spacing: 9) {
                         MeterBar(meter: meter, now: now, size: 17)
+                        if let updated = meter.updatedAt {
+                            HStack(spacing: 6) {
+                                if let source = meter.reportedBy {
+                                    Text(verbatim: source).lineLimit(1).truncationMode(.middle)
+                                }
+                                Spacer(minLength: 0)
+                                Text(Words.t("Reported %@", Say.ago(updated, now: now))).fixedSize()
+                            }
+                            .font(.dash(13, .medium)).foregroundStyle(Ink.muted)
+                        }
                         if let reset = meter.resetsAt, reset > now {
                             let date = reset.formatted(.dateTime.locale(Words.locale).month().day().hour().minute())
                             Label(Words.t("Resets %@", date), systemImage: "clock")
                                 .font(.dash(13, .medium)).foregroundStyle(Ink.muted)
                         }
                     }
-                    .padding(16).plate(Tint.level(meter.reading(at: now).level))
+                    .padding(16).plate(meter.reading(at: now).rolled ? Ink.muted : Tint.level(meter.reading(at: now).level))
                 }
             }
         }

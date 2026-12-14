@@ -50,7 +50,10 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
     }
 
     /// The plan meters every Mac reports, merged (the newest reading of each wins), as the Macs' own widgets do.
-    var meters: [Meter] { RemoteStatus.merge([], macs) }
+    var meters: [Meter] {
+        let now = Date()
+        return RemoteStatus.merge([], shown(at: now), now: now)
+    }
 
     /// The tokens every Mac counted: today's from the Macs heard from today, the last 7 days' from every Mac, by agent
     /// and by Mac (the Macs with any, most first).

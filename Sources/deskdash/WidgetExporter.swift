@@ -128,7 +128,7 @@ final class WidgetExporter {
             .init(kind: $0.kind.rawValue, plan: $0.plan, session: window($0.session), week: window($0.week), updated: $0.updated)
         }
         // Claude's and Codex's windows first, then the files' meters; a file cannot take a built-in meter's id.
-        let builtIn = dash.limits.flatMap { $0.meters() }
+        let builtIn = dash.limits.flatMap { $0.meters(cfg.limits) }
         let remotes = RemoteFolder.shown(self.remotes, at: Date())
         feed.meters = MeterList(RemoteStatus.merge(builtIn + meterFiles.read(after: Set(builtIn.map(\.id))), remotes))
         if !remotes.isEmpty {

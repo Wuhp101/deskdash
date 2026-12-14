@@ -239,7 +239,8 @@ final class LimitsService {
         reader = wanted.map(LimitsReader.init)
         readAt = .distantPast
         baselined = false
-        if wanted == nil { dash.limits = [] }
+        // Never tag a previous account's numbers with the newly selected account.
+        dash.limits = []
     }
 
     func tick() {

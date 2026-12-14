@@ -44,9 +44,22 @@ struct Meter: Codable, Equatable, Sendable, Identifiable {
     /// Where it came from, set by the feeder: the file's name in meters/ ("openrouter.json"); nil for the built-in
     /// ones. Never read from a meter file itself.
     var source: String? = nil
+    /// Populated by the receiving device for display only.
+    var reportedBy: String? = nil
 
     /// What a group goes by: its `group`, else the meter's own id.
     var groupKey: String { group ?? id }
+
+    /// Keep the original identifiers for account 1 so existing preferences and clients still match.
+    /// Encode the slot in both keys so older readers also keep the allowances separate.
+    func forAccount(_ number: Int) -> Meter {
+        guard number > 1 else { return self }
+        var copy = self
+        copy.id = "\(id)#\(number)"
+        copy.group = "\(groupKey)#\(number)"
+        copy.name = "\(name) · #\(number)"
+        return copy
+    }
 }
 
 // MARK: reading one at a time
@@ -419,6 +432,14 @@ enum MeterFile {
             }
             return d
         }
+        var account = 1
+        if let raw = o["account"] {
+            guard let slot = number(raw), (1...99).contains(slot), slot.rounded() == slot else {
+                problems.append("account must be an integer from 1 to 99: left out")
+                return nil
+            }
+            account = Int(slot)
+        }
         let id = text("id") ?? fallbackID
         let resetsAt = optionalDate("resetsAt")
         let windowSeconds = optionalNumber("windowSeconds", positive: true)
@@ -426,7 +447,7 @@ enum MeterFile {
                      limit: optionalNumber("limit", positive: true),
                      unit: text("unit") ?? (kind == .window ? "%" : nil), resetsAt: resetsAt, windowSeconds: windowSeconds,
                      updatedAt: optionalDate("updatedAt") ?? modified, group: text("group"), plan: text("plan"),
-                     warnBelow: optionalNumber("warnBelow"), critBelow: optionalNumber("critBelow"))
+                     warnBelow: optionalNumber("warnBelow"), critBelow: optionalNumber("critBelow")).forAccount(account)
     }
 
     // MARK: values

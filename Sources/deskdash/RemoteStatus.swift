@@ -47,6 +47,14 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     func encodedReport(delivery: PhoneDelivery?) throws -> Data {
         var report = self
         report.phoneDelivery = delivery
+        if let meters {
+            report.meters = MeterList(meters.all.map { meter in
+                var shared = meter
+                shared.source = nil
+                shared.reportedBy = nil
+                return shared
+            })
+        }
         return try Self.coder().0.encode(report)
     }
 
@@ -181,7 +189,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 // MARK: meters across Macs
 
 extension RemoteStatus {
-    /// The same plan is used from every Mac, so for a meter with the same `id` the newest `updatedAt` among this Mac's
+    /// The account slot is part of the meter ID. For a matching ID, the newest timestamp among this Mac's
     /// and the others' wins. This Mac's meters come first, in this Mac's order and words (its name, label and group):
     /// a newer reading brings its numbers and its plan. A meter without `updatedAt` counts as oldest; on a tie this
     /// Mac's stays; a reading of another kind is not the same meter.
@@ -191,14 +199,23 @@ extension RemoteStatus {
     /// left of it, read by the Mac at home. One without `updatedAt` is left out, since nothing says how old it is.
     /// (What a Mac publishes is its own meters only, never these, so a meter cannot go round between Macs after
     /// the one that read it has dropped it.)
-    static func merge(_ local: [Meter], _ remotes: [RemoteStatus]) -> [Meter] {
+    static func merge(_ local: [Meter], _ remotes: [RemoteStatus], now: Date = Date()) -> [Meter] {
+        let local = local.filter { ($0.updatedAt ?? .distantPast) <= now + 120 }
+        let definitions = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var newest: [String: Meter] = [:]
         var met: [String] = []
         for mac in remotes {
             for m in mac.meters?.all ?? [] {
+                guard let updated = m.updatedAt, updated <= now + 120 else { continue }
+                if let definition = definitions[m.id] ?? newest[m.id] {
+                    guard definition.kind == m.kind, definition.unit == m.unit else { continue }
+                }
                 if newest[m.id] == nil { met.append(m.id) }
                 if let kept = newest[m.id], (kept.updatedAt ?? .distantPast) >= (m.updatedAt ?? .distantPast) { continue }
-                newest[m.id] = m
+                var received = m
+                received.source = nil
+                received.reportedBy = mac.name
+                newest[m.id] = received
             }
         }
         let mine = Set(local.map(\.id))
@@ -207,6 +224,7 @@ extension RemoteStatus {
             guard let other = newest[mine.id], other.kind == mine.kind,
                   (other.updatedAt ?? .distantPast) > (mine.updatedAt ?? .distantPast) else { return mine }
             var m = mine
+            m.reportedBy = other.reportedBy
             m.value = other.value
             m.limit = other.limit
             m.resetsAt = other.resetsAt

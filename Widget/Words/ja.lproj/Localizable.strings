@@ -327,7 +327,7 @@
 "A file in meters/" = "meters/ 内のファイル";
 "under a minute" = "1分未満";
 "Never reported a time" = "報告時刻なし";
-"Nothing new since: likely unused since then, so the figure is as it was." = "それ以降の更新なし：おそらくその後使われておらず、数値は当時のままです。";
+"No newer report. Current usage is unknown." = "新しい報告がないため、現在の使用量は不明です。";
 "Nothing new since: is the script that writes it still running?" = "それ以降の更新なし：これを書き込むスクリプトはまだ動いていますか？";
 "Every meter the limits widgets can show, grouped as they show them. Hide, order and rename them here; a group's small-size meter is the one the small widget, the medium cards and the clock show. Changes apply at once." = "ウィジェットで表示できるすべてのメーターを、表示どおりのグループで一覧にします。ここで非表示、並べ替え、名前変更ができます。グループの「小サイズ表示」のメーターは、小ウィジェット、中カード、時計ページに表示されるものです。変更はすぐに反映されます。";
 "Add Your Own…" = "自分のメーターを追加…";
@@ -659,3 +659,6 @@
 "[agent] Interrupted" = "中断";
 "[agent] Reply ended" = "応答終了";
 "[agent] Unknown" = "不明";
+"%@ account %d" = "%@ アカウント %d";
+"Use the same number on Macs that share a plan. Choose a different number for a separate account." = "利用枠を共有する Mac には同じ番号を、別のアカウントには異なる番号を設定してください。";
+"Reported by %@" = "%@ から報告";

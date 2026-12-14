@@ -31,6 +31,12 @@ final class MeterParsingTests: XCTestCase {
 
     func testFiles() {
         let cases: [Case] = [
+            Case(name: "separate account", json: #"{"kind":"balance","value":2,"account":2}"#, count: 1) { r in
+                XCTAssertEqual(r.meters[0].id, "file#2")
+                XCTAssertEqual(r.meters[0].groupKey, "file#2")
+            },
+            Case(name: "invalid account", json: #"{"kind":"balance","value":1,"account":0}"#, count: 0, problems: ["account"]),
+            Case(name: "fractional account", json: #"{"kind":"balance","value":1,"account":1.2}"#, count: 0, problems: ["account"]),
             Case(name: "one window", json: #"{"name":"Gemini","label":"Requests today","kind":"window","value":37,"resetsAt":"2027-01-15T08:00:00Z","windowSeconds":86400}"#,
                  count: 1) { r in
                 let m = r.meters[0]
@@ -365,7 +371,7 @@ final class MeterAdapterTests: XCTestCase {
         ]
         for c in cases {
             WordsTests.speak(c.language)
-            let meters = c.limits.meters()
+            let meters = c.limits.meters(.init())
             XCTAssertEqual(meters.map(\.id), c.ids)
             XCTAssertEqual(meters.map { $0.label ?? "" }, c.labels)
             XCTAssertTrue(meters.allSatisfy { $0.group == c.group && $0.name == c.name && $0.plan == c.limits.plan })
@@ -373,11 +379,17 @@ final class MeterAdapterTests: XCTestCase {
         }
         // The same reading as the dock screen's page gives the window.
         WordsTests.speak("en")
-        let week = claude.meters()[1].reading(at: now)
+        var config = Config.Limits()
+        config.claudeAccount = 2
+        XCTAssertEqual(claude.meters(config).map(\.id), claude.meters(.init()).map { $0.id + "#2" })
+        XCTAssertEqual(codex.meters(config), codex.meters(.init()))
+        config.codexAccount = 3
+        XCTAssertTrue(codex.meters(config).allSatisfy { $0.name.hasSuffix("#3") })
+        let week = claude.meters(.init())[1].reading(at: now)
         XCTAssertEqual(week.left! * 100, claude.week!.left, accuracy: 1e-9)
         // The dock's page estimates from now; a meter from the report, 40 s earlier: within a minute of each other.
         XCTAssertEqual(week.runsOut!.timeIntervalSince(claude.week!.runsOut(now)!), 0, accuracy: 60)
-        XCTAssertEqual(codex.meters()[0].reading(at: now).level, .critical)
+        XCTAssertEqual(codex.meters(.init())[0].reading(at: now).level, .critical)
     }
 
     /// The readers themselves, on made-up files: Claude's limits file with its model weeks, and a Codex session log.
@@ -402,7 +414,7 @@ final class MeterAdapterTests: XCTestCase {
         let found = await LimitsReader(cfg).read()
         XCTAssertEqual(found.map(\.kind), [.claude, .codex])
         WordsTests.speak("en")
-        let meters = found.flatMap { $0.meters() }
+        let meters = found.flatMap { $0.meters(.init()) }
         XCTAssertEqual(meters.map(\.id), ["claude-week", "claude-week-fable", "chatgpt-5h", "chatgpt-week"])
         XCTAssertEqual(meters.map(\.value), [54, 76, 12, 30])
         XCTAssertEqual(meters[2].windowSeconds, 5 * hour)

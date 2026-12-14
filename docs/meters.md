@@ -25,12 +25,27 @@ rename a header or a meter, and choose which meter of a group the small sizes sh
 The choices are kept in `~/.local/state/deskdash/widgets/meters.json`, beside `pages.json`; the feed still carries
 every meter, so a hidden one is only hidden, and `deskdash meters` marks it.
 
+## Sharing plan limits across Macs
+
+In **Sources → Limits**, use the same account number for Macs sharing a Claude or Codex allowance.
+The default is 1 for each provider. If another Mac uses a separate subscription, change its number for that
+provider. This labels the readings already on disk. It does not sign in, switch accounts, identify a user,
+or distinguish simultaneous logins in different local homes. The corresponding settings are
+`limits.claudeAccount` and `limits.codexAccount`.
+
+The newest compatible reading wins for a given ID and slot. Slots 2 through 99 append a suffix such as
+`#2` to the ID, group and display name. Reserve these suffixes when writing your own IDs.
+When sharing, use generic IDs, names and group labels. A file's basename is the default ID, so provide
+an explicit ID if its name is sensitive. The receiving Mac and iPhone can show which Mac supplied a reading.
+The time of the reading stays unchanged when another Mac relays it.
+
 ## The fields
 
 | Field | Required | What it is |
 |---|---|---|
 | `kind` | yes | `"window"`, `"balance"` or `"budget"` (below) |
 | `value` | yes | window: percent **used** (0-100). balance: what is **left**. budget: what is **spent** |
+| `account` | no | Integer from 1 to 99. Default 1. Use matching numbers for the same allowance. |
 | `id` | no | Stable and unique. Default: the file's name without `.json` (`name-2`, `name-3`... for the second and later meters in an array) |
 | `name` | no | The header: `"OpenRouter"`. Default: the id. Meters of one group show the first one's name |
 | `label` | no | Beside or above the figure: `"Credits"`, `"This month"` |

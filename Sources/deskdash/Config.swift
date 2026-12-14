@@ -100,6 +100,9 @@ struct Config: Codable, Equatable, Sendable {
         var claude = "~/.local/state/deskdash/limits/claude.json"
         /// Codex's home: the logs in its sessions/ carry the plan's limits after every reply. "" leaves Codex out.
         var codex = "~/.codex"
+        /// Matching slot numbers share an allowance across Macs. No login data is needed.
+        var claudeAccount = 1
+        var codexAccount = 1
         /// Alert when either window has less than this percent left: once per window, until it resets.
         var alertBelow = 20.0
         /// ...and jump to the limits page.
@@ -357,6 +360,8 @@ extension Config.Limits {
         let d = Self()
         claude = try c.get(.claude, d.claude)
         codex = try c.get(.codex, d.codex)
+        claudeAccount = try c.get(.claudeAccount, d.claudeAccount)
+        codexAccount = try c.get(.codexAccount, d.codexAccount)
         alertBelow = try c.get(.alertBelow, d.alertBelow)
         jumpOnAlert = try c.get(.jumpOnAlert, d.jumpOnAlert)
     }
