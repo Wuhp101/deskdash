@@ -56,3 +56,15 @@ Start with one Mac. Verify that its original settings, widgets and status surviv
 - The Macs tab refreshes every minute while open. “Running build” requires a recent status report with the same private release number as the installation receipt. A stale report, an older app without a release number or a different running build shows installation history only. The private channel build is the number in the locally available iCloud index. A recent report with a release number is compared with that index independently of receipts. An absent receipt can mean the updater has never run, the receipt has not arrived or it was unreadable. It cannot establish enrollment. A match is evidence about the reported process and the index visible on this Mac only. The settings view does not verify an image, trigger an installation or establish whether a newer index is still syncing.
 - The existing app data, history and login jobs stay in place. The updater stores local state, `last.json` and `agent.log` in its Application Support directory. Enrollment also allows it to write the release number, outcome and check time under `deskdash Updates/receipts/<deskdash machine ID>.json`. This is independent of the dashboard's status sharing toggle. Pause to stop future checks. Archives and old disk images remain until the owner moves them to offline storage.
 - To test without signing or installing, run `swift test --filter UpdatesTests`. The tests use synthetic files and a fake restart. A real end-to-end check needs an owner-published image and an enrolled Mac.
+
+## Check a paired release
+
+On a Mac that can read both private folders, run this read-only check after opening the updated app on the iPhone. Replace the sample bundle identifier, expected Mac count, exact stamped revision shared by both builds and iPhone build number.
+
+```sh
+DESKDASH_PHONE_BUNDLE_ID=example.deskdash sh scripts/verify-fleet.sh 3 abcdef0 1.2.3
+```
+
+Exit 0 means the local snapshot is consistent. Each Mac needs a recent direct report with that revision and a running release matching both the private channel and its installation receipt. The recent phone receipt must independently count the same number of matching direct reports without gaps. Exit 3 means evidence is incomplete or inconsistent. This includes older clients without release fields, pending files and a delayed phone receipt. A missing confirmation does not establish that installation failed. Exit 2 indicates invalid arguments.
+
+The diagnostic reports counts and channel build only. It cannot identify a particular phone, prove the distribution route, or establish that the same individual Macs were seen on both sides. Repeat after disabling a relay and after each successive update. Run `sh scripts/verify-fleet.sh --self-test` for isolated synthetic checks.

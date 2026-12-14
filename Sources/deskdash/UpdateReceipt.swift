@@ -54,6 +54,17 @@ struct UpdateReceipt: Codable, Equatable, Sendable {
         return data
     }
 
+    /// A stale local receipt can still say installed after a rollback.
+    private static func current(_ url: URL, in dir: Int32) -> Bool {
+        var info = stat()
+        guard fstatat(dir, "." + url.lastPathComponent + ".icloud", &info, AT_SYMLINK_NOFOLLOW) != 0,
+              errno == ENOENT,
+              fstatat(dir, url.lastPathComponent, &info, AT_SYMLINK_NOFOLLOW) == 0,
+              info.st_mode & S_IFMT == S_IFREG,
+              let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]) else { return false }
+        return values.ubiquitousItemDownloadingStatus.map { $0 == .current } ?? true
+    }
+
     /// Display only. The updater independently verifies the downloaded image and publisher.
     static func target(home: String) -> Int64? {
         struct Index: Decodable { let build: Int64; let sha256: String }
@@ -62,11 +73,7 @@ struct UpdateReceipt: Codable, Equatable, Sendable {
         guard dir >= 0 else { return nil }
         defer { close(dir) }
         let url = folder.appendingPathComponent("latest.json")
-        var info = stat()
-        guard fstatat(dir, "latest.json", &info, AT_SYMLINK_NOFOLLOW) == 0,
-              info.st_mode & S_IFMT == S_IFREG,
-              let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
-              values.ubiquitousItemDownloadingStatus.map({ $0 == .current }) ?? true,
+        guard current(url, in: dir),
               let data = readRegular(dir, "latest.json"), data.count < 4096,
               let index = try? JSONDecoder().decode(Index.self, from: data),
               (1...99_999_999_999_999).contains(index.build), index.sha256.utf8.count == 64,
@@ -76,9 +83,9 @@ struct UpdateReceipt: Codable, Equatable, Sendable {
     }
 
     static func read(home: String, id: String, now: Date = Date()) -> Self? {
-        guard let name = file(home: home, id: id)?.lastPathComponent else { return nil }
+        guard let url = file(home: home, id: id) else { return nil }
         return withFolder(home: home, create: false) { dir in
-            guard let data = readRegular(dir, name),
+            guard current(url, in: dir), let data = readRegular(dir, url.lastPathComponent),
                   let receipt = try? JSONDecoder().decode(Self.self, from: data), receipt.valid(at: now) else { return nil }
             return receipt
         }

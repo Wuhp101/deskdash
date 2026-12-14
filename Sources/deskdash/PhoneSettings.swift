@@ -441,7 +441,12 @@ struct PhoneSeen: Codable, Equatable, Sendable {
 
     static func read(from folder: URL, reader: Reader = .phone) -> PhoneSeen? {
         let file = url(in: folder, reader: reader)
-        guard FileManager.default.fileExists(atPath: file.path),
+        let placeholder = file.deletingLastPathComponent().appendingPathComponent("." + file.lastPathComponent + ".icloud")
+        guard !FileManager.default.fileExists(atPath: placeholder.path),
+              FileManager.default.fileExists(atPath: file.path),
+              (try? RemoteFolder.validateFile(file)) != nil,
+              let values = try? file.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
+              values.ubiquitousItemDownloadingStatus.map({ $0 == .current }) ?? true,
               let data = try? RemoteFolder.contents(file, wait: 5) else { return nil }
         return try? PhoneSettings.coder().1.decode(PhoneSeen.self, from: data)
     }
