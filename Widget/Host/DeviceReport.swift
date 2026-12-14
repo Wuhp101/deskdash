@@ -167,8 +167,18 @@ struct ReportBoardControls: View {
     let macs: [RemoteStatus]
     let change: (@escaping (inout PhoneSettings) -> Void) -> Void
 
+    @StateObject private var edits = Edits()
+
+    private final class Edits: ObservableObject {
+        @Published var history = ReportHistory()
+    }
+
+    private func applyEdit(_ action: @escaping (inout PhoneSettings) -> Void) {
+        change { edits.history.record(&$0, edit: action) }
+    }
+
     private func field<T>(_ path: WritableKeyPath<PhoneSettings, T>) -> Binding<T> {
-        Binding(get: { settings[keyPath: path] }, set: { value in change { $0[keyPath: path] = value } })
+        Binding(get: { settings[keyPath: path] }, set: { value in applyEdit { $0[keyPath: path] = value } })
     }
 
     var body: some View {
@@ -193,14 +203,21 @@ struct ReportBoardControls: View {
         }
 
         Section {
+            HStack {
+                Button(Words.t("Undo board edit")) { change { edits.history.step(&$0, redo: false) } }
+                    .disabled(!edits.history.available(settings, redo: false))
+                Spacer()
+                Button(Words.t("Redo board edit")) { change { edits.history.step(&$0, redo: true) } }
+                    .disabled(!edits.history.available(settings, redo: true))
+            }.buttonStyle(.borderless)
             Text(Words.t("Card alerts")).font(.headline)
             Menu(Words.t("Replace cards")) {
                 ForEach(BoardPreset.allCases.filter { $0 != .finance }, id: \.self) { value in
                     Button(value == .tracking ? Words.t("Blank board") : value.title) {
-                        change { $0.boardCards = ReportCard.template(value) }
+                        applyEdit { $0.boardCards = ReportCard.template(value) }
                     }
                 }
-                Button(Words.t("Restore default cards")) { change { $0.boardCards = ReportCard.standard } }
+                Button(Words.t("Restore default cards")) { applyEdit { $0.boardCards = ReportCard.standard } }
             }
             ForEach(settings.boardCards, id: \.self) { card in
                 HStack {
@@ -219,7 +236,7 @@ struct ReportBoardControls: View {
                         Button(Words.t("Move up")) { move(card, -1) }.disabled(settings.boardCards.first == card)
                         Button(Words.t("Move down")) { move(card, 1) }.disabled(settings.boardCards.last == card)
                         Button(Words.t("Remove"), role: .destructive) {
-                            change { $0.boardCards.removeAll { $0 == card } }
+                            applyEdit { $0.boardCards.removeAll { $0 == card } }
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle").frame(minWidth: 32, minHeight: 30)
@@ -229,7 +246,7 @@ struct ReportBoardControls: View {
             Menu(Words.t("Add card")) {
                 ForEach(ReportCard.allCases.filter { !settings.boardCards.contains($0) }, id: \.self) { card in
                     Button(card.title) {
-                        change { if !$0.boardCards.contains(card) { $0.boardCards.append(card) } }
+                        applyEdit { if !$0.boardCards.contains(card) { $0.boardCards.append(card) } }
                     }
                 }
             }.disabled(settings.boardCards.count == ReportCard.allCases.count)
@@ -242,7 +259,7 @@ struct ReportBoardControls: View {
     }
 
     private func move(_ card: ReportCard, _ offset: Int) {
-        change { s in
+        applyEdit { s in
             guard let index = s.boardCards.firstIndex(of: card),
                   s.boardCards.indices.contains(index + offset) else { return }
             s.boardCards.swapAt(index, index + offset)

@@ -221,3 +221,50 @@ extension PhoneSettingsTests {
         }
     }
 }
+
+extension PhoneSettingsTests {
+    func testBoardHistoryRespectsOtherEditorsAndUnrelatedPreferences() {
+        var history = ReportHistory()
+        let original = PhoneSettings()
+        let first = original.editing(by: "phone") { settings in
+            history.record(&settings) {
+                $0.boardSource = "lab"
+                $0.boardCards = [.cpu]
+                $0[limit: .cpu] = 90
+            }
+        }
+        let unrelated = first.editing(by: "desktop") { $0.sound = true }
+        let undone = unrelated.editing(by: "phone") { history.step(&$0, redo: false) }
+        XCTAssertEqual(undone.boardCards, original.boardCards)
+        XCTAssertTrue(undone.sound)
+        XCTAssertEqual(undone[limit: .cpu], 0)
+        XCTAssertEqual(PhoneSettings.newer(first, undone), undone)
+        var restored = undone.editing(by: "phone") { history.step(&$0, redo: true) }
+        XCTAssertEqual(restored.boardCards, [.cpu])
+        XCTAssertEqual(restored[limit: .cpu], 90)
+        XCTAssertTrue(restored.sound)
+        restored.boardSource = "studio"
+        XCTAssertFalse(history.available(restored, redo: false))
+        history.step(&restored, redo: false)
+        XCTAssertEqual(restored.boardSource, "studio")
+        history.record(&restored) { $0.boardEnabled = true }
+        history.step(&restored, redo: false)
+        XCTAssertFalse(history.available(restored, redo: false))
+        XCTAssertTrue(history.available(restored, redo: true))
+        history.record(&restored) { $0.boardCards = [] }
+        XCTAssertFalse(history.available(restored, redo: true))
+        XCTAssertEqual(restored.boardSource, "studio")
+    }
+
+    func testBoardHistoryBoundedAndNoOp() {
+        var history = ReportHistory()
+        var settings = PhoneSettings()
+        for i in 1...35 {
+            history.record(&settings) { $0.boardSource = String(i) }
+            history.record(&settings) { _ in }
+        }
+        for _ in 1...35 { history.step(&settings, redo: false) }
+        XCTAssertEqual(settings.boardSource, "5")
+        XCTAssertFalse(history.available(settings, redo: false))
+    }
+}

@@ -236,3 +236,8 @@ window and alerts at most once per observed day for an unchanged source and rule
 stale or missing samples cannot rearm alerts. The highlight reflects the latest value even when
 the chime is suppressed. Waiting and plan alerts have independent switches. These are in-app
 alerts on iPhone, with no push delivery. Night hours suppress sound.
+
+The shared editor keeps the last 30 board changes in memory while open. Undo and redo write a
+fresh revision for the affected settings. Changing a different preference leaves history intact.
+If the board has changed elsewhere, the editor disables the previous history to avoid replacing
+the incoming layout. Per-iPhone overrides are separate from shared board edits.

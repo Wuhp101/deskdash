@@ -375,3 +375,65 @@ extension PhoneSettings {
         return min(wide && width >= 420 ? 3 : 2, max(1, wanted))
     }
 }
+
+/// Editor-local snapshots never capture unrelated preferences, author IDs or sync revisions.
+struct ReportHistory {
+    private struct Board: Equatable {
+        let enabled: Bool
+        let cards: [ReportCard]
+        let limits: [String: Int]
+        let source: String
+        let portrait: Int
+        let landscape: Int
+
+        init(_ s: PhoneSettings) {
+            enabled = s.boardEnabled
+            cards = s.boardCards
+            limits = s.boardLimits
+            source = s.boardSource
+            portrait = s.portraitColumns
+            landscape = s.landscapeColumns
+        }
+
+        func restore(_ s: inout PhoneSettings) {
+            s.boardEnabled = enabled
+            s.boardCards = cards
+            s.boardLimits = limits
+            s.boardSource = source
+            s.portraitColumns = portrait
+            s.landscapeColumns = landscape
+        }
+    }
+
+    private var past: [Board] = []
+    private var future: [Board] = []
+    private var current: Board?
+
+    func available(_ settings: PhoneSettings, redo: Bool) -> Bool {
+        current == Board(settings) && !(redo ? future : past).isEmpty
+    }
+
+    mutating func record(_ settings: inout PhoneSettings, edit: (inout PhoneSettings) -> Void) {
+        let before = Board(settings)
+        edit(&settings)
+        let after = Board(settings)
+        guard before != after else { return }
+        if current != before { past.removeAll() }
+        past.append(before)
+        if past.count > 30 { past.removeFirst() }
+        future.removeAll()
+        current = after
+    }
+
+    mutating func step(_ settings: inout PhoneSettings, redo: Bool) {
+        guard available(settings, redo: redo), let before = current else { return }
+        if redo {
+            past.append(before)
+            current = future.removeLast()
+        } else {
+            future.append(before)
+            current = past.removeLast()
+        }
+        current?.restore(&settings)
+    }
+}
