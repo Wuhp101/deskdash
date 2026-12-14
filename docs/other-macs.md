@@ -21,6 +21,22 @@ Relayed reports keep the originating Mac's categories. Both paths strip process 
 session details, local meter paths and receiver timestamps. Turning off `share.publish` also stops
 this Mac from relaying. Older copies can remain on receivers.
 
+## Reading usage totals
+
+Status publication and token scans run separately. New senders include the scan time.
+A fresh CPU sample cannot extend a token reading past ten minutes or local midnight.
+A scan more than 30 seconds ahead of the report or receiver is ignored. The ten-minute
+window allows two normal five-minute scan intervals. A Mac with no counts in seven days,
+or a mismatch between today’s retained history and its scanned counts, omits its usage.
+Other categories remain independent. Older reports without a scan time still rely on
+the report date and the reporting Mac’s availability.
+
+A dash for today means there is no measured count to show. Seven-day totals may still
+include retained history. The iPhone groups counts without a tool breakdown under
+Unclassified. Totals describe records on the reporting Macs and may include accounts
+used on more than one machine. Use the local `tokens --audit-day` command to investigate
+a discrepancy before comparing with any account-level statement.
+
 ## Two Macs with deskdash Widgets
 
 On each Mac:

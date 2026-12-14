@@ -571,7 +571,7 @@
 "Just now" = "たった今";
 "Today" = "今日";
 "7 days" = "7 日間";
-"No tokens yet today: the last 7 days by agent." = "今日はまだ使用量がありません：7 日間のエージェント別です。";
+"No usage recorded today. Showing 7 days by tool." = "今日の使用記録はありません。ツール別に過去7日間を表示します。";
 "Today, by Mac" = "今日の Mac 別";
 "7 days, by Mac" = "7 日間の Mac 別";
 "Every Mac" = "すべての Mac";
@@ -757,3 +757,5 @@
 "Alert threshold for %@" = "%@の通知しきい値";
 "Alert · %@" = "通知 · %@";
 "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "ボードが有効でアプリを開いている間、しきい値に達したカードを強調します。バッテリーは指定値以下で通知します。";
+"Usage unavailable" = "使用量を確認できません";
+"Unclassified" = "未分類";

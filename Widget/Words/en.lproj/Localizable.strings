@@ -561,7 +561,7 @@
 "Just now" = "Just now";
 "Today" = "Today";
 "7 days" = "7 days";
-"No tokens yet today: the last 7 days by agent." = "No tokens yet today: the last 7 days by agent.";
+"No usage recorded today. Showing 7 days by tool." = "No usage recorded today. Showing 7 days by tool.";
 "Today, by Mac" = "Today, by Mac";
 "7 days, by Mac" = "7 days, by Mac";
 "Every Mac" = "Every Mac";
@@ -747,3 +747,5 @@
 "Alert threshold for %@" = "Alert threshold for %@";
 "Alert · %@" = "Alert · %@";
 "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit.";
+"Usage unavailable" = "Usage unavailable";
+"Unclassified" = "Unclassified";

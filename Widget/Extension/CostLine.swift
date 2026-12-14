@@ -37,7 +37,7 @@ struct CostLine: View {
     private func line(caption: Bool, words: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             if caption {
-                let covered = cost.agents.map { $0 == "codex" ? "CHATGPT" : $0.uppercased() }.joined(separator: "+")
+                let covered = cost.agents.map { $0.uppercased() }.joined(separator: "+")
                 Caption(Words.t("EST. COST") + (partial ? " · " + covered : ""), size: size * 0.65)
             }
             Text("≈" + Self.usd(cost.today)).font(.dash(size)).foregroundStyle(Palette.text)
@@ -55,25 +55,26 @@ struct AgentTokens: View {
     let tokens: WidgetFeed.Tokens
 
     var body: some View {
-        // Claude and ChatGPT (Codex) always, so a day without one shows it at 0 rather than not at all.
-        let agents = (["claude", "codex"] + tokens.byAgent.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
-            .map { ($0, tokens.byAgent[$0] ?? 0) }
+        let agents = tokens.measuredAgents
         ViewThatFits(in: .horizontal) {
-            row(agents.prefix(3))
-            row(agents.prefix(2))
-            row(agents.prefix(1))
+            row(agents.prefix(3), count: agents.count)
+            row(agents.prefix(2), count: agents.count)
+            row(agents.prefix(1), count: agents.count)
         }
     }
 
-    private func row(_ agents: ArraySlice<(String, Int)>) -> some View {
+    private func row(_ agents: ArraySlice<(String, Int)>, count: Int) -> some View {
         HStack(spacing: 10) {
             ForEach(Array(agents), id: \.0) { agent, n in
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Caption(agent == "codex" ? "CHATGPT" : agent.uppercased(), size: 9)
+                    Caption(agent.uppercased(), size: 9)
                     Text(Words.tokens(n)).font(.dash(13)).foregroundStyle(Palette.text)
                 }
                 .fixedSize()
             }
-        }
+            if count > agents.count {
+                Text(Words.t("+%d more", count - agents.count)).font(.dash(11)).foregroundStyle(Palette.secondary)
+            }
+        }.fixedSize(horizontal: true, vertical: false)
     }
 }

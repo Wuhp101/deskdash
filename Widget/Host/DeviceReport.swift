@@ -79,7 +79,7 @@ struct DeviceReport: View {
                             HStack {
                                 Text(Words.t("Tokens today")).foregroundStyle(.secondary)
                                 Spacer()
-                                Text(tokens.today.formatted(.number.locale(Words.locale))).monospacedDigit()
+                                Text(tokens.today > 0 ? tokens.today.formatted(.number.locale(Words.locale)) : "—").monospacedDigit()
                             }.font(.callout)
                         }
                         ForEach(Array((mac.models ?? []).prefix(8).enumerated()), id: \.offset) { _, sample in

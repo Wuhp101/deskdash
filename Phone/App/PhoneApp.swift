@@ -470,7 +470,7 @@ struct DisplayView: View {
                             .scrollBounceBehavior(.basedOnSize)
                         case .mac(let id):
                             if let mac = snapshot.macs.first(where: { $0.id == id }) {
-                                MacPage(mac: mac)
+                                MacPage(mac: mac, now: model.now)
                             }
                         }
                     } else {
@@ -564,6 +564,7 @@ struct LimitsPage: View {
 /// One Mac, large: CPU and memory with their last 10 minutes, temperature, battery, disk, sessions.
 struct MacPage: View {
     let mac: RemoteStatus
+    let now: Date
     var body: some View {
         if let system = mac.system {
             ScrollView {
@@ -611,7 +612,7 @@ struct MacPage: View {
                 fact("gearshape.2.fill", Words.t("%d working", a.working), a.working > 0 ? Tint.working : Tint.secondary)
                 if a.waiting > 0 { fact("hand.raised.fill", Words.t("%d waiting", a.waiting), Tint.waiting) }
             }
-            if let tokens = mac.tokens, tokens.today > 0 {
+            if let tokens = mac.currentTokens(at: now), tokens.today > 0 {
                 fact("number", Words.t("%@ tokens today", Say.tokens(tokens.today)), Tint.text)
             }
         }
@@ -1077,7 +1078,7 @@ struct TokensPage: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(Words.t("Today")).font(.dash(16, .semibold)).foregroundStyle(Tint.secondary)
-                    Text(Say.tokens(t.today)).font(.dash(compact ? 48 : 52, .heavy)).foregroundStyle(Tint.text)
+                    Text(t.today > 0 ? Say.tokens(t.today) : "—").font(.dash(compact ? 48 : 52, .heavy)).foregroundStyle(Tint.text)
                         .lineLimit(1).minimumScaleFactor(0.5)
                 }
                 Spacer(minLength: 12)
@@ -1122,7 +1123,7 @@ struct TokensPage: View {
                 Text(Words.t("+%d more", agents.count - rows)).font(.dash(14, .semibold)).foregroundStyle(Ink.muted)
             }
             if t.today == 0 {
-                Text(Words.t("No tokens yet today: the last 7 days by agent.")).font(.dash(14, .medium))
+                Text(Words.t("No usage recorded today. Showing 7 days by tool.")).font(.dash(14, .medium))
                     .foregroundStyle(Tint.secondary)
             }
             if !compact, t.macs.count > 1 {
@@ -1157,6 +1158,7 @@ struct TokensPage: View {
 
     static func tint(_ agent: String) -> Color {
         switch agent {
+        case "": Ink.muted
         case "claude": Color(red: 0.85, green: 0.47, blue: 0.34)
         case "codex": Color(red: 0.36, green: 0.78, blue: 0.70)
         case "gemini": Color(red: 0.30, green: 0.55, blue: 1.0)
@@ -1166,6 +1168,7 @@ struct TokensPage: View {
 
     static func name(_ agent: String) -> String {
         switch agent {
+        case "": Words.t("Unclassified")
         case "claude": "Claude"
         case "codex": "Codex"
         case "gemini": "Gemini"

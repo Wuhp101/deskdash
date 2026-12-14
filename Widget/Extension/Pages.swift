@@ -596,13 +596,13 @@ struct TokensPage: View {
     let family: WidgetFamily
 
     var body: some View {
-        if let t = feed.tokens {
+        if let t = feed.currentTokens(at: entry.date) {
             VStack(alignment: .leading, spacing: 10) {
                 switch family {
                 case .systemSmall:
                     VStack(alignment: .leading, spacing: 2) {
                         Caption(Words.t("TODAY"))
-                        Figure(value: Words.tokens(t.today), size: 42)
+                        Figure(value: t.today > 0 ? Words.tokens(t.today) : "—", size: 42)
                         if let cost = t.cost { CostLine(tokens: t, cost: cost, size: 12, compact: true) }
                         Spacer(minLength: 0)
                         summary(Words.t("7 DAYS"), Words.tokens(t.week), 13)
@@ -612,8 +612,8 @@ struct TokensPage: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
                             Caption(Words.t("TODAY"))
-                            Figure(value: Words.tokens(t.today), size: family == .systemExtraLarge ? 76 : 54)
-                            AgentTokens(tokens: t)
+                            Figure(value: t.today > 0 ? Words.tokens(t.today) : "—", size: family == .systemExtraLarge ? 76 : 54)
+                            if !family.isTall { AgentTokens(tokens: t) }
                             if let cost = t.cost { CostLine(tokens: t, cost: cost).padding(.top, 4) }
                         }
                         Spacer(minLength: 8)
@@ -626,6 +626,7 @@ struct TokensPage: View {
                         .fixedSize()
                     }
                     if family.isTall {
+                        AgentTokens(tokens: t)
                         Heatmap(tokens: t, weeks: family == .systemExtraLarge ? 20 : 15)
                     }
                     if family == .systemMedium {
@@ -635,6 +636,8 @@ struct TokensPage: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else if feed.usageChecked == true || feed.tokens != nil {
+            Quiet(title: Words.t("TOKENS"), message: Words.t("Usage unavailable"), symbol: "chart.bar")
         } else {
             Quiet(title: Words.t("TOKENS"), message: Words.t("Counting…"),
                   symbol: "chart.bar", hint: Words.t("The first count takes about half a minute."))

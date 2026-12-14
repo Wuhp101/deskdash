@@ -138,8 +138,9 @@ final class WidgetExporter {
             feed.remotes = remotes
             feed.pages.append("macs")  // the Macs page, while there is another Mac to show
         }
-        if let history = dash.tokens {
-            let today = LocalDay.of(Date())
+        feed.usageChecked = dash.tokens != nil
+        if let history = dash.tokens, history.verified(at: feed.written), !history.days.isEmpty {
+            let today = LocalDay.of(feed.written)
             let todays = history.on(today)
             feed.tokens = .init(
                 today: todays.total, byAgent: todays.agents.mapValues(\.total),
@@ -147,7 +148,8 @@ final class WidgetExporter {
                 allTime: history.allTime, streak: history.streak(through: today),
                 days: (today - 139...today).map { history.on($0).total }, todayWeekday: LocalDay.weekday(today),
                 weekStart: (dash.weekStart ?? Calendar.current.firstWeekday) - 1,
-                cost: TokenCost.estimate(history, today: today, prices: cfg.tokens.prices))
+                cost: todays.total > 0 ? TokenCost.estimate(history, today: today, prices: cfg.tokens.prices) : nil,
+                scanned: history.scanned)
         }
         feed.markets = cfg.markets.symbols.compactMap { symbol in
             guard let q = dash.quotes[symbol] else { return nil }

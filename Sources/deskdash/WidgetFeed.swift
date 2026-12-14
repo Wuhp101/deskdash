@@ -36,6 +36,20 @@ struct WidgetFeed: Codable, Equatable, Sendable {
     /// Optional, so feeds from before it still decode; the widget falls back on `limits` without it.
     var meters: MeterList? = nil
     var tokens: Tokens?
+    var usageChecked: Bool?
+
+    /// Rewriting the feed must never renew an old usage scan.
+    static let scanLifetime: TimeInterval = 600
+
+    static func validScan(_ sampled: Date, written: Date, at now: Date, calendar: Calendar = .current) -> Bool {
+        sampled <= written + 30 && sampled <= now + 30 && now.timeIntervalSince(sampled) <= scanLifetime
+            && calendar.isDate(sampled, inSameDayAs: now) && calendar.isDate(written, inSameDayAs: now)
+    }
+
+    func currentTokens(at now: Date) -> Tokens? {
+        guard let tokens, Self.validScan(tokens.scanned ?? written, written: written, at: now) else { return nil }
+        return tokens
+    }
     var markets: [Market] = []
     var photo: Photo?
     /// A laptop's battery; nil on a Mac without one.
@@ -203,6 +217,12 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         var weekStart: Int
         /// What they would cost at the prices in config (`tokens.prices`); nil without prices. Optional: added later.
         var cost: Cost? = nil
+        var scanned: Date? = nil
+
+        var measuredAgents: [(String, Int)] {
+            (["claude", "codex"] + byAgent.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
+                .compactMap { key in byAgent[key].flatMap { $0 > 0 ? (key, $0) : nil } }
+        }
 
         struct Cost: Codable, Equatable, Sendable {
             var today: Double  // US dollars
@@ -422,8 +442,14 @@ enum WidgetSchedule {
             dates.insert(Date(timeIntervalSince1970: floor(instant.timeIntervalSince1970) + 1))
         }
         after(feed.written + staleAfter)
+        if let tokens = feed.tokens { after((tokens.scanned ?? feed.written) + WidgetFeed.scanLifetime) }
+        if feed.tokens != nil || feed.remotes?.contains(where: { $0.tokens != nil }) == true,
+           let midnight = Calendar.current.dateInterval(of: .day, for: now)?.end, midnight <= now + 3600 {
+            dates.insert(midnight)
+        }
         if feed.written > now + 120 { after(feed.written - 120) }
         for mac in feed.remotes ?? [] where mac.plausible(at: now) {
+            if let scanned = mac.tokens?.scanned { after(scanned + WidgetFeed.scanLifetime) }
             after(mac.written + mac.offlineAfter)
             after(mac.written + mac.offlineAfter + 600)
             if dates.count > ticks.count + turns.count + 28 {

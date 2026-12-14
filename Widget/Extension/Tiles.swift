@@ -69,8 +69,17 @@ struct TileView: View {
         case "meter": MeterTile(meter: entry.meter(tile.argument), now: date, shape: shape)
         case "agents-summary": AgentsSummaryTile(sessions: feed.sessions, shape: shape)
         case "agent-list": AgentListTile(sessions: feed.sessions, now: date, shape: shape, height: inner.height)
-        case "tokens-today": TokensTodayTile(tokens: feed.tokens, shape: shape)
-        case "tokens-heatmap": HeatmapTile(tokens: feed.tokens, shape: shape, size: inner)
+        case "tokens-today", "tokens-heatmap":
+            if let usage = feed.currentTokens(at: date) {
+                if tile.kind == "tokens-today" {
+                    TokensTodayTile(tokens: usage, shape: shape)
+                } else {
+                    HeatmapTile(tokens: usage, shape: shape, size: inner)
+                }
+            } else {
+                TileQuiet(title: "TOKENS", message: feed.usageChecked == true || feed.tokens != nil
+                          ? Words.t("Usage unavailable") : Words.t("Counting"), shape: shape)
+            }
         case "cpu", "gpu", "memory", "temperature": GaugeTile(kind: tile.kind, system: feed.system, shape: shape)
         case "storage": StorageTile(system: feed.system, shape: shape)
         case "battery": BatteryTile(battery: feed.battery, shape: shape)
@@ -685,15 +694,14 @@ struct TokensTodayTile: View {
 
     var body: some View {
         if let t = tokens {
-            let agents = (["claude", "codex"] + t.byAgent.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
-                .map { ($0, t.byAgent[$0] ?? 0) }
+            let agents = t.measuredAgents
             Group {
                 switch shape {
                 case .unit:
                     VStack(alignment: .leading, spacing: 0) {
                         TileCaption(Words.t("[tile] TOKENS"))
                         Spacer(minLength: 0)
-                        Text(Words.tokens(t.today)).font(.dash(22)).foregroundStyle(Palette.text).lineLimit(1)
+                        Text(t.today > 0 ? Words.tokens(t.today) : "—").font(.dash(22)).foregroundStyle(Palette.text).lineLimit(1)
                             .minimumScaleFactor(0.7)
                         TileCaption(Words.t("TODAY"), color: Palette.idle)
                     }
@@ -702,7 +710,7 @@ struct TokensTodayTile: View {
                         VStack(alignment: .leading, spacing: 0) {
                             TileCaption(Words.t("TOKENS TODAY"))
                             Spacer(minLength: 0)
-                            Text(Words.tokens(t.today)).font(.dash(28)).foregroundStyle(Palette.text).lineLimit(1).fixedSize()
+                            Text(t.today > 0 ? Words.tokens(t.today) : "—").font(.dash(28)).foregroundStyle(Palette.text).lineLimit(1).fixedSize()
                         }
                         Spacer(minLength: 0)
                         if shape == .strip {
@@ -714,7 +722,7 @@ struct TokensTodayTile: View {
                             VStack(alignment: .trailing, spacing: 3) {
                                 ForEach(Array(agents.prefix(2)), id: \.0) { agent, n in
                                     VStack(alignment: .trailing, spacing: 0) {
-                                        TileCaption(agent == "codex" ? "CHATGPT" : agent.uppercased(), color: Palette.idle)
+                                        TileCaption(agent.uppercased(), color: Palette.idle)
                                         Text(Words.tokens(n)).font(.dash(12)).monospacedDigit().foregroundStyle(Palette.text)
                                             .lineLimit(1)
                                     }
@@ -726,7 +734,7 @@ struct TokensTodayTile: View {
                 default:
                     VStack(alignment: .leading, spacing: 3) {
                         TileCaption(Words.t("TOKENS TODAY"), size: 10)
-                        Text(Words.tokens(t.today)).font(.dash(38)).foregroundStyle(Palette.text).lineLimit(1)
+                        Text(t.today > 0 ? Words.tokens(t.today) : "—").font(.dash(38)).foregroundStyle(Palette.text).lineLimit(1)
                         ForEach(Array(agents.prefix(3)), id: \.0) { agent, n in row(agent, n, leading: true) }
                         Spacer(minLength: 4)
                         WeekBars(days: Array(t.days.suffix(14)))
@@ -740,7 +748,7 @@ struct TokensTodayTile: View {
     }
 
     private func row(_ agent: String, _ n: Int, leading: Bool = false) -> some View {
-        let name = agent == "codex" ? "CHATGPT" : agent == "week" ? Words.t("7 DAYS") : agent.uppercased()
+        let name = agent == "week" ? Words.t("7 DAYS") : agent.uppercased()
         return HStack(alignment: .firstTextBaseline, spacing: 5) {
             TileCaption(name, color: Palette.idle)
             if leading { Spacer(minLength: 4) }

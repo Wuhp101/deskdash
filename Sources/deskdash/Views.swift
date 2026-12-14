@@ -1568,15 +1568,14 @@ struct TokensPage: View {
         let today = LocalDay.of(dash.now)
         let weeks = dash.config.tokens.span
         let day = history.on(today)
-        let window = history.sum((today - weeks * 7)...today)
-        // The agents used in these weeks, most used first: three fit.
-        let agents = TokenAgent.allCases.filter { window[$0].total > 0 }.sorted { window[$0].total > window[$1].total }
+        let current = history.verified(at: dash.now)
+        let agents = TokenAgent.allCases.filter { current && day[$0].total > 0 }.sorted { day[$0].total > day[$1].total }
         let streak = history.streak(through: today)
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     TokenCaption(text: L10n.t("TODAY"))
-                    Text(Fmt.tokens(day.total))
+                    Text(current && day.total > 0 ? Fmt.tokens(day.total) : "—")
                         .font(Theme.font(150, .bold))
                         .monospacedDigit()
                         .foregroundStyle(day.total > 0 ? Theme.text : Theme.faint)

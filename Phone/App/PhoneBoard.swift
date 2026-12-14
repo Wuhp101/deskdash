@@ -117,7 +117,7 @@ struct PhoneBoardPage: View {
         case .network:
             guard let down = system?.download, (0...1e15).contains(down) else { return nil }
             return "↓ " + Say.bytes(down) + "/s"
-        case .tokens: return mac.currentTokens(at: now).map { Say.tokens($0.today) }
+        case .tokens: return mac.currentTokens(at: now).flatMap { $0.today > 0 ? Say.tokens($0.today) : nil }
         case .agents:
             guard let agents = mac.agents else { return nil }
             return Words.t("%d waiting", agents.waiting) + "\n" + Words.t("%d working", agents.working)

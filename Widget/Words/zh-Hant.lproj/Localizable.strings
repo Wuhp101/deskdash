@@ -564,7 +564,7 @@
 "Just now" = "剛剛更新";
 "Today" = "今天";
 "7 days" = "7 天";
-"No tokens yet today: the last 7 days by agent." = "今天還沒有用量：以下是 7 天內各工具的用量。";
+"No usage recorded today. Showing 7 days by tool." = "今天尚無用量紀錄。以下是各工具近 7 天的用量。";
 "Today, by Mac" = "今天各台 Mac";
 "7 days, by Mac" = "7 天各台 Mac";
 "Every Mac" = "所有 Mac";
@@ -750,3 +750,5 @@
 "Alert threshold for %@" = "%@的提醒門檻";
 "Alert · %@" = "提醒 · %@";
 "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "啟用看板後，App 開啟時達到門檻會標示該卡片。電池電量降到指定值時提醒。";
+"Usage unavailable" = "暫無可核對的用量";
+"Unclassified" = "未分類";

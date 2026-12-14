@@ -131,6 +131,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         var byAgent: [String: Int] = [:]
         var weekByAgent: [String: Int] = [:]
         /// Absolute boundaries avoid transmitting a location or a time zone name.
+        var scanned: Date?
         var dayStart: Date?
         var weekStart: Date?
 
@@ -146,12 +147,13 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            scanned = try c.decodeIfPresent(Date.self, forKey: .scanned)
             dayStart = try c.decodeIfPresent(Date.self, forKey: .dayStart)
             weekStart = try c.decodeIfPresent(Date.self, forKey: .weekStart)
-            today = (try? c.decodeIfPresent(Int.self, forKey: .today)) ?? 0
-            week = (try? c.decodeIfPresent(Int.self, forKey: .week)) ?? 0
-            byAgent = (try? c.decodeIfPresent([String: Int].self, forKey: .byAgent)) ?? [:]
-            weekByAgent = (try? c.decodeIfPresent([String: Int].self, forKey: .weekByAgent)) ?? [:]
+            today = try c.decode(Int.self, forKey: .today)
+            week = try c.decodeIfPresent(Int.self, forKey: .week) ?? 0
+            byAgent = try c.decodeIfPresent([String: Int].self, forKey: .byAgent) ?? [:]
+            weekByAgent = try c.decodeIfPresent([String: Int].self, forKey: .weekByAgent) ?? [:]
         }
     }
 
@@ -197,6 +199,8 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     func currentTokens(at now: Date, calendar: Calendar = .current) -> Tokens? {
         guard !offline(at: now), calendar.isDate(written, inSameDayAs: now), let tokens,
               tokens.today >= 0, tokens.week >= tokens.today else { return nil }
+        if let scanned = tokens.scanned,
+           !WidgetFeed.validScan(scanned, written: written, at: now, calendar: calendar) { return nil }
         // Partial breakdowns are fine. Negative or over-reported components are not.
         for (counts, total) in [(tokens.byAgent, tokens.today), (tokens.weekByAgent, tokens.week)] {
             var remaining = total
@@ -736,8 +740,16 @@ struct TokenTotals: Equatable {
     /// The agents to show, Claude and Codex first, then the others by name; only those with any.
     func agents(week: Bool) -> [(agent: String, tokens: Int)] {
         let counts = week ? weekByAgent : byAgent
-        return (["claude", "codex"] + counts.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
-            .compactMap { a in counts[a].flatMap { $0 > 0 ? (a, $0) : nil } }
+        var rows: [(agent: String, tokens: Int)] = []
+        var remainder = week ? self.week : today
+        for key in ["claude", "codex"] + counts.keys.sorted().filter({ $0 != "claude" && $0 != "codex" }) {
+            guard !key.isEmpty, let value = counts[key], value > 0, value <= remainder else { continue }
+            rows.append((key, value))
+            remainder -= value
+        }
+        // An empty key is reserved for the part of the total with no tool-level evidence.
+        if remainder > 0 { rows.append(("", remainder)) }
+        return rows
     }
 }
 

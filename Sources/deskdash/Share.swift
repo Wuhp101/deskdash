@@ -249,15 +249,7 @@ final class SharePublisher {
             .init(kind: $0.kind.rawValue, name: $0.name, project: $0.project, state: "\($0.state)", since: $0.since,
                   detail: nil)
         } : nil
-        var tokens: RemoteStatus.Tokens?
-        if cfg.usage, let history = dash.tokens {
-            let today = LocalDay.of(now)
-            let week = history.sum(today - 6...today)
-            tokens = .init(today: history.on(today).total, week: week.total,
-                           byAgent: history.on(today).agents.mapValues(\.total).filter { $0.value > 0 },
-                           weekByAgent: week.agents.mapValues(\.total).filter { $0.value > 0 })
-        }
-        tokens?.stamp(at: now)
+        let tokens = cfg.usage ? dash.tokens?.report(at: now) : nil
         let builtIn = dash.limits.flatMap { $0.meters(dash.config.limits) }
         let custom = cfg.customMeters ? meterFiles.read(after: Set(builtIn.map(\.id))) : []
         let models = LocalTool.shared(dash.config.agents.localTools, dash.toolReadings, at: now)

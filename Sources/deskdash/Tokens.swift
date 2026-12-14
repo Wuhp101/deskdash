@@ -79,6 +79,31 @@ extension TokenCount {
 /// Every day's tokens deskdash knows of, by `LocalDay` number.
 struct TokenHistory: Equatable, Sendable {
     var days: [Int: DayTokens] = [:]
+    var scanned: Date?
+    var observedToday: DayTokens?
+
+    /// A retained maximum may outlive a removed source or a corrected rollout. Keep historical
+    /// totals locally, but never advertise a conflicting count as a current measurement.
+    func verified(at now: Date) -> Bool {
+        guard let scanned else { return true }  // previews
+        guard WidgetFeed.validScan(scanned, written: now, at: now), let observedToday else { return false }
+        return observedToday.agents.filter { $0.value.total > 0 }
+            == on(LocalDay.of(now)).agents.filter { $0.value.total > 0 }
+    }
+
+    func report(at now: Date) -> RemoteStatus.Tokens? {
+        guard verified(at: now) else { return nil }
+        let today = LocalDay.of(now)
+        let day = on(today)
+        let week = sum(today - 6...today)
+        guard week.total > 0 else { return nil }
+        var result = RemoteStatus.Tokens(today: day.total, week: week.total,
+                                        byAgent: day.agents.mapValues(\.total).filter { $0.value > 0 },
+                                        weekByAgent: week.agents.mapValues(\.total).filter { $0.value > 0 })
+        result.scanned = scanned
+        result.stamp(at: now)
+        return result
+    }
 
     func on(_ day: Int) -> DayTokens { days[day] ?? DayTokens() }
 
@@ -349,10 +374,11 @@ actor TokenScanner {
             // The first pass reads every log; what it held is freed, but stays the process's until handed back.
             malloc_zone_pressure_relief(nil, 0)
         }
+        let report = TokenHistory(days: merged, scanned: now, observedToday: counted[LocalDay.of(now)] ?? DayTokens())
         if save, let file, merged != saved,
            savedAt.map({ now.timeIntervalSince($0) >= 600 || LocalDay.of($0) != LocalDay.of(now) }) ?? true {
             if needsBackup {
-                guard Self.backup(file) else { return TokenHistory(days: merged) }
+                guard Self.backup(file) else { return report }
                 needsBackup = false
             }
             if Self.store(merged, to: file) {
@@ -360,7 +386,7 @@ actor TokenScanner {
                 savedAt = now
             }
         }
-        return TokenHistory(days: merged)
+        return report
     }
 
     /// Compare the same local day before merging in historical maxima. Never rewrite history,
@@ -1029,7 +1055,7 @@ final class TokensService {
         current = wanted
         scanner = wanted.map(TokenScanner.init)
         scannedAt = .distantPast  // the next tick reads it all
-        if wanted == nil { dash.tokens = nil }
+        dash.tokens = nil  // Never publish the previous source while the replacement is scanning.
     }
 
     /// On the clock tick: a scan as the tokens page comes up and every 10 s while it shows, so its count keeps up with

@@ -643,3 +643,94 @@ extension RemoteFolderTests {
         XCTAssertTrue(reader.macs.isEmpty)
     }
 }
+
+extension ReportSummaryTests {
+    func testScanAgeIndependentOfReportAge() throws {
+        let start = Calendar.current.startOfDay(for: now) + 7200
+        let today = LocalDay.of(start)
+        let day = DayTokens(agents: ["codex": TokenCount(input: 3, cached: 7, output: 4)])
+        let history = TokenHistory(days: [today: day], scanned: start, observedToday: day)
+        let measured = try XCTUnwrap(history.report(at: start))
+        XCTAssertEqual(measured.today, 14)
+        XCTAssertEqual(measured.scanned, start)
+        var report = mac("sample")
+        report.tokens = measured
+        var feed = WidgetFeed()
+        feed.tokens = .init(today: 14, byAgent: ["codex": 14, "claude": 0], week: 14, month: 14,
+                            allTime: 14, streak: 1, days: [14], todayWeekday: 1, weekStart: 1, scanned: start)
+        XCTAssertEqual(feed.tokens?.measuredAgents.map { $0.0 }, ["codex"])
+        for (seconds, expected) in [(-31, false), (-30, true), (0, true), (600, true), (601, false), (86400, false)] {
+            let check = start + Double(seconds)
+            report.written = check
+            feed.written = check
+            let encoded = try report.encodedReport(delivery: .relayed)
+            let copy = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: encoded)
+            XCTAssertEqual(history.report(at: check) != nil, expected)
+            XCTAssertEqual(copy.currentTokens(at: check) != nil, expected)
+            XCTAssertEqual(feed.currentTokens(at: check) != nil, expected)
+            XCTAssertEqual(TokenTotals([copy], at: check).excluded, expected ? 0 : 1)
+            XCTAssertEqual(ReportCard.tokens.measured(copy, at: check) != nil, expected)
+        }
+        var revised = history
+        revised.observedToday = DayTokens()
+        XCTAssertNil(revised.report(at: start))
+        revised.days = [:]
+        XCTAssertNil(revised.report(at: start))
+        revised.days = [today - 1: day]
+        XCTAssertEqual(revised.report(at: start)?.week, 14)
+        XCTAssertTrue(revised.report(at: start)?.byAgent.isEmpty == true)
+        let midnight = Calendar.current.startOfDay(for: start)
+        XCTAssertFalse(WidgetFeed.validScan(midnight - 1, written: midnight, at: midnight))
+    }
+
+    func testMissingCountsDoNotBecomeZero() throws {
+        for (payload, valid) in [
+            (#"{"week":23}"#, false), (#"{"today":null,"week":23}"#, false),
+            (#"{"today":"12","week":23}"#, false), (#"{"today":12,"week":"23"}"#, false),
+            (#"{"today":12,"week":23,"byAgent":{"codex":"12"}}"#, false),
+            (#"{"today":0,"week":23}"#, true), (#"{"today":12,"week":23}"#, true)
+        ] {
+            let report = #"{"version":1,"id":"lab","name":"Lab","written":\#(Int(now.timeIntervalSince1970 * 1000)),"tokens":\#(payload)}"#
+            let sample = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: Data(report.utf8))
+            XCTAssertEqual(sample.currentTokens(at: now) != nil, valid, payload)
+            XCTAssertEqual(sample.name, "Lab")
+        }
+    }
+}
+
+extension ReportSummaryTests {
+    func testPartialUsageBreakdowns() {
+        let rows: [([String: Int], Int, Int)] = [
+            ([:], 100, 100), (["codex": 30], 100, 70), (["claude": 10, "codex": 30], 40, 0),
+            (["": 12, "custom": 5], 30, 25), ([:], 0, 0)
+        ]
+        for (counts, amount, remainder) in rows {
+            var sample = mac("sample")
+            sample.tokens = .init(today: amount, week: amount + 5, byAgent: counts, weekByAgent: counts)
+            let total = TokenTotals([sample], at: now)
+            for week in [false, true] {
+                let parts = total.agents(week: week)
+                XCTAssertEqual(parts.map(\.tokens).reduce(0, +), amount + (week ? 5 : 0))
+                XCTAssertEqual(parts.first(where: { $0.agent.isEmpty })?.tokens ?? 0, remainder + (week ? 5 : 0))
+            }
+        }
+    }
+
+    func testTimelineExpiresScansBeforeNextReport() {
+        let midnight = Calendar.current.startOfDay(for: now)
+        let start = midnight - 301
+        var feed = WidgetFeed()
+        feed.written = start
+        feed.tokens = .init(today: 5, byAgent: [:], week: 20, month: 20, allTime: 20, streak: 1,
+                            days: [5], todayWeekday: 2, weekStart: 1, scanned: start - 511)
+        var sample = mac("sample")
+        sample.written = start
+        sample.tokens = .init(today: 5, week: 20, byAgent: [:], weekByAgent: [:])
+        sample.tokens?.scanned = start - 441
+        feed.remotes = [sample]
+        for legacy in [false, true] {
+            let dates = WidgetSchedule.dates(from: start, feed: feed, legacyClock: legacy)
+            for boundary in [start + 90, start + 160, midnight] { XCTAssertTrue(dates.contains(boundary)) }
+        }
+    }
+}
