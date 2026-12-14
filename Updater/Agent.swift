@@ -238,7 +238,9 @@ private func enable(automatic: Bool = false) throws {
     if automatic {
         let current = try fm.fileExists(atPath: agent.path) ? version(agent) : nil
         let embedded = try version(Bundle.main.bundleURL)
-        guard Enrollment.needed(embedded: embedded, local: current, registered: fm.fileExists(atPath: job.path))
+        let registered = fm.fileExists(atPath: job.path)
+        let loaded = registered && (try? run("/bin/launchctl", ["print", domain + "/" + label])) != nil
+        guard Enrollment.needed(embedded: embedded, local: current, registered: registered, loaded: loaded)
             else { return }
         guard let target = targets.first(where: {
             $0.live.appendingPathComponent("Contents/Helpers/deskdash Updates.app").standardizedFileURL.path

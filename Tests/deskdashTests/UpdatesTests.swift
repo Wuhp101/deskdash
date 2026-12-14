@@ -17,11 +17,12 @@ final class UpdatesTests: XCTestCase {
     }
 
     func testEnrollment() {
-        for (build, local, registered, expected): (Int, Int?, Bool, Bool) in [
-            (1, nil, false, true), (2, 1, true, true), (2, 1, false, false),
-            (2, 2, true, false), (1, 2, true, false), (0, nil, false, false), (1, nil, true, false)
+        for (build, local, registered, loaded, expected): (Int, Int?, Bool, Bool, Bool) in [
+            (1, nil, false, false, true), (2, 1, true, true, true), (2, 1, false, false, false),
+            (2, 2, true, true, false), (1, 2, true, false, false), (0, nil, false, false, false),
+            (1, nil, true, false, true), (2, 2, true, false, true), (2, 2, false, false, false)
         ] {
-            XCTAssertEqual(Enrollment.needed(embedded: build, local: local, registered: registered), expected)
+            XCTAssertEqual(Enrollment.needed(embedded: build, local: local, registered: registered, loaded: loaded), expected)
         }
         let home = "/Users/example"
         for (folder, valid) in [("/Applications", true), (home + "/Applications", true),
