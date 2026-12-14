@@ -133,7 +133,7 @@ struct Spark: View {
     }
 }
 
-/// The Mac's name with a dot: green online, amber when a session waits, grey offline.
+/// A report mark shows recency independently from pending work.
 struct MacTitle: View {
     let mac: RemoteStatus
     let now: Date
@@ -141,9 +141,8 @@ struct MacTitle: View {
 
     var body: some View {
         let offline = mac.offline(at: now)
-        let waiting = mac.agents?.waiting ?? 0
         HStack(spacing: 6) {
-            Circle().fill(offline ? Tint.idle : waiting > 0 ? Tint.waiting : Tint.up).frame(width: size * 0.5, height: size * 0.5)
+            ReportMark(mac, at: now).icon(max(12, size * 0.94)).foregroundStyle(offline ? Tint.idle : Tint.up)
             Text(mac.name).font(.dash(size, .heavy)).foregroundStyle(offline ? Tint.secondary : Tint.text).lineLimit(1)
                 .minimumScaleFactor(0.7)
         }

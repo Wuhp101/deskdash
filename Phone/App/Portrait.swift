@@ -137,10 +137,8 @@ private struct PortraitDevice: View {
         let working = mac.agents?.working ?? 0
         VStack(alignment: .leading, spacing: roomy ? 19 : 13) {
             HStack(spacing: 11) {
-                Image(systemName: mac.battery == nil ? "desktopcomputer" : "laptopcomputer")
-                    .font(.system(size: 21, weight: .medium)).foregroundStyle(tone)
+                ReportMark(mac, at: now).icon(24).foregroundStyle(tone)
                     .frame(width: 40, height: 40).background(tone.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
-                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(mac.name).font(.dash(19)).foregroundStyle(offline ? Ink.muted : Tint.text)
                         .lineLimit(2).minimumScaleFactor(0.82)
@@ -161,7 +159,7 @@ private struct PortraitDevice: View {
                 }
                 Spacer(minLength: 0)
                 if offline {
-                    Label(Say.stale(mac, at: now), systemImage: "icloud.slash").foregroundStyle(Ink.muted)
+                    Text(Say.stale(mac, at: now)).foregroundStyle(Ink.muted)
                 } else {
                     HStack(spacing: 7) {
                         if working > 0 {

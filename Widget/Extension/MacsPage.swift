@@ -281,7 +281,8 @@ struct MacName: View {
     var body: some View {
         let offline = mac.offline(at: now)
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Circle().fill(offline ? Palette.idle : Palette.up).frame(width: size * 0.5, height: size * 0.5)
+            ReportMark(mac, at: now).icon(max(12, size * 0.94))
+                .foregroundStyle(offline ? Palette.idle : Palette.up)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - size * 0.05 }
                 .widgetAccentable()
             Text(mac.name)

@@ -304,7 +304,6 @@
 "No Mac has written here yet. A Mac writes within a minute of its folder being set." = "No Mac has written here yet. A Mac writes within a minute of its folder being set.";
 "Not heard from in 30 days: left off the widgets. Delete its file to forget it." = "Not heard from in 30 days: left off the widgets. Delete its file to forget it.";
 "Look again" = "Look again";
-"online, wrote %@" = "online, wrote %@";
 "Could not make the folder in iCloud Drive: %@" = "Could not make the folder in iCloud Drive: %@";
 "A folder your Macs already share" = "A folder your Macs already share";
 "iCloud Drive" = "iCloud Drive";
@@ -473,7 +472,6 @@
 "Off: the widgets show only the clock." = "Off: the widgets show only the clock.";
 "On this Mac's desktop" = "On this Mac's desktop";
 "On, but the widgets' data is from %@" = "On, but the widgets' data is from %@";
-"Online · %@" = "Online · %@";
 "Open System Settings" = "Open System Settings";
 "Overview" = "Overview";
 "Photos access is off for deskdash Widgets." = "Photos access is off for deskdash Widgets.";

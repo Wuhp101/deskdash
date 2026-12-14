@@ -307,7 +307,6 @@
 "No Mac has written here yet. A Mac writes within a minute of its folder being set." = "還沒有 Mac 寫入。設定好資料夾後，一分鐘內就會寫入。";
 "Not heard from in 30 days: left off the widgets. Delete its file to forget it." = "超過 30 天沒有消息的 Mac 不會顯示在小工具上；刪掉它的檔案就會忘記它。";
 "Look again" = "重新整理";
-"online, wrote %@" = "在線上，寫入：%@";
 "Could not make the folder in iCloud Drive: %@" = "無法在 iCloud 雲碟建立資料夾：%@";
 "A folder your Macs already share" = "你的 Mac 之間已經在同步的資料夾";
 "iCloud Drive" = "iCloud 雲碟";
@@ -476,7 +475,6 @@
 "Off: the widgets show only the clock." = "已關閉：小工具只會顯示時鐘。";
 "On this Mac's desktop" = "這台 Mac 的桌面";
 "On, but the widgets' data is from %@" = "開著，但小工具的資料停在%@";
-"Online · %@" = "在線上 · %@";
 "Open System Settings" = "打開系統設定";
 "Overview" = "總覽";
 "Photos access is off for deskdash Widgets." = "deskdash Widgets 沒有照片的存取權限。";

@@ -22,8 +22,11 @@ struct DeviceReport: View {
                 }.buttonStyle(.plain)
                 Spacer()
                 if let mac {
-                    Label(mac.offline(at: now) ? (mac.reportDelayed(at: now) ? Words.t("Delayed") : Words.t("No update"))
-                          : Words.t("Recent report"), systemImage: mac.offline(at: now) ? "clock" : "checkmark.circle.fill")
+                    let mark = ReportMark(mac, at: now)
+                    HStack(spacing: 6) {
+                        mark.icon(17).accessibilityHidden(true)
+                        Text(mark.title)
+                    }
                         .font(.subheadline.bold()).foregroundStyle(mac.offline(at: now) ? Color.orange : .mint)
                 }
             }
@@ -51,7 +54,7 @@ struct DeviceReport: View {
                             .font(.footnote).foregroundStyle(.secondary)
                         }
                         if mac.offline(at: now) {
-                            Label(Words.t("No recent report. Check sleep and iCloud sync. Values below are from the last report."), systemImage: "clock")
+                            Text(Words.t("No recent report. Check sleep and iCloud sync. Values below are from the last report."))
                                 .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                         }
                         if let system = mac.system {

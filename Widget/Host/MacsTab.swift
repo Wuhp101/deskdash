@@ -172,7 +172,7 @@ struct MacsTab: View {
         let behind = Self.behind(mac)
         return LabeledContent {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(offline ? t("Last heard from %@", ago) : t("online, wrote %@", ago))
+                Text(offline ? t("Last heard from %@", ago) : Words.t("Recent report") + " · " + ago)
                     .foregroundStyle(offline ? .orange : .secondary)
                 Text(Self.buildText(mac.build))
                     .font(.caption)
@@ -185,7 +185,7 @@ struct MacsTab: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Circle().fill(offline ? Color.gray : Color.green).frame(width: 8, height: 8)
+                ReportMark(mac, at: now).icon(16).foregroundStyle(offline ? Color.gray : Color.green)
                 Button { model.selectedDevice = DeviceLink(mac.id) } label: {
                     HStack { Text(label); Image(systemName: "chevron.right").font(.caption) }
                 }.buttonStyle(.plain)

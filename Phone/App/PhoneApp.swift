@@ -957,8 +957,8 @@ struct MacList: View {
     private func row(_ mac: RemoteStatus) -> some View {
         let offline = snapshot.offline(mac, at: now)
         return HStack(spacing: 5) {
-            Circle().fill(offline ? Tint.idle : (mac.agents?.waiting ?? 0) > 0 ? Tint.waiting : Tint.up)
-                .frame(width: 10, height: 10)
+            ReportMark(mac, at: now).icon(17)
+                .foregroundStyle(offline ? Tint.idle : Tint.up)
             VStack(alignment: .leading, spacing: 1) {
                 Text(mac.name).font(.dash(18, .heavy)).foregroundStyle(offline ? Tint.secondary : Tint.text)
                     .lineLimit(1).minimumScaleFactor(0.7)

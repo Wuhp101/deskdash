@@ -593,10 +593,10 @@ struct OverviewPage: View {
             let late = mac.offline(at: now)
             let behind = MacsTab.behind(mac)
             let report = late ? (mac.reportDelayed(at: now) ? t("Delayed · %@", age) : t("Last report %@", age))
-                              : t("Online · %@", age)
+                              : t("Recent report") + " · " + age
             let version = behind ? " · " + t("Older build: update it on that Mac (%@)", MacsTab.buildText(mac.build)) : ""
             return StatusRow(level: behind || late ? .warn : .ok,
-                             symbol: "laptopcomputer", title: mac.name, detail: report + version,
+                             symbol: "laptopcomputer", title: mac.name, detail: report + version, mark: ReportMark(mac, at: now),
                              action: (t("Details"), { model.selectedDevice = DeviceLink(mac.id) }))
         }
     }
@@ -610,11 +610,15 @@ struct StatusRow: View {
     let symbol: String
     let title: String
     let detail: String
+    var mark: ReportMark? = nil
     var action: (title: String, run: () -> Void)?
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(color)
+            Group {
+                if let mark { mark.icon(20) }
+                else { Image(systemName: symbol).font(.system(size: 16, weight: .medium)) }
+            }.foregroundStyle(color)
                 .frame(width: 34, height: 34)
                 .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityHidden(true)
