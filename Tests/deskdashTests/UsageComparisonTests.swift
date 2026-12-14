@@ -73,4 +73,42 @@ final class UsageComparisonTests: XCTestCase {
         XCTAssertFalse(result.report.contains("logs-minus-provider"))
         XCTAssertEqual(try Data(contentsOf: file), Data("unchanged".utf8))
     }
+
+    func testDamagedUsageCannotProduceFalseEquality() async throws {
+        WordsTests.speak("en")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let cfg = Config.Tokens(claude: root.path, codex: root.path, gemini: "", muse: root.path, history: "")
+        let claude = #"{"timestamp":"2026-03-08T12:00:00Z","type":"assistant","message":{"id":"a","usage":{"input_tokens":3,"cache_read_input_tokens":7,"output_tokens":4}}}"#
+        let codex = #"{"timestamp":"2026-03-08T12:00:00Z","type":"token_usage_record","payload":{"response_id":"a","usage":{"input_tokens":10,"cached_input_tokens":7,"output_tokens":4}}}"#
+        let muse = #"{"recorded_at":1772971200,"stream":{"id":"demo"},"sequence":1,"payload_type":"runtime.session","payload":{"event":{"kind":"model_completed","usage":{"input_tokens":10,"cached_tokens":7,"output_tokens":4}}}}"#
+        let rows = [
+            ("claude", "project/job.jsonl", claude, claude.replacingOccurrences(of: "2026-03-08", with: "private-example"),
+             #"{"type":"assistant","message":{"model":"<synthetic>","usage":{}}}"#),
+            ("codex", "sessions/rollout-demo.jsonl", codex, codex.replacingOccurrences(of: ":7", with: ":11"),
+             #"{"type":"event_msg","payload":{"type":"token_count","info":null}}"#),
+            ("muse", "sessions/demo/session.jsonl", muse, muse.replacingOccurrences(of: ":7", with: ":-7"),
+             #"{"payload_type":"workflow_child_lifecycle","payload":{"event":{"kind":"model_completed"}}}"#)
+        ]
+        for (source, path, valid, invalid, unrelated) in rows {
+            let log = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let command = try UsageComparison(source: source, zone: "UTC")
+            var samples = [invalid, String(valid.dropLast()), unrelated]
+            if source != "claude" {
+                samples.append(valid.replacingOccurrences(of: "output_tokens\":4", with: "output_tokens\":5"))
+                samples.append(source == "codex"
+                    ? valid.replacingOccurrences(of: "2026-03-08", with: "2026-03-09")
+                    : valid.replacingOccurrences(of: "1772971200", with: "1773057600"))
+            }
+            for extra in samples {
+                let body = [valid, valid, extra, ""].joined(separator: "\n")
+                try Data(body.utf8).write(to: log)
+                let result = try await command.compare(table("2026-03-08,3,7,4,14"), config: cfg)
+                let accepted = extra == unrelated
+                XCTAssertEqual(result.status, accepted ? 0 : 3, source + result.report)
+                XCTAssertEqual(result.report.contains("logs-minus-provider"), accepted, source)
+                XCTAssertFalse(result.report.contains("private-example"))
+            }
+        }
+    }
 }

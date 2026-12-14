@@ -363,6 +363,26 @@ actor TokenScanner {
     private let decoder = JSONDecoder()
 
     private let comparisonZone: TimeZone?
+    // The comparison is a single isolated scan. An undecodable usage row has no
+    // trustworthy day, so do not certify any totals from that scan.
+    private var invalidComparisonRow = false
+    private var comparisonEvents: [Int: (day: Int, tokens: TokenCount)] = [:]
+
+    // Only final response IDs and sequence numbers are immutable. Claude
+    // fragments can legitimately grow or move to an earlier day.
+    private func checkComparisonEvent(_ key: Int, _ tokens: TokenCount, at time: Int) {
+        guard comparisonZone != nil else { return }
+        let date = day(of: time)
+        if let previous = comparisonEvents[key] {
+            if previous.day != date || previous.tokens != tokens { rejectComparisonRow() }
+        } else {
+            comparisonEvents[key] = (date, tokens)
+        }
+    }
+
+    private func rejectComparisonRow() {
+        if comparisonZone != nil { invalidComparisonRow = true }
+    }
 
     init(_ cfg: Config.Tokens, comparisonZone: TimeZone? = nil) {
         self.comparisonZone = comparisonZone
@@ -410,7 +430,9 @@ actor TokenScanner {
             if !thorough, transcript.path.hasSuffix(".zst"), let old = retry[transcript.key],
                old.path == transcript.path, old.modified == transcript.modified, old.size == transcript.size { continue }
             let before = counted[today]?[transcript.agent]
+            invalidComparisonRow = false
             let result = autoreleasepool { read(transcript) }
+            if invalidComparisonRow { failed.insert(transcript.key) }
             if before != counted[today]?[transcript.agent] {
                 contributions[today, default: []].insert(transcript.key)
             }
@@ -868,18 +890,18 @@ actor TokenScanner {
     }
 
     private func countClaude(_ line: Data) {
-        guard let entry = try? decoder.decode(ClaudeLine.self, from: line), entry.type == "assistant",
-              let message = entry.message,
-              let usage = message.usage, message.model != "<synthetic>",
-              usage.input_tokens != nil || usage.output_tokens != nil ||
+        guard let entry = try? decoder.decode(ClaudeLine.self, from: line) else { return rejectComparisonRow() }
+        guard entry.type == "assistant", let message = entry.message,
+              let usage = message.usage, message.model != "<synthetic>" else { return }
+        guard usage.input_tokens != nil || usage.output_tokens != nil ||
                 usage.cache_read_input_tokens != nil || usage.cache_creation_input_tokens != nil,
               let time = entry.timestamp.flatMap(LocalDay.seconds(iso:))
-        else { return }
+        else { return rejectComparisonRow() }
         let counts = Reply(time: time, creditedDay: day(of: time), input: usage.input_tokens ?? 0,
                            cacheWrite: usage.cache_creation_input_tokens ?? 0,
                            cacheRead: usage.cache_read_input_tokens ?? 0, output: usage.output_tokens ?? 0)
         guard [counts.input, counts.cacheWrite, counts.cacheRead, counts.output].allSatisfy({ (0...Int.max / 4).contains($0) })
-        else { return }
+        else { return rejectComparisonRow() }
         // Message IDs remain stable when only some streamed rows include the request ID.
         // Keep each fallback in its own namespace. Do not retain provider identifiers.
         var hasher = Hasher()
@@ -960,11 +982,15 @@ actor TokenScanner {
     }
 
     private func countCodex(_ line: Data, _ place: inout Place, _ totals: inout [(TokenCount, Int)]) {
-        guard let entry = try? decoder.decode(CodexLine.self, from: line), let payload = entry.payload,
-              let time = entry.timestamp.flatMap(LocalDay.seconds(iso:))
-        else { return }
+        guard let entry = try? decoder.decode(CodexLine.self, from: line) else { return rejectComparisonRow() }
+        // Startup token_count events can carry only rate limits, without any usage.
+        guard entry.type == "token_usage_record" ||
+                (entry.payload?.type == "token_count" && entry.payload?.info?.total_token_usage != nil) else { return }
+        guard let payload = entry.payload, let time = entry.timestamp.flatMap(LocalDay.seconds(iso:))
+        else { return rejectComparisonRow() }
         if entry.type == "token_usage_record" {
-            guard let tokens = payload.usage?.tokens, tokens.total > 0 else { return }
+            guard let tokens = payload.usage?.tokens else { return rejectComparisonRow() }
+            guard tokens.total > 0 else { return }
             // A response record supersedes the entire rollout's cumulative fallback, even across
             // refreshes or read chunks. Never subtract a different rollout or a prior archive.
             if !place.codexRecords {
@@ -977,12 +1003,14 @@ actor TokenScanner {
             }
             if let id = payload.response_id, !id.isEmpty {
                 let key = ("codex:" + id).hashValue
+                checkComparisonEvent(key, tokens, at: time)
                 guard seen.insert(key).inserted else { return }
                 archiveInsertions?.append(key)
             }
             add(tokens, .codex, at: time)
-        } else if payload.type == "token_count", let total = payload.info?.total_token_usage?.tokens,
-                  time >= place.codexTime {
+        } else {
+            guard let total = payload.info?.total_token_usage?.tokens else { return rejectComparisonRow() }
+            guard time >= place.codexTime else { return }
             let before = place.codexTotal
             // A cache reclassification can decrease the uncached part without resetting the session.
             // Ignore regressions unless the provider explicitly reports a new zero baseline.
@@ -1110,20 +1138,22 @@ actor TokenScanner {
     /// One `model_completed` event: one model call. A parent session's `workflow_child_lifecycle` totals repeat its
     /// subagents' calls, which their own logs count, so they are left out.
     private func countMuse(_ line: Data) {
-        guard let entry = try? decoder.decode(MuseLine.self, from: line), entry.payload_type == "runtime.session",
-              let event = entry.payload?.event, event.kind == "model_completed", let usage = event.usage,
-              let recorded = entry.recorded_at
-        else { return }
+        guard let entry = try? decoder.decode(MuseLine.self, from: line) else { return rejectComparisonRow() }
+        guard entry.payload_type == "runtime.session", let event = entry.payload?.event,
+              event.kind == "model_completed", let usage = event.usage else { return }
+        guard let recorded = entry.recorded_at,
+              usage.input_tokens != nil || usage.output_tokens != nil || usage.cache_write_tokens != nil
+        else { return rejectComparisonRow() }
         let time = recorded >= 1_000_000_000_000_000 ? recorded / 1_000_000  // microseconds
             : recorded >= 1_000_000_000_000 ? recorded / 1000  // milliseconds
             : recorded
-        guard time >= 1_000_000_000 else { return }
+        guard time >= 1_000_000_000 else { return rejectComparisonRow() }
         // A malformed first copy must not consume the sequence of a later valid event.
         let input = usage.input_tokens ?? 0, output = usage.output_tokens ?? 0
         let cached = usage.cache_read_tokens ?? usage.cached_tokens ?? 0
         let written = usage.cache_write_tokens ?? 0
         guard [input, output, written].allSatisfy({ (0...Int.max / 4).contains($0) }),
-              (0...input).contains(cached) else { return }
+              (0...input).contains(cached) else { return rejectComparisonRow() }
         let tokens = TokenCount(input: input - cached + written, cached: cached, output: output)
         guard tokens.total > 0 else { return }
         if let session = entry.stream?.id, let sequence = entry.sequence {  // an event written twice counts once
@@ -1131,7 +1161,9 @@ actor TokenScanner {
             hasher.combine("muse")
             hasher.combine(session)
             hasher.combine(sequence)
-            guard seen.insert(hasher.finalize()).inserted else { return }
+            let key = hasher.finalize()
+            checkComparisonEvent(key, tokens, at: time)
+            guard seen.insert(key).inserted else { return }
         }
         add(tokens, .muse, at: time)
     }

@@ -291,7 +291,10 @@ unquoted UTF-8 rows from standard input and scans the selected tool's configured
 For Codex it excludes sibling homes. It makes no network requests and neither reads nor writes
 retained history. Each difference subtracts the supplied number from the readable local count.
 Exit codes are 0 for equal fields across all supplied days, 1 for a difference, 2 for invalid
-input and 3 if any day lacks evidence or a log could not be read. The command does not infer
+input and 3 if any day lacks evidence or a log could not be read. A malformed usage record
+can have an unknown date. The comparison withholds all daily matches and differences for
+that scan. It also withholds them when the same Codex response ID or Muse session sequence
+has conflicting counts or reporting days. Identical copies count once. The command does not infer
 zero from missing logs. It cannot detect a deleted transcript, identify the account behind a
 record, or validate an invoice. Do not compare account-wide totals against a subset of devices.
 
