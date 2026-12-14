@@ -25,19 +25,25 @@ stamp() {
 }
 
 # Pin automatic Mac reporting to the paired phone app. Keep local publisher settings out of Git.
+phone_bundle_id() {
+  id=${DESKDASH_PHONE_BUNDLE_ID:-}
+  config="$HOME/Library/Application Support/deskdash/phone-bundle-id"
+  if [ -z "$id" ] && [ -f "$config" ]; then
+    id=$(cat "$config") || return 1
+  fi
+  [ -n "$id" ] || return 0
+  case "$id" in
+    *[!A-Za-z0-9.-]*|.*|*..*) echo "Invalid phone bundle identifier" >&2; return 1 ;;
+    *.deskdash) printf '%s\n' "$id" ;;
+    *) echo "Expected a phone bundle identifier ending in .deskdash" >&2; return 1 ;;
+  esac
+}
+
 stamp_mac() {
   stamp "$1"
   (
-    id=${DESKDASH_PHONE_BUNDLE_ID:-}
-    config="$HOME/Library/Application Support/deskdash/phone-bundle-id"
-    if [ -z "$id" ] && [ -f "$config" ]; then
-      id=$(cat "$config")
-    fi
+    id=$(phone_bundle_id) || exit 1
     [ -n "$id" ] || exit 0
-    case "$id" in
-      *[!A-Za-z0-9.-]*|.*|*..*) echo "Invalid phone bundle identifier" >&2; exit 1 ;;
-      *.deskdash) plutil -replace DeskdashPhoneBundleID -string "$id" "$1" ;;
-      *) echo "Expected a phone bundle identifier ending in .deskdash" >&2; exit 1 ;;
-    esac
+    plutil -replace DeskdashPhoneBundleID -string "$id" "$1"
   )
 }

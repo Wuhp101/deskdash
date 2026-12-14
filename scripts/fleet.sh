@@ -1,5 +1,14 @@
 # Sourced by release-widget.sh --fleet. Only the owner runs this path. Nothing is installed here.
+pin_fleet_phone() {
+  DESKDASH_PHONE_BUNDLE_ID=$(phone_bundle_id) || return 1
+  [ -n "$DESKDASH_PHONE_BUNDLE_ID" ] || {
+    echo "Set the paired phone bundle ID before building private Mac updates." >&2
+    return 1
+  }
+}
+
 prepare_fleet() {
+  pin_fleet_phone
   [ "$(git branch --show-current)" = desktop-widget ] || { echo "Switch to desktop-widget first."; exit 1; }
   revision=$(git rev-parse HEAD)
   [ -z "$(git status --porcelain)" ] || { echo "Commit or move local changes before publishing."; exit 1; }
@@ -26,7 +35,7 @@ notarize() {
   fi
 }
 
-publish_fleet() {
+assemble_fleet() {
   dock="$dist/deskdash.app"
   agent="$dist/deskdash Updates.app"
   for bundle in "$dock" "$agent"; do
@@ -42,7 +51,11 @@ publish_fleet() {
   cp "$feeder/Contents/MacOS/deskdash" "$dock/Contents/MacOS/deskdash"
   mkdir -p "$dock/Contents/Resources/Words"
   cp -R Widget/Words/*.lproj "$dock/Contents/Resources/Words/"
-  team=$(codesign -dv --verbose=4 "$feeder" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+  if $preview_fleet; then
+    team=EXAMPLE123
+  else
+    team=$(codesign -dv --verbose=4 "$feeder" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+  fi
   printf '%s\n' "$team" | grep -Eq '^[A-Z0-9]{10}$' || exit 1
   meta="$agent/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string local.deskdash.updates "$meta"
@@ -55,7 +68,11 @@ publish_fleet() {
       Sources/deskdash/Words.swift Sources/deskdash/UpdateReceipt.swift -o "$work/$arch/updates"
   done
   lipo -create "$work/arm64/updates" "$work/x86_64/updates" -output "$agent/Contents/MacOS/updates"
-  codesign --force --timestamp --options runtime --sign "$identity" "$agent"
+  if $preview_fleet; then
+    codesign --force --options runtime --sign - "$agent"
+  else
+    codesign --force --timestamp --options runtime --sign "$identity" "$agent"
+  fi
   # Seal the update helper inside both outer bundles before signing them.
   for owner in "$dock" "$app"; do
     mkdir -p "$owner/Contents/Helpers"
@@ -64,6 +81,27 @@ publish_fleet() {
   sign "$identity" Widget/Feeder.entitlements "$dock"
   sign "$identity" Widget/Host.entitlements "$app"
   cp LICENSE THIRD-PARTY-NOTICES.md "$dist/"
+  verify_fleet_bundles
+}
+
+verify_fleet_bundles() {
+  for bundle in "$dock" "$app" "$feeder" "$appex" "$agent" \
+    "$dock/Contents/Helpers/deskdash Updates.app" "$app/Contents/Helpers/deskdash Updates.app"; do
+    meta="$bundle/Contents/Info.plist"
+    [ "$(plutil -extract DeskdashPhoneBundleID raw "$meta")" = "$DESKDASH_PHONE_BUNDLE_ID" ] || exit 1
+    [ "$(plutil -extract DeskdashRelease raw "$meta")" = "$build" ] || exit 1
+    binary=$(plutil -extract CFBundleExecutable raw "$meta")
+    case "$(lipo -archs "$bundle/Contents/MacOS/$binary")" in
+      "arm64 x86_64"|"x86_64 arm64") ;;
+      *) echo "Missing universal executable in $bundle" >&2; exit 1 ;;
+    esac
+    codesign --verify --deep --strict "$bundle"
+  done
+}
+
+publish_fleet() {
+  $preview_fleet && exit 2
+  assemble_fleet
   ditto -c -k --sequesterRsrc "$dist" "$work/apps.zip"
   notarize "$work/apps.zip" apps
   for bundle in "$app" "$dock" "$agent"; do

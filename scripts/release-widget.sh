@@ -4,6 +4,7 @@
 #
 #   scripts/release-widget.sh              the release: dist/deskdash-Widgets-<version>.zip and its .sha256
 #   scripts/release-widget.sh --check      only check that this Mac can sign and notarize; builds nothing
+#   scripts/release-widget.sh --preview-fleet   isolated ad hoc build with embedded updaters, never published
 #   scripts/release-widget.sh --unsigned   build and assemble only, signed ad hoc (or with
 #                                          $DESKDASH_WIDGET_SIGN_IDENTITY): to look at the bundle, never to hand out
 #
@@ -27,11 +28,13 @@ cd "$(dirname "$0")/.."
 . scripts/widget-sources.sh
 
 fleet=false
+preview_fleet=false
 unsigned=false
 check_only=false
 for arg in "$@"; do
   case $arg in
     --fleet) fleet=true ;;  # owner only, through Publish Updates.command
+    --preview-fleet) [ "$#" = 1 ] || exit 2; fleet=true; unsigned=true; preview_fleet=true ;;
     --unsigned) unsigned=true ;;
     --check) check_only=true ;;
     -h|--help) sed -n '2,/^set -eu/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; exit 0 ;;
@@ -45,7 +48,14 @@ build=$(field build)
 case $version in ''|*[!0-9.]*) echo "VERSION: version= must be like 1.2.3, not '$version'" >&2; exit 1 ;; esac
 case $build in ''|*[!0-9]*) echo "VERSION: build= must be a whole number, not '$build'" >&2; exit 1 ;; esac
 
-if $fleet; then
+if $preview_fleet; then
+  . scripts/fleet.sh
+  DESKDASH_PHONE_BUNDLE_ID=com.example.deskdash
+  pin_fleet_phone
+  mkdir -p .build
+  release_root=$(mktemp -d .build/fleet-preview.XXXXXXXX)
+  build=$(date +%Y%m%d%H%M%S)
+elif $fleet; then
   if $unsigned || $check_only; then exit 2; fi
   . scripts/fleet.sh
   prepare_fleet
@@ -129,8 +139,9 @@ for arch in $archs; do
   mkdir -p "$w/intents"
   echo "building for $arch"
   scratch=$work/swiftpm-$arch
-  if $fleet; then scratch=.build/fleet-swiftpm-$arch; fi
+  if $fleet && ! $preview_fleet; then scratch=.build/fleet-swiftpm-$arch; fi
   spm="swift build -c release --triple $arch-apple-macosx14.0 --scratch-path $scratch"
+  if $preview_fleet; then spm="$spm --jobs 2"; fi
   $spm
   cp "$($spm --show-bin-path)/deskdash" "$w/deskdash"  # where it lands differs between SwiftPM's build systems
   [ "$(lipo -archs "$w/deskdash")" = "$arch" ] || { echo "the feeder built for $arch is $(lipo -archs "$w/deskdash")" >&2; exit 1; }
@@ -201,6 +212,14 @@ sign() {  # identity, entitlements, path; a secure timestamp for a real identity
     codesign --force --timestamp --options runtime --sign "$1" --entitlements "$2" "$3"
   fi
 }
+if $preview_fleet; then
+  identity=-
+  sign - Widget/Feeder.entitlements "$feeder"
+  sign - Widget/Extension.entitlements "$appex"
+  assemble_fleet
+  echo "Verified private preview in $dist. Ad hoc only. Nothing installed or published."
+  exit 0
+fi
 if $unsigned; then
   stand_in=${DESKDASH_WIDGET_SIGN_IDENTITY:--}
   sign "$stand_in" Widget/Feeder.entitlements "$feeder"

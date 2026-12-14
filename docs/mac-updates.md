@@ -2,6 +2,25 @@
 
 Publish once from the development Mac. Private releases with an embedded updater enroll at the first start of the installed deskdash login service. This channel is for a single owner's Macs on one iCloud account. The separate public download does not join this channel. It never installs a missing dashboard, changes the service arguments or needs a Git checkout on the receiving Mac. The dock app stays in its existing directory alongside its settings.
 
+## Before publishing
+
+Set the [paired iPhone bundle identifier](iphone.md) on the publishing
+Mac using `DESKDASH_PHONE_BUNDLE_ID` or a single line in
+`~/Library/Application Support/deskdash/phone-bundle-id`. Use the main app ID,
+without a widget suffix or iCloud prefix. A private release requires this value
+and reads it once so a changed local setting cannot split the release between
+different containers. This does not check ownership of the container or the
+corresponding mobile build.
+
+Run `sh scripts/test-fleet-pairing.sh` for isolated configuration checks.
+Run `scripts/release-widget.sh --preview-fleet` on the build Mac to assemble
+the universal dashboard, Widgets, feeder, extension and updater copies inside
+a new directory under `.build`. This mode uses a fictional team and phone ID
+and ad hoc signatures. It checks the architecture slices, bundle signatures,
+release numbers and phone IDs without opening an app, contacting the private
+channel or submitting anything to Apple. Do not install or distribute this
+preview. It cannot validate Developer ID trust, notarization or migration.
+
 ## Publish
 
 1. On one designated release Mac, set up the Developer ID Application identity and the notarytool profile described in [releasing.md](releasing.md). Only the owner signs, submits to Apple and publishes. Use a private iCloud Drive shared by the same Apple Account on the Macs. Do not share the updates folder with other people.
