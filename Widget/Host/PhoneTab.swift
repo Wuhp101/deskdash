@@ -176,7 +176,9 @@ struct PhoneTab: View {
             }
             .disabled(!store.settings.turns)
             Toggle(t("Keep the screen on"), isOn: binding(\.keepAwake))
-            Toggle(t("A sound when a session needs you"), isOn: binding(\.sound))
+            Toggle(Words.t("Waiting alerts"), isOn: binding(\.waitingAlerts))
+            Toggle(Words.t("Plan limit alerts"), isOn: binding(\.planAlerts))
+            Toggle(Words.t("Alert sounds outside night hours"), isOn: binding(\.sound))
             Toggle(t("Dim at night"), isOn: Binding(get: { !store.settings.night.isEmpty },
                                                     set: { on in change { $0.night = on ? quietOrDefault : "" } }))
             if let (from, to) = PhoneSettings.window(store.settings.night) {

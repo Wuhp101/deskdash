@@ -102,6 +102,7 @@ final class PhoneModel: ObservableObject {
     private var timer: Timer?
     private var waits = WaitingTracker()
     private var meterAlerts = MeterAlertTracker()
+    private var boardAlerts = BoardAlertTracker()
     private var lastRead = Date.distantPast
     private var lastTurn = Date()
     private var lastWidgetPresence: [String] = []
@@ -245,20 +246,23 @@ final class PhoneModel: ObservableObject {
     /// on, a short sound plays. What was already so when the app opened calls nothing.
     func callForAttention(_ s: PhoneSnapshot) {
         let now = Date()
-        let waiting = waits.observe(s.shown(at: now), at: now)
-        let tight = meterAlerts.observe(s.meters, at: now)
-        guard inspected == nil, !paused, !showSettings, waiting || tight else { return }
-        let kind: Alert.Kind = waiting ? .waiting : .limit
+        let waiting = waits.observe(s.shown(at: now), at: now) && settings.waitingAlerts
+        let tight = meterAlerts.observe(s.meters, at: now) && settings.planAlerts
+        let crossings = boardAlerts.observe(s.macs, settings: settings, at: now)
+        guard inspected == nil, !paused, !showSettings, UIApplication.shared.applicationState == .active,
+              waiting || tight || !crossings.isEmpty else { return }
+        let kind: Alert.Kind = waiting ? .waiting : tight ? .limit : .board
         alert = Alert(kind: kind, until: now.addingTimeInterval(20))
-        if let i = pages.firstIndex(of: kind == .waiting ? .agents : .limits) {
+        let destination: DisplayPage = kind == .waiting ? .agents : kind == .limit ? .limits : .board
+        if let i = pages.firstIndex(of: destination) {
             page = i
             lastTurn = now.addingTimeInterval(45)
         }
-        if settings.sound { AudioServicesPlaySystemSound(kind == .waiting ? 1007 : 1013) }
+        if settings.sound && !settings.isNight(at: now) { AudioServicesPlaySystemSound(kind == .waiting ? 1007 : 1013) }
     }
 
     struct Alert: Equatable {
-        enum Kind { case waiting, limit }
+        enum Kind { case waiting, limit, board }
         var kind: Kind
         var until: Date
         var color: Color { kind == .waiting ? Tint.waiting : Tint.down }
@@ -325,6 +329,7 @@ enum DisplayPage: Hashable {
 // MARK: views
 
 struct RootView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: PhoneModel
     @Environment(\.scenePhase) private var phase
 
@@ -341,8 +346,8 @@ struct RootView: View {
                     Color(red: 1, green: 0.16, blue: 0.1).blendMode(.multiply).ignoresSafeArea().allowsHitTesting(false)
                     Color.black.opacity(0.35).ignoresSafeArea().allowsHitTesting(false)
                 }
-                if let alert = model.alert, Int(model.now.timeIntervalSince1970) % 2 == 0 {
-                    RoundedRectangle(cornerRadius: 44).strokeBorder(alert.color, lineWidth: 8)
+                if let alert = model.alert, reduceMotion || Int(model.now.timeIntervalSince1970) % 2 == 0 {
+                    RoundedRectangle(cornerRadius: 44).strokeBorder(alert.color.opacity(reduceMotion ? 0.55 : 1), lineWidth: reduceMotion ? 4 : 8)
                         .ignoresSafeArea().allowsHitTesting(false)
                 }
             } else {
@@ -734,7 +739,9 @@ struct SettingsView: View {
                 }
             }
             Toggle(Words.t("Keep the screen on"), isOn: model.binding(\.keepAwake))
-            Toggle(Words.t("A sound when a session needs you"), isOn: model.binding(\.sound))
+            Toggle(Words.t("Waiting alerts"), isOn: model.binding(\.waitingAlerts))
+            Toggle(Words.t("Plan limit alerts"), isOn: model.binding(\.planAlerts))
+            Toggle(Words.t("Alert sounds outside night hours"), isOn: model.binding(\.sound))
             Toggle(Words.t("Dim at night"), isOn: Binding(get: { !model.settings.night.isEmpty },
                                                           set: { on in model.change { $0.night = on ? "22:00-07:00" : "" } }))
             if let (from, to) = PhoneSettings.window(model.settings.night) {

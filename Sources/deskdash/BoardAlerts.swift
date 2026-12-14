@@ -1,0 +1,111 @@
+import Foundation
+
+extension ReportCard {
+    /// Percent of capacity, Celsius, or tokens today. Zero disables the rule.
+    var thresholds: [Int] {
+        switch self {
+        case .cpu, .gpu, .memory, .storage: [50, 60, 70, 75, 80, 85, 90, 95, 99]
+        case .temperature: [50, 60, 70, 75, 80, 85, 90, 95, 100]
+        case .battery: [5, 10, 15, 20, 25, 30, 40, 50]
+        case .tokens: [10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 50_000_000, 100_000_000]
+        default: []
+        }
+    }
+
+    func thresholdText(_ limit: Int) -> String {
+        guard thresholds.contains(limit) else { return Words.t("Off") }
+        let unit = self == .temperature ? " °C" : self == .tokens ? "" : "%"
+        return (self == .battery ? "≤ " : "≥ ") + limit.formatted(.number.locale(Words.locale)) + unit
+    }
+
+    func share(_ mac: RemoteStatus, at now: Date) -> Double? {
+        guard !mac.offline(at: now) else { return nil }
+        let raw: Double?
+        switch self {
+        case .cpu: raw = mac.system?.cpu
+        case .gpu: raw = mac.system?.gpu
+        case .memory: raw = mac.system?.reportedMemory
+        case .battery: raw = mac.battery?.level
+        case .storage:
+            guard let disk = mac.system?.volumes.first(where: { $0.isInternal }),
+                  disk.total > 0, disk.free >= 0, disk.free <= disk.total else { return nil }
+            raw = disk.used
+        default: return nil
+        }
+        guard let raw, (0...1).contains(raw) else { return nil }
+        return raw
+    }
+
+    func measured(_ mac: RemoteStatus, at now: Date) -> Double? {
+        guard !mac.offline(at: now) else { return nil }
+        switch self {
+        case .temperature:
+            guard let value = mac.system?.temperature, (0...150).contains(value) else { return nil }
+            return value
+        case .tokens:
+            guard let tokens = mac.currentTokens(at: now), tokens.dayStart != nil else { return nil }
+            return Double(tokens.today)
+        default: return share(mac, at: now).map { ($0 * 100).rounded() }
+        }
+    }
+
+    func exceeds(_ value: Double, limit: Int) -> Bool {
+        self == .battery ? value <= Double(limit) : value >= Double(limit)
+    }
+}
+
+extension PhoneSettings {
+    subscript(limit card: ReportCard) -> Int {
+        get { boardLimits[card.rawValue] ?? 0 }
+        set { boardLimits[card.rawValue] = card.thresholds.contains(newValue) ? newValue : nil }
+    }
+
+    func warning(_ card: ReportCard, mac: RemoteStatus?, at now: Date) -> Bool {
+        let limit = self[limit: card]
+        guard boardEnabled, boardCards.contains(card), limit > 0, let mac,
+              let value = card.measured(mac, at: now) else { return false }
+        return card.exceeds(value, limit: limit)
+    }
+}
+
+/// Alerts follow observed transitions on one device. New devices and changed rules establish
+/// baselines. Gaps are not recovery, and a repeated or older sample cannot rearm a warning.
+struct BoardAlertTracker {
+    private struct Observation {
+        var limit: Int
+        var written: Date
+        var active: Bool
+        var day: Date?
+    }
+
+    private var source: String?
+    private var previous: [ReportCard: Observation] = [:]
+
+    mutating func observe(_ macs: [RemoteStatus], settings: PhoneSettings, at now: Date) -> [ReportCard] {
+        guard settings.boardEnabled else { self = Self(); return [] }
+        let enabled = settings.boardCards.filter { settings[limit: $0] > 0 }
+        previous = previous.filter { enabled.contains($0.key) && settings[limit: $0.key] == $0.value.limit }
+        guard let mac = settings.boardMac(in: macs, at: now) else { return [] }
+        if source != mac.id {
+            previous.removeAll()
+            source = mac.id
+        }
+        var fired: [ReportCard] = []
+        for card in enabled {
+            let limit = settings[limit: card]
+            let old = previous[card]
+            if let old, mac.written <= old.written { continue }
+            guard let value = card.measured(mac, at: now) else { continue }
+            let day = card == .tokens ? mac.tokens?.dayStart : nil
+            let exceeded = card.exceeds(value, limit: limit)
+            let newDay = old?.day != day
+            if let old, exceeded, !old.active || newDay { fired.append(card) }
+            // Require three points of recovery for fluctuating gauges. A revised token count
+            // within the same day never triggers a second daily alert.
+            let retained = old?.active == true && !newDay && (card == .tokens ||
+                (card == .battery ? value < Double(limit + 3) : value > Double(limit - 3)))
+            previous[card] = Observation(limit: limit, written: mac.written, active: exceeded || retained, day: day)
+        }
+        return fired
+    }
+}

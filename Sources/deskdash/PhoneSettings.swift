@@ -33,6 +33,9 @@ struct PhoneSettings: Codable, Equatable, Sendable {
     /// "HH:MM-HH:MM": the hours the display dims, red, as StandBy does at night; "" never.
     var night = ""
     var boardEnabled = false
+    var boardLimits: [String: Int] = [:]
+    var waitingAlerts = true
+    var planAlerts = true
     var boardSource = ""
     var boardCards = ReportCard.standard
     var portraitColumns = 2
@@ -201,6 +204,11 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         merge("hidden", \.hidden)
         merge("language", \.language)
         merge("night", \.night)
+        merge("waitingAlerts", \.waitingAlerts, legacy: false)
+        merge("planAlerts", \.planAlerts, legacy: false)
+        for card in ReportCard.allCases where !card.thresholds.isEmpty {
+            merge("limit." + card.rawValue, \.[limit: card], legacy: false)
+        }
         merge("boardEnabled", \.boardEnabled, legacy: false)
         merge("boardSource", \.boardSource, legacy: false)
         merge("boardCards", \.boardCards, legacy: false)
@@ -238,6 +246,12 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         language = get(.language, d.language)
         night = get(.night, d.night)
         boardEnabled = get(.boardEnabled, d.boardEnabled)
+        waitingAlerts = get(.waitingAlerts, d.waitingAlerts)
+        planAlerts = get(.planAlerts, d.planAlerts)
+        let limits = get(.boardLimits, d.boardLimits)
+        for card in ReportCard.allCases {
+            if let value = limits[card.rawValue] { self[limit: card] = value }
+        }
         boardSource = get(.boardSource, d.boardSource)
         portraitColumns = min(2, max(1, get(.portraitColumns, d.portraitColumns)))
         landscapeColumns = min(3, max(1, get(.landscapeColumns, d.landscapeColumns)))

@@ -572,7 +572,6 @@
 "Today" = "今日";
 "7 days" = "7 日間";
 "No tokens yet today: the last 7 days by agent." = "今日はまだ使用量がありません：7 日間のエージェント別です。";
-"A sound when a session needs you" = "セッションが待っているときに音を鳴らす";
 "Today, by Mac" = "今日の Mac 別";
 "7 days, by Mac" = "7 日間の Mac 別";
 "Every Mac" = "すべての Mac";
@@ -751,3 +750,10 @@
 "View my board" = "マイボードを表示";
 "All Macs · %d waiting" = "全 Mac · %d 件待機中";
 "Clock mismatch" = "時計のずれ";
+"Waiting alerts" = "対応待ちの通知";
+"Plan limit alerts" = "プラン残量の通知";
+"Alert sounds outside night hours" = "夜間以外は通知音を鳴らす";
+"Card alerts" = "カードの通知";
+"Alert threshold for %@" = "%@の通知しきい値";
+"Alert · %@" = "通知 · %@";
+"While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "ボードが有効でアプリを開いている間、しきい値に達したカードを強調します。バッテリーは指定値以下で通知します。";

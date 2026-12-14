@@ -562,7 +562,6 @@
 "Today" = "Today";
 "7 days" = "7 days";
 "No tokens yet today: the last 7 days by agent." = "No tokens yet today: the last 7 days by agent.";
-"A sound when a session needs you" = "A sound when a session needs you";
 "Today, by Mac" = "Today, by Mac";
 "7 days, by Mac" = "7 days, by Mac";
 "Every Mac" = "Every Mac";
@@ -741,3 +740,10 @@
 "View my board" = "View my board";
 "All Macs · %d waiting" = "All Macs · %d waiting";
 "Clock mismatch" = "Clock mismatch";
+"Waiting alerts" = "Waiting alerts";
+"Plan limit alerts" = "Plan limit alerts";
+"Alert sounds outside night hours" = "Alert sounds outside night hours";
+"Card alerts" = "Card alerts";
+"Alert threshold for %@" = "Alert threshold for %@";
+"Alert · %@" = "Alert · %@";
+"While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit.";

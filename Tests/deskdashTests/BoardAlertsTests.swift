@@ -1,0 +1,75 @@
+import Foundation
+import XCTest
+@testable import deskdash
+
+final class BoardAlertsTests: XCTestCase {
+    private let start = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000)) + 3600
+
+    func testCrossingsAndRecovery() {
+        var settings = PhoneSettings()
+        settings.boardEnabled = true
+        settings.boardCards = [.battery]
+        settings[limit: .battery] = 20
+        var tracker = BoardAlertTracker()
+        func sample(_ seconds: Double, _ level: Double, _ id: String = "lab") -> RemoteStatus {
+            RemoteStatus(id: id, name: "Lab", written: start + seconds,
+                         battery: .init(level: level, charging: false, onPower: false, minutesLeft: nil, lowPower: false))
+        }
+        let rows: [(Double, Double, Double, Bool)] = [
+            (0, 0, 0.3, false), (1, 1, 0.2, true), (1, 2, 0.2, false),
+            (0, 3, 0.5, false), (4, 4, 0.18, false), (5, 5, 0.22, false),
+            (6, 6, 0.2, false), (7, 400, 0.9, false), (401, 401, 0.1, false),
+            (402, 402, 1.3, false), (403, 403, 0.19, false), (404, 404, 0.23, false),
+            (405, 405, 0.19, true)
+        ]
+        for (written, read, level, fire) in rows {
+            XCTAssertEqual(tracker.observe([sample(written, level)], settings: settings, at: start + read),
+                           fire ? [.battery] : [], "at \(read)")
+        }
+        for (index, id) in ["lab", "other", "other", "other"].enumerated() {
+            let t = Double(index + 410)
+            if index == 3 { settings[limit: .battery] = 40 }
+            let mac = sample(t, [0.6, 0.1, 0.3, 0.3][index], id)
+            XCTAssertEqual(tracker.observe([mac], settings: settings, at: start + t), [])
+        }
+        XCTAssertTrue(settings.warning(.battery, mac: sample(414, 0.3), at: start + 414))
+        settings.boardEnabled = false
+        XCTAssertFalse(settings.warning(.battery, mac: sample(414, 0.3), at: start + 414))
+        XCTAssertEqual(tracker.observe([sample(414, 0.3)], settings: settings, at: start + 414), [])
+    }
+
+    func testDailyUsageNeedsVerifiedWindow() {
+        var settings = PhoneSettings()
+        settings.boardEnabled = true
+        settings.boardCards = [.tokens]
+        settings[limit: .tokens] = 10_000
+        var tracker = BoardAlertTracker()
+        for (seconds, total, stamped, fire) in [(0, 42, true, false), (60, 11000, false, false),
+            (120, 10000, true, true), (180, 9900, true, false), (240, 10100, true, false),
+            (86400, 12000, true, true)] {
+            let now = start + Double(seconds)
+            var usage = RemoteStatus.Tokens(today: total, week: total, byAgent: [:], weekByAgent: [:])
+            if stamped { usage.stamp(at: now) }
+            let mac = RemoteStatus(id: "lab", name: "Lab", written: now, tokens: usage)
+            XCTAssertEqual(tracker.observe([mac], settings: settings, at: now), fire ? [.tokens] : [], "at \(seconds)")
+        }
+    }
+
+    func testIndependentEditsAndReset() throws {
+        let base = PhoneSettings()
+        let a = base.editing(by: "a", at: start) { $0[limit: .cpu] = 80; $0.waitingAlerts = false }
+        let b = base.editing(by: "b", at: start) { $0[limit: .battery] = 15; $0.planAlerts = false }
+        var both = try XCTUnwrap(PhoneSettings.newer(a, b))
+        XCTAssertEqual(both, PhoneSettings.newer(b, a))
+        XCTAssertFalse(both.planAlerts)
+        XCTAssertFalse(both.waitingAlerts)
+        XCTAssertEqual(both[limit: .cpu], 80)
+        XCTAssertEqual(both[limit: .battery], 15)
+        let reset = both.editing(by: "a", at: start + 1) { $0[limit: .cpu] = 0 }
+        XCTAssertEqual(PhoneSettings.newer(both, reset)?[limit: .cpu], 0)
+        let (encoder, decoder) = PhoneSettings.coder()
+        both.boardLimits["unknown"] = 90
+        both.boardLimits[ReportCard.memory.rawValue] = -1
+        XCTAssertEqual(try decoder.decode(PhoneSettings.self, from: encoder.encode(both)), PhoneSettings.newer(a, b))
+    }
+}

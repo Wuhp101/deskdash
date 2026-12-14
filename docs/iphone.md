@@ -225,3 +225,14 @@ For the iCloud folder (nothing to choose), the App IDs need an iCloud container,
 on the developer website, Identifiers › iCloud Containers › + `iCloud.BUNDLE_ID`, then on both App IDs tick iCloud,
 press Configure (or Edit) and tick that container. The script then sees it in the new profiles and signs with it; the
 old profiles turn invalid when the App IDs change, and it makes new ones. An ad hoc profile lasts a year: run the script again to renew it.
+
+### Foreground alerts
+
+Choose a threshold beside each gauge or today's token count on either device. Each rule starts off
+and syncs independently. Percentages use the displayed whole percent. Battery alerts count down,
+other limits count up. The first valid sample for a source or changed rule sets a silent baseline.
+An active gauge rearms after three points of recovery. Daily usage requires a verified reporting
+window and alerts at most once per observed day for an unchanged source and rule. Replayed,
+stale or missing samples cannot rearm alerts. The highlight reflects the latest value even when
+the chime is suppressed. Waiting and plan alerts have independent switches. These are in-app
+alerts on iPhone, with no push delivery. Night hours suppress sound.

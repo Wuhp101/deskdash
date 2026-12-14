@@ -565,7 +565,6 @@
 "Today" = "今天";
 "7 days" = "7 天";
 "No tokens yet today: the last 7 days by agent." = "今天還沒有用量：以下是 7 天內各工具的用量。";
-"A sound when a session needs you" = "有工作等你時響一聲";
 "Today, by Mac" = "今天各台 Mac";
 "7 days, by Mac" = "7 天各台 Mac";
 "Every Mac" = "所有 Mac";
@@ -744,3 +743,10 @@
 "View my board" = "查看我的看板";
 "All Macs · %d waiting" = "全部 Mac · %d 個等你";
 "Clock mismatch" = "時鐘不同步";
+"Waiting alerts" = "等待處理提醒";
+"Plan limit alerts" = "方案額度提醒";
+"Alert sounds outside night hours" = "夜間時段以外播放提示音";
+"Card alerts" = "卡片提醒";
+"Alert threshold for %@" = "%@的提醒門檻";
+"Alert · %@" = "提醒 · %@";
+"While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "啟用看板後，App 開啟時達到門檻會標示該卡片。電池電量降到指定值時提醒。";

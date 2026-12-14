@@ -193,6 +193,7 @@ struct ReportBoardControls: View {
         }
 
         Section {
+            Text(Words.t("Card alerts")).font(.headline)
             Menu(Words.t("Replace cards")) {
                 ForEach(BoardPreset.allCases.filter { $0 != .finance }, id: \.self) { value in
                     Button(value == .tracking ? Words.t("Blank board") : value.title) {
@@ -205,6 +206,15 @@ struct ReportBoardControls: View {
                 HStack {
                     Text(card.title)
                     Spacer()
+                    if !card.thresholds.isEmpty {
+                        Picker(Words.t("Alert threshold for %@", card.title), selection: field(\.[limit: card])) {
+                            Text(Words.t("Off")).tag(0)
+                            ForEach(card.thresholds, id: \.self) { limit in
+                                Text(card.thresholdText(limit)).tag(limit)
+                            }
+                        }.labelsHidden().fixedSize()
+                            .accessibilityLabel(Words.t("Alert threshold for %@", card.title))
+                    }
                     Menu {
                         Button(Words.t("Move up")) { move(card, -1) }.disabled(settings.boardCards.first == card)
                         Button(Words.t("Move down")) { move(card, 1) }.disabled(settings.boardCards.last == card)
@@ -224,7 +234,10 @@ struct ReportBoardControls: View {
                 }
             }.disabled(settings.boardCards.count == ReportCard.allCases.count)
         } footer: {
-            Text(Words.t("An empty board is skipped. Automatic selects a Mac with a recent report when possible."))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Words.t("An empty board is skipped. Automatic selects a Mac with a recent report when possible."))
+                Text(Words.t("While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit."))
+            }
         }
     }
 
