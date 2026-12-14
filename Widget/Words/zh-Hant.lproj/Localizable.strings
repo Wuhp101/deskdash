@@ -661,3 +661,8 @@
 "Relayed report" = "其他 Mac 代轉";
 "Delivery unknown" = "傳送方式未知";
 "First read %@" = "本機首次讀取 %@";
+"System readings and battery" = "系統數值與電池";
+"AI session counts" = "AI 工作數量";
+"Token totals by tool" = "各工具的 Token 統計";
+"Built-in plan limits" = "內建方案額度";
+"Custom meter labels and values" = "自訂用量的名稱與數值";

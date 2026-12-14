@@ -247,7 +247,7 @@ struct Config: Codable, Equatable, Sendable {
     /// and the others' read from it for the desktop widgets.
     struct Share: Codable, Equatable, Sendable {
         /// The shared folder: iCloud Drive's "~/Library/Mobile Documents/com~apple~CloudDocs/deskdash", a Dropbox or
-        /// Syncthing folder, a NAS share. "" shares nothing and reads nothing.
+        /// Syncthing folder, a NAS share. "" uses only the automatic iCloud folder when available.
         var folder = ""
         /// What the other Macs call this one; "" is the computer's name.
         var name = ""
@@ -256,6 +256,11 @@ struct Config: Codable, Equatable, Sendable {
         /// Name the sessions and their projects too; otherwise only how many are in each state. A session's title can
         /// say what someone is working on.
         var sessionNames = false
+        var systemMetrics = true
+        var activity = true
+        var usage = true
+        var allowances = true
+        var customMeters = false
     }
 }
 
@@ -481,6 +486,11 @@ extension Config.Share {
         name = try c.get(.name, d.name)
         publish = try c.get(.publish, d.publish)
         sessionNames = try c.get(.sessionNames, d.sessionNames)
+        systemMetrics = try c.get(.systemMetrics, d.systemMetrics)
+        activity = try c.get(.activity, d.activity)
+        usage = try c.get(.usage, d.usage)
+        allowances = try c.get(.allowances, d.allowances)
+        customMeters = try c.get(.customMeters, d.customMeters)
     }
 }
 

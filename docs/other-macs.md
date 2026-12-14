@@ -7,6 +7,20 @@ sync already shares between your Macs: iCloud Drive, Dropbox, Syncthing, or a sh
 
 What the file holds, and where it goes, is in [privacy.md](privacy.md#other-macs-the-shared-folder).
 
+
+## Choose what this Mac shares
+
+In Other Macs, use the controls for this Mac. System and battery readings (`share.systemMetrics`),
+session counts (`share.activity`), plan limits (`share.allowances`) and token totals (`share.usage`)
+start enabled. Titles and projects need both activity and `share.sessionNames`. Custom meters
+(`share.customMeters`) start disabled even on upgrade. Their labels and IDs can reveal filenames.
+These choices apply to this Mac's reports in both destinations. Device ID, display name, build and
+timing remain visible while publishing is on. Set a neutral display name if needed.
+
+Relayed reports keep the originating Mac's categories. Both paths strip process and volume names,
+session details, local meter paths and receiver timestamps. Turning off `share.publish` also stops
+this Mac from relaying. Older copies can remain on receivers.
+
 ## Two Macs with deskdash Widgets
 
 On each Mac:

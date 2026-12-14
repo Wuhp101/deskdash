@@ -668,3 +668,8 @@
 "Relayed report" = "別の Mac 経由";
 "Delivery unknown" = "送信経路不明";
 "First read %@" = "この端末での初回読取 %@";
+"System readings and battery" = "システム情報とバッテリー";
+"AI session counts" = "AI セッション数";
+"Token totals by tool" = "ツール別のトークン集計";
+"Built-in plan limits" = "内蔵のプラン利用枠";
+"Custom meter labels and values" = "カスタムメーターの名前と値";

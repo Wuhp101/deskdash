@@ -113,7 +113,13 @@ struct MacsTab: View {
                 TextField(t("Name"), text: model.binding("share", "name", ""), prompt: Text(Self.computerName))
                 Toggle(t("Write this Mac's status into the folder"),
                        isOn: model.binding("share", "publish", true))
+                Toggle(Words.t("System readings and battery"), isOn: model.binding("share", "systemMetrics", true))
+                Toggle(Words.t("AI session counts"), isOn: model.binding("share", "activity", true))
+                Toggle(Words.t("Token totals by tool"), isOn: model.binding("share", "usage", true))
+                Toggle(Words.t("Built-in plan limits"), isOn: model.binding("share", "allowances", true))
+                Toggle(Words.t("Custom meter labels and values"), isOn: model.binding("share", "customMeters", false))
                 Toggle(t("Include session names"), isOn: model.binding("share", "sessionNames", false))
+                    .disabled(!(model.config.value("share", "activity") as? Bool ?? true))
                 Note(t("Off, the other Macs see only how many sessions need you or are working. A session's title and its "
                        + "project's name can say what you are working on, and the file goes wherever the folder syncs."))
             }

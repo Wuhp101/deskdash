@@ -130,14 +130,13 @@ The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, 
   (never the serial number or the UUID itself);
 - the Mac's name: `share.name`, or the computer's name as Sharing settings give it;
 - when it was written, and how often it writes;
-- CPU, GPU, temperature, memory, swap, network and disk rates, the load, the volumes' names, sizes and free space,
+- CPU, GPU, temperature, memory, swap, network and disk rates, the load, volume sizes and free space,
   and the last 10 minutes of CPU, memory, temperature and disk rates. **Not** the busiest processes' names;
 - the battery's level and state, on a laptop;
 - how many agent sessions need you, are working, are done and are idle. Their names and projects only with
   `share.sessionNames` (off by default: a session's title can say what you are working on);
 - tokens counted today and in the last 7 days, by agent (counts only);
-- the meters this Mac shows (Claude's and Codex's plan windows, and your meter files' values), with when each was
-  reported;
+- plan windows and report times. Custom meters require opt-in, including after an upgrade;
 - build information and whether the report was direct or relayed, when available.
 
 What it reads: the other `.json` files in the folder, each at most 256 KB; a file that is only an iCloud placeholder is
@@ -147,7 +146,8 @@ dock screen's app writes the same file when `share.folder` is set, and reads not
 
 macOS asks once before a program may read iCloud Drive: the settings app and the feeder each ask for themselves.
 
-Turn it off: "Stop sharing" in the Macs tab, or `"share": { "folder": "" }`; then delete this Mac's file from the folder.
+Set `share.publish` to false to stop publishing. Clearing `share.folder` alone leaves automatic iCloud sharing on.
+Changes apply when the next report replaces the file. They cannot recall copies on other devices.
 
 ## Removing every trace
 

@@ -72,6 +72,23 @@ struct PublicationSchedule {
     }
 }
 
+extension Config.Share {
+    /// Apply the publishing choices to this Mac before removing local source metadata.
+    func outgoing(_ input: RemoteStatus) -> RemoteStatus {
+        var result = input
+        if !systemMetrics {
+            result.system = nil
+            result.battery = nil
+        }
+        if !activity { result.agents = nil }
+        if !activity || !sessionNames { result.sessions = nil }
+        if !usage { result.tokens = nil }
+        let permitted = input.meters?.all.filter { $0.source == nil ? allowances : customMeters } ?? []
+        result.meters = permitted.isEmpty ? nil : MeterList(permitted)
+        return result.sanitized()
+    }
+}
+
 /// Writes this Mac's `RemoteStatus` into `share.folder`: atomically, only when something changed (or when the last
 /// write is three minutes old, so the others do not take this Mac for offline), and at most once a minute, or once in
 /// five minutes while `slow` (on battery, or nobody looking: the feeder keeps publishing then, since a Mac nobody looks
@@ -202,8 +219,7 @@ final class SharePublisher {
     /// What this Mac tells the others now.
     func build(_ now: Date = Date()) -> RemoteStatus {
         let cfg = dash.config.share
-        var system = WidgetExporter.system(dash)
-        system?.top = []  // the busiest processes' names stay on this Mac
+        let system = cfg.systemMetrics ? WidgetExporter.system(dash) : nil
         var counts = RemoteStatus.Agents()
         for s in dash.sessions {
             switch s.state {
@@ -214,12 +230,12 @@ final class SharePublisher {
             case .failed, .cancelled, .interrupted, .replyEnded, .unknown: counts.other += 1
             }
         }
-        let sessions: [WidgetFeed.Session]? = cfg.sessionNames ? dash.sessions.map {
+        let sessions: [WidgetFeed.Session]? = cfg.activity && cfg.sessionNames ? dash.sessions.map {
             .init(kind: $0.kind.rawValue, name: $0.name, project: $0.project, state: "\($0.state)", since: $0.since,
                   detail: nil)
         } : nil
         var tokens: RemoteStatus.Tokens?
-        if let history = dash.tokens {
+        if cfg.usage, let history = dash.tokens {
             let today = LocalDay.of(now)
             let week = history.sum(today - 6...today)
             tokens = .init(today: history.on(today).total, week: week.total,
@@ -227,10 +243,11 @@ final class SharePublisher {
                            weekByAgent: week.agents.mapValues(\.total).filter { $0.value > 0 })
         }
         let builtIn = dash.limits.flatMap { $0.meters(dash.config.limits) }
-        let meters = builtIn + meterFiles.read(after: Set(builtIn.map(\.id)))
-        return RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every, system: system,
-                            battery: battery, agents: counts, sessions: sessions, tokens: tokens,
-                            meters: meters.isEmpty ? nil : meters, build: .current)
+        let custom = cfg.customMeters ? meterFiles.read(after: Set(builtIn.map(\.id))) : []
+        let status = RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every,
+                                  system: system, battery: battery, agents: counts, sessions: sessions, tokens: tokens,
+                                  meters: builtIn + custom, build: .current)
+        return cfg.outgoing(status)
     }
 
     /// `share.name`, else the computer's name as System Settings → General → Sharing gives it.
@@ -370,7 +387,11 @@ enum ShareReport {
         let kept = RemoteFolder.ownID() != nil
         lines.append("machine id: \(status.id)" + (kept ? " (\(MachineID.path))" : " (derived; kept in \(MachineID.path) on the first publish)"))
         if cfg.folder.isEmpty {
-            lines.append("share.folder is \"\": nothing is published or read. Set it in deskdash Widgets → Macs, or in the config.")
+            if RemoteFolder.phoneFolder != nil {
+                lines.append(cfg.publish ? "Publishing to the automatic iCloud folder." : "Publishing is off.")
+            } else {
+                lines.append("No shared folder is available.")
+            }
         } else {
             let folder = URL(fileURLWithPath: RemoteFolder.expand(cfg.folder), isDirectory: true)
             lines.append("folder: \(folder.path)")

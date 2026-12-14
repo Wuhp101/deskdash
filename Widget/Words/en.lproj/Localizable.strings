@@ -658,3 +658,8 @@
 "Relayed report" = "Relayed report";
 "Delivery unknown" = "Delivery unknown";
 "First read %@" = "First read %@";
+"System readings and battery" = "System readings and battery";
+"AI session counts" = "AI session counts";
+"Token totals by tool" = "Token totals by tool";
+"Built-in plan limits" = "Built-in plan limits";
+"Custom meter labels and values" = "Custom meter labels and values";

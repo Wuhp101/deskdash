@@ -47,10 +47,24 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     /// It cannot establish when the network delivered the file.
     var observedAt: Date?
 
-    func encodedReport(delivery: PhoneDelivery?) throws -> Data {
+    /// These fields are local even when a previous release or another device supplies the report.
+    func sanitized() -> RemoteStatus {
         var report = self
-        report.phoneDelivery = delivery
         report.observedAt = nil
+        report.system?.top = []
+        if let volumes = system?.volumes {
+            report.system?.volumes = volumes.map { volume in
+                var clean = volume
+                clean.name = ""
+                clean.others = []
+                return clean
+            }
+        }
+        report.sessions = sessions?.map { session in
+            var clean = session
+            clean.detail = nil
+            return clean
+        }
         if let meters {
             report.meters = MeterList(meters.all.map { meter in
                 var shared = meter
@@ -59,6 +73,12 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
                 return shared
             })
         }
+        return report
+    }
+
+    func encodedReport(delivery: PhoneDelivery?) throws -> Data {
+        var report = sanitized()
+        report.phoneDelivery = delivery
         return try Self.coder().0.encode(report)
     }
 
