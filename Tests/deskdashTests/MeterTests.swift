@@ -537,3 +537,44 @@ final class FeedCompatibilityTests: XCTestCase {
         XCTAssertTrue(Set(["version", "written", "limits", "sessions", "markets"]).isSubset(of: Set(keys)))
     }
 }
+
+final class MeterAlertTests: XCTestCase {
+    func testMeasuredAlertsOnly() throws {
+        var tracker = MeterAlertTracker()
+        func sample(_ used: Double, _ stamp: Double, _ reset: Double, _ threshold: Double = 20) -> Meter {
+            var config = Config.Limits()
+            config.alertBelow = threshold
+            let report = AgentLimits(kind: .codex, plan: nil,
+                                     session: UsageWindow(used: used, resetsAt: now + reset, length: 18000),
+                                     week: nil, updated: now + stamp)
+            return report.meters(config)[0]
+        }
+        let rows: [(Meter?, TimeInterval, Bool)] = [
+            (sample(90, 0, 100), 0, false), (nil, 1, false), (sample(90, 0, 100), 2, false),
+            (sample(80, 3, 100), 3, false), (sample(81, 4, 100), 4, true),
+            (sample(10, 2, 100), 5, false), (sample(90, 6, 100), 6, false),
+            (sample(99, 7, 100), 101, false), (sample(99, 102, 200), 102, true),
+            (sample(99, 103, 200, 0), 103, false), (sample(94, 104, 200, 5), 104, false),
+            (sample(96, 105, 200, 5), 105, true)
+        ]
+        for (value, time, expected) in rows {
+            XCTAssertEqual(tracker.observe(value.map { [$0] } ?? [], at: now + time), expected, "at \(time)")
+        }
+        let shared = RemoteStatus(id: "example", name: "Example", written: now, meters: [sample(90, 0, 100, 0)])
+        let data = try shared.encodedReport(delivery: .direct)
+        let copy = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: data)
+        XCTAssertEqual(copy.meters?.all.first?.planBelowAlert, false)
+    }
+
+    func testMissingAndOldSamples() {
+        var tracker = MeterAlertTracker()
+        XCTAssertFalse(tracker.observe([], at: now))
+        for age: Double? in [nil, -21601, 121] {
+            XCTAssertFalse(tracker.observe([meter(.window, 99, updated: age)], at: now))
+        }
+        let projected = meter(.window, 50, resets: 15000, period: 18000, updated: -1)
+        XCTAssertEqual(projected.reading(at: now).level, .runningOut)
+        XCTAssertFalse(tracker.observe([projected], at: now))
+        XCTAssertTrue(tracker.observe([meter(.window, 99, updated: 0)], at: now))
+    }
+}

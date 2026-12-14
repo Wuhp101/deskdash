@@ -46,6 +46,8 @@ struct Meter: Codable, Equatable, Sendable, Identifiable {
     var source: String? = nil
     /// Populated by the receiving device for display only.
     var reportedBy: String? = nil
+    /// Only the comparison result travels with a shared built-in meter.
+    var planBelowAlert: Bool? = nil
 
     /// What a group goes by: its `group`, else the meter's own id.
     var groupKey: String { group ?? id }
@@ -629,4 +631,44 @@ struct MeterPrefs: Codable, Equatable, Sendable {
     }
 
     func isShown(_ meter: Meter) -> Bool { !hidden.contains(meter.id) && !hiddenGroups.contains(meter.groupKey) }
+}
+
+/// Compare measured values only. A forecast is useful for display but cannot trigger a plan alert.
+/// Remember each account through temporary gaps and reject older samples after a reconnect.
+struct MeterAlertTracker {
+    private struct Observation {
+        let sample: Date
+        let reset: Date?
+        let low: Bool
+    }
+    private var observations: [String: Observation] = [:]
+    private var baseline = false
+    private(set) var triggered: Meter?
+
+    mutating func observe(_ meters: [Meter], at now: Date) -> Bool {
+        observations = observations.filter { now.timeIntervalSince($0.value.sample) <= Meter.staleAfter }
+        triggered = nil
+        for meter in meters {
+            guard let stamp = meter.updatedAt, stamp <= now + 120, now.timeIntervalSince(stamp) <= Meter.staleAfter,
+                  meter.resetsAt.map({ $0 > now }) ?? true else { continue }
+            let previous = observations[meter.id]
+            if let previous, previous.sample >= stamp { continue }
+            let low: Bool
+            if let measured = meter.planBelowAlert {
+                low = measured
+            } else if meter.kind == .window && (meter.id.hasPrefix("claude-") || meter.id.hasPrefix("chatgpt-")) {
+                // Clients predating planBelowAlert used the default threshold.
+                low = 100 - meter.value < 20
+            } else {
+                low = meter.reading(at: now).level == .critical
+            }
+            let newPeriod = previous?.reset.map { stamp >= $0 } ?? false
+            if baseline && low && (previous?.low != true || newPeriod) {
+                if triggered == nil || meter.value > (triggered?.value ?? 0) { triggered = meter }
+            }
+            observations[meter.id] = Observation(sample: stamp, reset: meter.resetsAt, low: low)
+        }
+        baseline = true
+        return triggered != nil
+    }
 }

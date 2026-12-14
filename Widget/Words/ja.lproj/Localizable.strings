@@ -685,3 +685,4 @@
 "No event in the current report" = "今回の報告にイベントはありません";
 "These switches control work status only. Set token counts and plan limits separately." = "ここでは作業状況のみを切り替えます。トークン数とプランの上限は別に設定できます。";
 "%d sessions" = "%d 件";
+"Alert when remaining plan usage falls below" = "プランの残量が次の割合を下回ったら通知";

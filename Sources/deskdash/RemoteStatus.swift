@@ -313,6 +313,7 @@ extension RemoteStatus {
                   (other.updatedAt ?? .distantPast) > (mine.updatedAt ?? .distantPast) else { return mine }
             var m = mine
             m.reportedBy = other.reportedBy
+            m.planBelowAlert = other.planBelowAlert
             m.value = other.value
             m.limit = other.limit
             m.resetsAt = other.resetsAt

@@ -197,6 +197,13 @@ struct LimitsTab: View {
             .padding(.horizontal, 8)
             Text(Words.t("Use the same number on Macs that share a plan. Choose a different number for a separate account."))
                 .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
+            Picker(Words.t("Alert when remaining plan usage falls below"), selection: model.binding("limits", "alertBelow", 20.0)) {
+                Text(Words.t("Off")).tag(0.0)
+                ForEach([5, 10, 15, 20, 25, 30, 40, 50], id: \.self) { amount in
+                    Text("\(amount)%").tag(Double(amount))
+                }
+            }
+            .fixedSize().padding(.horizontal, 8)
             MetersTab()
         }
     }

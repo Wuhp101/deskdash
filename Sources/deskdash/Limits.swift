@@ -202,8 +202,7 @@ final class LimitsService {
     private var reader: LimitsReader?
     private var reading = false
     private var readAt = Date.distantPast
-    private var low: Set<String> = []
-    private var baselined = false
+    private var alerts = MeterAlertTracker()
 
     init(dash: Dashboard) {
         self.dash = dash
@@ -215,7 +214,7 @@ final class LimitsService {
         current = wanted
         reader = wanted.map(LimitsReader.init)
         readAt = .distantPast
-        baselined = false
+        alerts = MeterAlertTracker()
         // Never tag a previous account's numbers with the newly selected account.
         dash.limits = []
     }
@@ -239,17 +238,10 @@ final class LimitsService {
     }
 
     private func check(_ found: [AgentLimits]) {
-        guard let threshold = current?.alertBelow, threshold > 0 else { return }
-        let now = Date()
-        var lowNow: Set<String> = []
-        for limits in found.map({ $0.at(now) }) {
-            if let w = limits.session, w.left < threshold { lowNow.insert("\(limits.id)-session") }
-            if let w = limits.week, w.left < threshold { lowNow.insert("\(limits.id)-week") }
+        guard let current else { return }
+        if alerts.observe(found.flatMap { $0.meters(current) }, at: Date()), let meter = alerts.triggered {
+            dash.alert(.limit(meter))
         }
-        let fresh = lowNow.subtracting(low)
-        low = lowNow
-        defer { baselined = true }
-        if baselined, !fresh.isEmpty { dash.alert(.limit) }
     }
 
     /// `deskdash limits`: what the limits page would show, one line per agent and window.

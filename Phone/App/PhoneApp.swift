@@ -95,7 +95,7 @@ final class PhoneModel: ObservableObject {
 
     private var timer: Timer?
     private var waits = WaitingTracker()
-    private var tightMeters: Set<String>?
+    private var meterAlerts = MeterAlertTracker()
     private var lastRead = Date.distantPast
     private var lastTurn = Date()
     private var lastWidgetPresence: [String] = []
@@ -240,10 +240,8 @@ final class PhoneModel: ObservableObject {
     func callForAttention(_ s: PhoneSnapshot) {
         let now = Date()
         let waiting = waits.observe(s.shown(at: now), at: now)
-        let tight = Set(s.meters.filter { $0.reading(at: now).level >= .runningOut }.map(\.id))
-        defer { tightMeters = tight }
-        guard let previous = tightMeters, inspected == nil, !paused, !showSettings,
-              waiting || !tight.isSubset(of: previous) else { return }
+        let tight = meterAlerts.observe(s.meters, at: now)
+        guard inspected == nil, !paused, !showSettings, waiting || tight else { return }
         let kind: Alert.Kind = waiting ? .waiting : .limit
         alert = Alert(kind: kind, until: now.addingTimeInterval(20))
         if let i = pages.firstIndex(of: kind == .waiting ? .agents : .limits) {

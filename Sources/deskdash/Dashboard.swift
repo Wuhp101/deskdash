@@ -215,7 +215,7 @@ final class Dashboard {
     var stillFrame = false
     var blinkOn: Bool { stillFrame || Int(now.timeIntervalSince1970) % 2 == 0 }
 
-    enum AgentAlert { case waiting, done, limit }
+    enum AgentAlert { case waiting, done, limit(Meter) }
 
     func alert(_ kind: AgentAlert) {
         let cfg = config.agents
@@ -232,10 +232,12 @@ final class Dashboard {
             let s = visibleSessions.filter { $0.state == .done }.max { $0.since < $1.since }
             raise(.done, title: L10n.finished(s?.kind.title ?? "An agent"),
                   body: s.map { [$0.name, $0.project].filter { !$0.isEmpty }.joined(separator: " · ") } ?? "", session: s?.id)
-        case .limit:
+        case .limit(let meter):
             if config.limits.jumpOnAlert && hasLimits { show(.limits, hold: cfg.holdSeconds) }
-            let (title, body) = lowestLimit
-            raise(.limit, title: title, body: body, session: nil)
+            let title = [meter.name, meter.label, meter.figure(meter.reading(at: now))]
+                .compactMap { $0 }.joined(separator: " · ")
+            let body = meter.resetsAt.map { L10n.resetsIn(Fmt.duration($0.timeIntervalSince(now))) } ?? ""
+            raise(.limit, title: title, body: body, session: meter.id)
         }
     }
 
@@ -293,8 +295,10 @@ final class Dashboard {
         case .waiting: return c.session == nil ? anyWaiting : session?.state == .waiting
         case .done: return c.session == nil || session.map { $0.state == .done } == true
         case .limit:
-            let below = config.limits.alertBelow
-            return visibleLimits.contains { [$0.session, $0.week].contains { $0.map { $0.left < below } == true } }
+            return visibleLimits.flatMap { $0.meters(config.limits) }.contains { meter in
+                guard meter.id == c.session, meter.planBelowAlert == true, let stamp = meter.updatedAt else { return false }
+                return now.timeIntervalSince(stamp) <= Meter.staleAfter && !meter.reading(at: now).rolled
+            }
         }
     }
 
@@ -308,20 +312,6 @@ final class Dashboard {
         let body = L10n.t("A preview of deskdash's alert")
         chime.preview(kind, config.alerts, title: title, body: body)
         showCard(AlertCard(kind: kind, title: title, body: body), for: nil)
-    }
-
-    /// The window with the least left, for the limit alert: "Claude 5-hour limit: 15% left".
-    private var lowestLimit: (String, String) {
-        var lowest: (AgentLimits, Bool, UsageWindow)?
-        for l in visibleLimits {
-            for (week, w) in [(false, l.session), (true, l.week)] {
-                guard let w else { continue }
-                if lowest == nil || w.left < lowest!.2.left { lowest = (l, week, w) }
-            }
-        }
-        guard let (l, week, w) = lowest else { return (L10n.t("A plan limit is running low"), "") }
-        let resets = w.resetsAt.map { L10n.resetsIn(Fmt.duration($0.timeIntervalSince(now))) } ?? ""
-        return (L10n.limitLow(l.kind.title, week: week, left: Int(w.left.rounded())), resets)
     }
 
     // MARK: limits

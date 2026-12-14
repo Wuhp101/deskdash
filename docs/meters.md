@@ -25,6 +25,20 @@ rename a header or a meter, and choose which meter of a group the small sizes sh
 The choices are kept in `~/.local/state/deskdash/widgets/meters.json`, beside `pages.json`; the feed still carries
 every meter, so a hidden one is only hidden, and `deskdash meters` marks it.
 
+## Measured plan alerts
+
+Choose a remaining percentage or Off in **Sources → Limits**. The default is 20%.
+A plan window must report strictly less than the threshold. A projection alone does
+not trigger an alert. The Mac dashboard and foreground iPhone app baseline their
+first reading and suppress repeats through brief gaps. They rearm after recovery
+or a new window. Readings older than six hours and expired windows do not trigger.
+The alert names the affected window. Meter colors retain their own display rules.
+
+When sharing plan readings, the Mac includes the result of its threshold comparison.
+For the same subscription across Macs, use matching thresholds. The iPhone follows
+the source of the selected reading. Legacy built-in readings use 20%. Custom meters
+on iPhone alert at their measured critical level.
+
 ## Sharing plan limits across Macs
 
 In **Sources → Limits**, use the same account number for Macs sharing a Claude or Codex allowance.

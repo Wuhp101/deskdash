@@ -86,7 +86,11 @@ extension AgentLimits {
                                      updated: updated)
         let slot = kind == .claude ? config.claudeAccount : config.codexAccount
         guard (1...99).contains(slot) else { return [] }
-        return Meter.adapt(feed, models: models).map { $0.forAccount(slot) }
+        return Meter.adapt(feed, models: models).map { raw in
+            var meter = raw.forAccount(slot)
+            meter.planBelowAlert = config.alertBelow > 0 && 100 - meter.value < config.alertBelow
+            return meter
+        }
     }
 }
 
