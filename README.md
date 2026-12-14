@@ -247,7 +247,7 @@ deskdash processes usage records locally. When sharing is enabled, aggregate cou
 your other devices through the configured folder or private iCloud container. See [privacy](docs/privacy.md)
 for shared fields and controls.
 
-- **Claude Code** writes each session to `~/.claude/projects/<project>/<session>.jsonl`, and its subagents' in a folder beside it, a workflow's agents included. Every reply there carries the API's token counts. A reply in several parts is written as several lines, each with the reply's counts so far, and a resumed or forked session copies earlier replies into its new file, so each reply counts once, by its message id, at its largest. For fragments reconciled in the same scan or recent reply cache,
+- **Claude Code** writes each session to `~/.claude/projects/<project>/<session>.jsonl`, and its subagents' in a folder beside it, a workflow's agents included. Every reply there carries the API's token counts. A reply in several parts is written as several lines, each with the reply's counts so far, and a resumed or forked session copies earlier replies into its new file, so each reply counts once, by its message id, at its largest. For fragments reconciled in the same scan or while the credited day is still in the seven-day report,
   the earliest timestamp with usage fields determines the local day even if the final fragment arrives first.
   Existing historical maxima are preserved when their source cannot be reconstructed.
 - **Codex** writes each session to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (`archived_sessions/` once archived), with a `token_usage_record` per response, counted once by its id. Older versions wrote only the session's running total (`token_count`), which deskdash counts by its differences.
@@ -299,7 +299,10 @@ Exit codes are 0 for equal fields across all supplied days, 1 for a difference, 
 input and 3 if any day lacks evidence or a log could not be read. A malformed usage record
 can have an unknown date. The comparison withholds all daily matches and differences for
 that scan. It also withholds them when the same Codex response ID, Gemini session and message ID pair, or Muse session sequence
-has conflicting counts or reporting days. Identical copies count once. The command does not infer
+has conflicting counts or reporting days. For Claude, comparison requires a message or
+request ID. An event UUID alone cannot identify a whole streamed reply. A request appearing
+under different counting keys also makes the comparison unavailable. These stricter checks
+apply to comparison only. Identical copies with stable reply IDs count once. The command does not infer
 zero from missing logs. It cannot detect a deleted transcript, identify the account behind a
 record, or validate an invoice. Do not compare account-wide totals against a subset of devices.
 

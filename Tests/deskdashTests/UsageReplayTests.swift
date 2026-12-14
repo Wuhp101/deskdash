@@ -679,3 +679,35 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testLateClaudeFragmentsWithinReportedWeek() async throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let now = today + 3600
+        for age in [1, 3, 5, 6] {
+            let midnight = try XCTUnwrap(calendar.date(byAdding: .day, value: -age, to: today))
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let project = root.appendingPathComponent("example")
+            try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+            let cfg = Config.Tokens(claude: root.path, codex: "", gemini: "", muse: "", history: "")
+            let live = TokenScanner(cfg)
+            func fragment(_ delta: Double, _ output: Int) -> String {
+                let timestamp = ISO8601DateFormatter().string(from: midnight + delta)
+                return #"{"type":"assistant","timestamp":"\#(timestamp)","message":{"id":"stream","usage":{"input_tokens":3,"output_tokens":\#(output)}}}"# + "\n"
+            }
+            let first = fragment(5, 2)
+            try Data(first.utf8).write(to: project.appendingPathComponent("one.jsonl"))
+            let before = await live.refresh(now: now, save: false)
+            XCTAssertEqual(before.report(at: now)?.week, 5)
+            let late = fragment(-5, 1) + fragment(20, 8) + first
+            try Data(late.utf8).write(to: project.appendingPathComponent("copy.jsonl"))
+            for scanner in [live, TokenScanner(cfg)] {
+                let after = await scanner.refresh(now: now + 601, save: false)
+                XCTAssertEqual(after.on(LocalDay.of(midnight))[.claude].total, 0, "age \(age)")
+                XCTAssertEqual(after.on(LocalDay.of(midnight) - 1)[.claude].total, 11, "age \(age)")
+                XCTAssertEqual(after.report(at: now + 601)?.week ?? 0, age == 6 ? 0 : 11)
+            }
+        }
+    }
+}

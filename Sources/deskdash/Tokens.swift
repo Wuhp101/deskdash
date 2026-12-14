@@ -350,7 +350,7 @@ actor TokenScanner {
     private var listed: [String: (stamp: Int, folders: [String])] = [:]  // each folder when last listed: its time, in ns
     private var archiveInsertions: [Int]?  // rollback only the new IDs if decompression fails
     private var seen = Set<Int>()  // counted already: Claude replies, Codex responses and Muse calls, by id, hashed
-    private var recent: [Int: Reply] = [:]  // the last day's Claude replies, whose later lines may say more
+    private var recent: [Int: Reply] = [:]  // Claude replies that can still change the reported week
     private struct GeminiReading: Equatable {
         let day: Int
         let tokens: TokenCount
@@ -378,6 +378,7 @@ actor TokenScanner {
     private var pendingRepair = Set<String>()
     private var invalidDay: Int?
     private var fileDay = 0
+    private var comparisonClaudeRequests: [Int: Int] = [:]
     private var comparisonEvents: [Int: (day: Int, tokens: TokenCount)] = [:]
 
     // Only final response IDs and sequence numbers are immutable. Claude
@@ -453,6 +454,7 @@ actor TokenScanner {
             counted.removeAll()
             seen.removeAll()
             comparisonEvents.removeAll()
+            comparisonClaudeRequests.removeAll()
             if !thorough {
                 thorough = true
                 (transcripts, present) = find(now: clock, thorough: true, today: today)
@@ -533,7 +535,9 @@ actor TokenScanner {
             // if an archive vanishes for a pass and then returns.
             places = places.filter { present.contains($0.key) || required.contains($0.key)
                 || !$0.value.provisional.isEmpty }
-            recent = recent.filter { $0.value.time >= clock - 86_400 }
+            // A resumed session can deliver an earlier fragment or final output days later.
+            // Keep the actual calendar buckets used by the weekly report, including DST.
+            recent = recent.filter { $0.value.creditedDay >= today - 6 }
         }
 
         var merged = history ?? [:]
@@ -974,6 +978,11 @@ actor TokenScanner {
                            cacheRead: usage.cache_read_input_tokens ?? 0, output: usage.output_tokens ?? 0)
         guard [counts.input, counts.cacheWrite, counts.cacheRead, counts.output].allSatisfy({ (0...Int.max / 4).contains($0) })
         else { return rejectUsageRow(at: time) }
+        // An event UUID identifies a fragment, not the whole reply. Never certify
+        // a provider match without a stable reply or request identity.
+        let hasMessage = message.id?.isEmpty == false
+        let hasRequest = entry.requestId?.isEmpty == false
+        if comparisonZone != nil && !hasMessage && !hasRequest { return rejectUsageRow(at: time) }
         // Message IDs remain stable when only some streamed rows include the request ID.
         // Keep each fallback in its own namespace. Do not retain provider identifiers.
         var hasher = Hasher()
@@ -991,6 +1000,13 @@ actor TokenScanner {
                        .claude, at: time)
         }
         let key = hasher.finalize()
+        // If one request maps to several counting keys (including a request-only
+        // fallback), even identical category totals can hide duplicate billing units.
+        if comparisonZone != nil, let request = entry.requestId, !request.isEmpty {
+            let alias = request.hashValue
+            if let previous = comparisonClaudeRequests[alias], previous != key { return rejectUsageRow(at: time) }
+            comparisonClaudeRequests[alias] = key
+        }
         if seen.insert(key).inserted {
             recent[key] = counts
             add(TokenCount(input: counts.input + counts.cacheWrite, cached: counts.cacheRead, output: counts.output), .claude,

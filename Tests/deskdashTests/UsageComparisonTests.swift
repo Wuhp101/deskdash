@@ -143,3 +143,33 @@ extension UsageComparisonTests {
         }
     }
 }
+
+extension UsageComparisonTests {
+    func testClaudeComparisonRequiresUnambiguousReplies() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let folder = root.appendingPathComponent("sample")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let cfg = Config.Tokens(claude: root.path, codex: "", gemini: "", muse: "", history: "")
+        let command = try UsageComparison(source: "claude", zone: "UTC")
+        func row(_ message: String, _ request: String, _ output: Int, uuid: String = "") -> String {
+            #"{"type":"assistant","timestamp":"2026-03-08T03:00:00Z","requestId":"\#(request)","uuid":"\#(uuid)","message":{"id":"\#(message)","usage":{"input_tokens":2,"output_tokens":\#(output)}}}"# + "\n"
+        }
+        let final = row("reply", "private-request", 4)
+        let partial = row("reply", "", 1)
+        let fallback = row("", "private-request", 4)
+        let rows: [(String, Int32)] = [
+            (partial + final + final, 0), (final + partial, 0), (fallback + fallback, 0),
+            (row("", "", 4), 3), (row("", "", 4, uuid: "event"), 3),
+            (final + fallback, 3), (fallback + final, 3), (final + row("other", "private-request", 2), 3)
+        ]
+        for (index, item) in rows.enumerated() {
+            try Data(item.0.utf8).write(to: folder.appendingPathComponent("session.jsonl"), options: .atomic)
+            // A duplicated reply could even appear to agree with an unrelated provider total.
+            let csv = [5, 6].contains(index) ? "2026-03-08,4,0,8,12" : "2026-03-08,2,0,4,6"
+            let result = try await command.compare(table(csv), config: cfg)
+            XCTAssertEqual(result.status, item.1, "case \(index)")
+            XCTAssertEqual(result.report.contains("logs-minus-provider"), item.1 == 0)
+            XCTAssertFalse(result.report.contains("private-request"))
+        }
+    }
+}
