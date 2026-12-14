@@ -8,7 +8,7 @@ import WidgetKit
 
 /// The feed as one widget's timeline entry, with its pictures decoded.
 struct FeedEntry: TimelineEntry {
-    let date: Date
+    var date: Date
     let feed: WidgetFeed?
     var cover: NSImage?
     var photo: NSImage?
@@ -23,7 +23,19 @@ struct FeedEntry: TimelineEntry {
     var quoteNote: String?
 
     /// The feed is old: deskdash has stopped writing it (quit, or the Mac was asleep).
-    var stale: Bool { feed.map { date.timeIntervalSince($0.written) > 15 * 60 } ?? true }
+    var stale: Bool { feed.map { WidgetSchedule.stale(written: $0.written, at: date) } ?? true }
+
+    func dated(_ instant: Date) -> Self {
+        var copy = self
+        copy.date = instant
+        return copy
+    }
+
+    func dates(clock: Bool, turns: [Date] = []) -> [Date] {
+        let legacy: Bool
+        if #available(macOS 15, *) { legacy = false } else { legacy = clock }
+        return WidgetSchedule.dates(from: date, turns: turns, feed: feed, legacyClock: legacy)
+    }
 }
 
 enum FeedSource {
@@ -43,6 +55,7 @@ enum FeedSource {
 /// 5 minutes the widget reads it again regardless. Live parts (the clock, a track's progress, "resets in") are drawn
 /// with styles macOS keeps current between entries.
 struct FeedProvider: TimelineProvider {
+    var clock = false
     func placeholder(in context: Context) -> FeedEntry {
         FeedEntry(date: Date(), feed: .demo(Date()))
     }
@@ -54,9 +67,7 @@ struct FeedProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<FeedEntry>) -> Void) {
         let now = Date()
         let first = FeedSource.entry(at: now)
-        let entries = WidgetSchedule.dates(from: now).map {
-            FeedEntry(date: $0, feed: first.feed, cover: first.cover, photo: first.photo)
-        }
+        let entries = first.dates(clock: clock).map { first.dated($0) }
         completion(Timeline(entries: entries, policy: .after(now + 5 * 60)))
     }
 }
@@ -324,7 +335,7 @@ struct StaleNote: View {
 
     var body: some View {
         if entry.stale, let feed = entry.feed {
-            Text(Words.ago(entry.date.timeIntervalSince(feed.written)))
+            Text(feed.written > entry.date ? Words.t("Clock mismatch") : Words.ago(entry.date.timeIntervalSince(feed.written)))
                 .font(.dash(10, .medium))
                 .foregroundStyle(Palette.waiting)
                 .padding(.horizontal, 4)

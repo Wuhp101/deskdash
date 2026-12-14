@@ -402,9 +402,37 @@ struct QuoteSources: Codable, Equatable, Sendable {
 // Minute boundaries keep the macOS 14 clock and relative labels current between reloads.
 // Preserve page turns at their own phase, including a manual turn partway through a minute.
 enum WidgetSchedule {
-    static func dates(from now: Date, turns: [Date] = []) -> [Date] {
+    static let staleAfter: TimeInterval = 15 * 60
+
+    static func stale(written: Date, at now: Date) -> Bool {
+        let age = now.timeIntervalSince(written)
+        return age < -120 || age > staleAfter
+    }
+
+    /// The five-minute reload request can be delayed. Keep a bounded fallback timeline,
+    /// including expiry transitions even if the feeder goes to sleep right after this read.
+    static func dates(from now: Date, turns: [Date] = [], feed: WidgetFeed? = nil,
+                      legacyClock: Bool = false) -> [Date] {
         let minute = floor(now.timeIntervalSince1970 / 60)
-        let ticks = (1...5).map { Date(timeIntervalSince1970: (minute + Double($0)) * 60) }
-        return Set([now] + ticks + turns.filter { $0 > now }).sorted()
+        let ticks = (1...(legacyClock ? 65 : 5)).map { Date(timeIntervalSince1970: (minute + Double($0)) * 60) }
+        var dates = Set([now] + ticks + turns.filter { $0 > now })
+        guard let feed else { return dates.sorted() }
+        func after(_ instant: Date) {
+            guard instant >= now, instant < now + 3600 else { return }
+            dates.insert(Date(timeIntervalSince1970: floor(instant.timeIntervalSince1970) + 1))
+        }
+        after(feed.written + staleAfter)
+        if feed.written > now + 120 { after(feed.written - 120) }
+        for mac in feed.remotes ?? [] where mac.plausible(at: now) {
+            after(mac.written + mac.offlineAfter)
+            after(mac.written + mac.offlineAfter + 600)
+            if dates.count > ticks.count + turns.count + 28 {
+                return Self.dates(from: now, turns: turns, legacyClock: true)
+            }
+        }
+        for offset in [10, 15, 20, 30, 45, 60] {
+            dates.insert(Date(timeIntervalSince1970: (minute + Double(offset)) * 60))
+        }
+        return dates.sorted()
     }
 }

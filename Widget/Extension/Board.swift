@@ -90,13 +90,13 @@ struct BoardProvider: AppIntentTimelineProvider {
         await Self.entry(board: configuration.board?.id, size: BoardSize(context.family), preview: context.isPreview)
     }
 
-    /// An entry a minute for five minutes (the clock and "resets in" move), then the feed and the boards again; deskdash
-    /// and the app ask for a new timeline sooner whenever either changes.
+    /// Request a reload after five minutes. Age the nested feed at each scheduled entry too.
     func timeline(for configuration: BoardSettings, in context: Context) async -> Timeline<BoardEntry> {
         let now = Date()
         let first = await Self.entry(board: configuration.board?.id, size: BoardSize(context.family), at: now)
-        let entries = WidgetSchedule.dates(from: now).map { date in
-            BoardEntry(date: date, base: first.base, board: first.board, quotes: first.quotes, meters: first.meters)
+        let clock = first.board.tiles.contains { $0.kind == "clock" || $0.kind == "date" }
+        let entries = first.base.dates(clock: clock).map { date in
+            BoardEntry(date: date, base: first.base.dated(date), board: first.board, quotes: first.quotes, meters: first.meters)
         }
         return Timeline(entries: entries, policy: .after(now + 5 * 60))
     }

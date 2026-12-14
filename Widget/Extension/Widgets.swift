@@ -48,7 +48,7 @@ struct FamilyPage: View {
 func pageWidget(_ kind: String, _ page: String, _ name: String, _ summary: String,
                 _ families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
     -> some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: FeedProvider()) { entry in
+    StaticConfiguration(kind: kind, provider: FeedProvider(clock: page == "clock")) { entry in
         FamilyPage(page: page, entry: entry)
             .containerBackground(for: .widget) { PageBackground(entry: entry, page: page) }
     }
@@ -161,9 +161,9 @@ struct RotationProvider: AppIntentTimelineProvider {
         _ = Turn.current(key, count: pages.count, every: every, auto: rotating, at: now)
         // Pausing holds only the page. Keep the clock ticking and never request a reload in the past.
         let turns = rotating ? Turn.boundaries(key, after: now, count: 10, every: every) : []
-        let dates = WidgetSchedule.dates(from: now, turns: turns)
+        let dates = base.dates(clock: pages.contains("clock"), turns: turns)
         let entries = dates.map { date -> FeedEntry in
-            var e = FeedEntry(date: date, feed: base.feed, cover: base.cover, photo: base.photo)
+            var e = base.dated(date)
             e.markets = markets
             e.quoteNote = quoteNote
             e.pages = pages

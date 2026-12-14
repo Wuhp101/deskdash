@@ -172,3 +172,34 @@ extension UpdatesTests {
         XCTAssertThrowsError(try Enrollment.Intent.read(in: support))
     }
 }
+
+extension UpdatesTests {
+    func testDeferredReloadIncludesActualExpiryAndOldClockTicks() {
+        let now = Date(timeIntervalSince1970: 1_800_000_031)
+        let turn = now + 14
+        var feed = WidgetFeed()
+        feed.written = now - 20
+        let remote = RemoteStatus(id: "demo", name: "Test", written: now - 5.2, every: 300)
+        feed.remotes = [remote]
+        for legacy in [true, false] {
+            let dates = WidgetSchedule.dates(from: now, turns: [turn], feed: feed, legacyClock: legacy)
+            XCTAssertEqual(dates.first, now)
+            XCTAssertEqual(dates, Array(Set(dates)).sorted())
+            XCTAssertTrue(dates.contains(turn))
+            XCTAssertTrue(dates.contains(now + 415))
+            XCTAssertTrue(dates.contains(now + 1015))
+            XCTAssertTrue(dates.contains(now + 881))
+            XCTAssertTrue(dates.contains(now + 3209) == legacy)
+            XCTAssertLessThan(dates.count, 80)
+        }
+        for (age, expected) in [(-121, true), (-120, false), (0, false), (900, false), (901, true)] {
+            XCTAssertEqual(WidgetSchedule.stale(written: now - Double(age), at: now), expected)
+        }
+        feed.remotes = (0..<500).map { i in
+            RemoteStatus(id: String(i), name: "Example", written: now - Double(i))
+        }
+        let fleet = WidgetSchedule.dates(from: now, turns: [turn], feed: feed)
+        XCTAssertTrue(fleet.contains(turn))
+        XCTAssertLessThan(fleet.count, 80)
+    }
+}
