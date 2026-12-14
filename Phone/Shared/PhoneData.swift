@@ -348,32 +348,36 @@ enum PhoneShared {
         return s
     }
 
-    private static func keep(_ s: PhoneSettings) {
-        if let data = try? PhoneSettings.coder().0.encode(s) { SharedStore.set(data, "settings") }
+    private static let writes = DispatchQueue(label: "deskdash.phone.settings", qos: .utility)
+
+    /// A read can finish after a local edit. Merge into the current cache under the same lock
+    /// as the write to the app group. Never hold this lock while waiting for iCloud.
+    @discardableResult
+    private static func keep(_ incoming: PhoneSettings) -> PhoneSettings {
         settingsLock.lock()
-        cached = s
-        settingsLock.unlock()
+        defer { settingsLock.unlock() }
+        let current = loadSettings()
+        let local = PhoneSettings.newer(cached, current)
+        let merged = PhoneSettings.newer(local, incoming) ?? incoming
+        if current != merged, let data = try? PhoneSettings.coder().0.encode(merged) {
+            SharedStore.set(data, "settings")
+        }
+        cached = merged
+        return merged
     }
 
-    /// A change made on this iPhone: kept, and written into the folder for the Macs, off the main thread.
     @discardableResult
     static func change(_ edit: (inout PhoneSettings) -> Void) -> PhoneSettings {
-        var s = settings
-        edit(&s)
-        s.changed = Date()
-        s.changedBy = "iPhone"
-        keep(s)
-        DispatchQueue.global(qos: .utility).async {
+        let s = keep(settings.editing(by: "iPhone", edit))
+        writes.async {
             guard let folder = folder() else { return }
             let accessing = folder.startAccessingSecurityScopedResource()
             defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
-            try? s.write(to: folder)
+            if let saved = try? s.write(to: folder) { keep(saved) }
         }
         return s
     }
 
-    /// The folder's settings replace this iPhone's when they changed later (on a Mac, or on another iPhone); this
-    /// iPhone's go into the folder when they changed later (a change made while the folder could not be written).
     private static func syncSettings(_ folder: URL) {
         let url = PhoneSettings.url(in: folder)
         try? FileManager.default.startDownloadingUbiquitousItem(at: url)
@@ -387,10 +391,9 @@ enum PhoneShared {
         }
         let there = PhoneSettings.read(from: folder)
         let mine = settings
-        if let there, there.changed > mine.changed {
-            keep(there)
-        } else if mine.changed > (there?.changed ?? .distantPast) {
-            try? mine.write(to: folder)
+        let merged = keep(there ?? mine)
+        if merged != there, merged.changed > .distantPast, let saved = try? merged.write(to: folder) {
+            keep(saved)
         }
     }
 

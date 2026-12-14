@@ -2,7 +2,7 @@ import Foundation
 
 // What the iPhone app shows (docs/iphone.md), kept beside the Macs' status files in the shared folder, as
 // settings/phone.json, so deskdash Widgets on a Mac (Other Macs › iPhone) and the iPhone change the same settings. The
-// newer change wins, whole: each side writes every setting with the time it changed. A folder, not a .json at the
+// newer change wins per field. Older writers provide only a single time for all fields. A folder, not a .json at the
 // folder's top, because RemoteFolder takes every one of those for a Mac's status. Foundation only: compiled into the
 // package, the Mac's widgets app and the iPhone app.
 
@@ -32,6 +32,32 @@ struct PhoneSettings: Codable, Equatable, Sendable {
     var language = ""
     /// "HH:MM-HH:MM": the hours the display dims, red, as StandBy does at night; "" never.
     var night = ""
+
+    // Keep the legacy ISO date for older readers. The logical clock also orders edits in the
+    // same second. Concurrent edits to one field converge using a random, non-device identifier.
+    private struct Revision: Codable, Equatable, Sendable, Comparable {
+        var time: Double
+        var nonce: String
+        static func < (a: Self, b: Self) -> Bool {
+            a.time == b.time ? a.nonce < b.nonce : a.time < b.time
+        }
+    }
+    private var revisions: [String: Revision]?
+
+    private var fallback: Revision { Revision(time: changed.timeIntervalSince1970, nonce: "") }
+    private var latest: Revision { revisions?.values.max() ?? fallback }
+
+    func editing(by author: String, at now: Date = Date(), _ edit: (inout Self) -> Void) -> Self {
+        var result = self
+        edit(&result)
+        guard result != self else { return self }
+        let stamp = Revision(time: max(now.timeIntervalSince1970, latest.time + 0.001),
+                             nonce: UUID().uuidString)
+        result.combine(with: self, edit: stamp)
+        result.changed = Date(timeIntervalSince1970: floor(stamp.time))
+        result.changedBy = author
+        return result
+    }
 
     init() {}
 
@@ -94,18 +120,82 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         return try? coder().1.decode(PhoneSettings.self, from: data)
     }
 
-    /// Writes these into `folder`, making its settings folder where there is none.
-    func write(to folder: URL) throws {
-        let dir = folder.appendingPathComponent(Self.folder, isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try Self.coder().0.encode(self).write(to: Self.url(in: folder), options: .atomic)
+    /// Run on a background queue. Read again under the write coordination so an earlier queued
+    /// edit cannot replace a later one. Preserve malformed or unavailable files for recovery.
+    @discardableResult
+    func write(to folder: URL) throws -> Self {
+        let url = Self.url(in: folder)
+        let fm = FileManager.default
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var coordination: NSError?
+        var outcome: Result<Self, Error>?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: [], error: &coordination) { at in
+            outcome = Result {
+                let (encoder, decoder) = Self.coder()
+                let current: Self?
+                do {
+                    let data = try Data(contentsOf: at)
+                    current = try decoder.decode(Self.self, from: data)
+                } catch CocoaError.fileReadNoSuchFile {
+                    current = nil
+                }
+                let merged = Self.newer(self, current) ?? self
+                if current != merged {
+                    try encoder.encode(merged).write(to: at, options: .atomic)
+                }
+                return merged
+            }
+        }
+        if let coordination { throw coordination }
+        guard let outcome else { throw CocoaError(.fileWriteUnknown) }
+        return try outcome.get()
     }
 
-    /// Of two sets, the one changed last.
     static func newer(_ a: PhoneSettings?, _ b: PhoneSettings?) -> PhoneSettings? {
         guard let a else { return b }
         guard let b else { return a }
-        return b.changed > a.changed ? b : a
+        if a == b { return a }
+        if a.revisions == nil && b.revisions == nil { return b.changed > a.changed ? b : a }
+        var result = a.latest < b.latest ? b : a
+        let other = a.latest < b.latest ? a : b
+        result.combine(with: other, edit: nil)
+        return result
+    }
+
+    /// Walk the same typed field list both when stamping a local edit and when merging replicas.
+    private mutating func combine(with other: Self, edit: Revision?) {
+        let original = self
+        var result = self
+        var stamps = [String: Revision]()
+        func merge<T: Codable & Equatable>(_ key: String, _ path: WritableKeyPath<Self, T>) {
+            let left = original.revisions?[key] ?? original.fallback
+            let right = other.revisions?[key] ?? other.fallback
+            let a = original[keyPath: path], b = other[keyPath: path]
+            if let edit {
+                stamps[key] = a != b ? edit : right
+                return
+            }
+            stamps[key] = max(left, right)
+            if left < right {
+                result[keyPath: path] = b
+            } else if left == right && a != b {
+                let encoder = Self.coder().0
+                let x = (try? encoder.encode(a)) ?? Data()
+                let y = (try? encoder.encode(b)) ?? Data()
+                if x.lexicographicallyPrecedes(y) { result[keyPath: path] = b }
+            }
+        }
+        merge("order", \.order)
+        merge("off", \.off)
+        merge("seconds", \.seconds)
+        merge("turns", \.turns)
+        merge("keepAwake", \.keepAwake)
+        merge("sound", \.sound)
+        merge("hidden", \.hidden)
+        merge("language", \.language)
+        merge("night", \.night)
+        result.revisions = stamps
+        self = result
     }
 
     static func coder() -> (JSONEncoder, JSONDecoder) {
@@ -135,6 +225,7 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         hidden = get(.hidden, d.hidden)
         language = get(.language, d.language)
         night = get(.night, d.night)
+        revisions = try? c.decodeIfPresent([String: Revision].self, forKey: .revisions)
     }
 }
 

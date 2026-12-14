@@ -96,3 +96,56 @@ final class PhoneSettingsTests: XCTestCase {
         XCTAssertTrue(scan.macs.isEmpty && scan.problems.isEmpty && scan.downloading.isEmpty)
     }
 }
+
+extension PhoneSettingsTests {
+    func testConcurrentFieldsAndClockResolution() throws {
+        let base = PhoneSettings()
+        let now = Date(timeIntervalSince1970: 1_800_000_000.123)
+        let a = base.editing(by: "Phone", at: now) { $0.sound = true; $0.seconds = 30 }
+        let b = base.editing(by: "Mac", at: now) { $0.order = ["tokens"]; $0.seconds = 8 }
+        let c = base.editing(by: "Tablet", at: now + 0.1) { $0.language = "ja" }
+        let ab = try XCTUnwrap(PhoneSettings.newer(a, b))
+        XCTAssertEqual(ab, PhoneSettings.newer(b, a))
+        XCTAssertTrue(ab.sound)
+        XCTAssertEqual(ab.order, ["tokens"])
+        XCTAssertTrue([8, 30].contains(ab.seconds))
+        let abc = try XCTUnwrap(PhoneSettings.newer(ab, c))
+        XCTAssertEqual(abc, PhoneSettings.newer(a, PhoneSettings.newer(b, c)))
+        XCTAssertEqual(abc, PhoneSettings.newer(abc, b))
+        XCTAssertEqual(abc.language, "ja")
+        let reset = abc.editing(by: "Mac", at: now - 60) { $0.sound = false; $0.seconds = 15 }
+        let (encoder, decoder) = PhoneSettings.coder()
+        let persisted = try decoder.decode(PhoneSettings.self, from: encoder.encode(reset))
+        XCTAssertEqual(persisted, reset)
+        XCTAssertEqual(PhoneSettings.newer(a, persisted), reset)
+        XCTAssertFalse(persisted.sound)
+        XCTAssertEqual(persisted.seconds, 15)
+        XCTAssertEqual(reset.editing(by: "Phone") { $0.seconds = 15 }, reset)
+    }
+
+    func testQueuedWritesMergeRegardlessOfDeliveryOrder() throws {
+        var base = PhoneSettings()
+        base.changed = Date(timeIntervalSince1970: 1_800_000_000)
+        base.night = "23:00-06:00"
+        let a = base.editing(by: "Mac", at: base.changed + 1) { $0.turns = false }
+        let b = base.editing(by: "Phone", at: base.changed + 2) { $0.hidden = ["studio"] }
+        let c = b.editing(by: "Phone", at: base.changed + 2.1) { $0.keepAwake = false }
+        for order in [[a, b, c], [c, b, a], [b, a, c], [c, a, b]] {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            try base.write(to: folder)
+            for item in order { try item.write(to: folder) }
+            let saved = try XCTUnwrap(PhoneSettings.read(from: folder))
+            XCTAssertFalse(saved.turns)
+            XCTAssertFalse(saved.keepAwake)
+            XCTAssertEqual(saved.hidden, ["studio"])
+            XCTAssertEqual(saved.night, base.night)
+            XCTAssertEqual(saved.changedBy, "Phone")
+            XCTAssertEqual(saved, PhoneSettings.newer(a, c))
+            let bad = Data("{".utf8)
+            try bad.write(to: PhoneSettings.url(in: folder))
+            XCTAssertThrowsError(try a.write(to: folder))
+            XCTAssertEqual(try Data(contentsOf: PhoneSettings.url(in: folder)), bad)
+        }
+    }
+}

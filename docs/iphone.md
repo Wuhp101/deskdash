@@ -80,9 +80,12 @@ iPhone in if you leave it on.
 The gear opens the settings, and deskdash Widgets on any Mac has the same ones under Other Macs › iPhone. They are kept
 in the shared folder as `settings/phone.json` (Sources/deskdash/PhoneSettings.swift): the pages and their order, how
 long each shows, which Macs to leave off, the language, the night hours (the display turns dim and red, as StandBy
-does; the Mac offers its own quiet hours), the screen staying on, the sound. Each side writes all of them with the time
-it changed them, and the other takes them at its next read when they are newer: the later change wins, whole. A folder,
-because every `.json` at the folder's top is taken for a Mac's status.
+does; the Mac offers its own quiet hours), the screen staying on, the sound. Each side records which fields changed. A Mac changing the page order and a phone changing sound
+can merge those edits even if iCloud delivers the files out of order. Within a field the latest revision wins.
+A list is one field. Same-time edits use a random revision identifier as a tie breaker. Older versions
+still write a single timestamp for all fields. A coordinated write merges the current file again before
+saving. A corrupt file is left intact. This cannot recover an edit if iCloud drops every copy before any
+reader sees it. The settings subfolder keeps these files out of the Mac status scan.
 
 The iPhone app and widget write `settings/phone-seen.json` after reading the primary folder.
 The Mac's iPhone tab shows the reader build and the last successful scan's counts of direct,

@@ -2,7 +2,7 @@ import SwiftUI
 
 // The iPhone tab (Other Macs › iPhone): the settings the iPhone app reads from the shared folder, as settings/phone.json
 // (Sources/deskdash/PhoneSettings.swift, docs/iphone.md). The iPhone changes the same file from its own settings; the
-// newer change wins, whole. Also when the iPhone last read the folder (settings/phone-seen.json).
+// newer change wins per field. Also when the iPhone last read the folder (settings/phone-seen.json).
 
 /// The shared settings as last read from the folder, and this tab's changes, written straight back.
 final class PhoneSettingsStore: ObservableObject {
@@ -12,14 +12,21 @@ final class PhoneSettingsStore: ObservableObject {
     @Published var read: Date?
     @Published var error: String?
     private var folder: URL?
+    private let writes = DispatchQueue(label: "deskdash.mac.phone-settings", qos: .utility)
 
     /// Reads `path` off the main thread (iCloud may make a read wait while it brings a file down).
     func load(_ path: String) {
         guard !path.isEmpty else {
+            settings = PhoneSettings()
+            (seen, macs, error) = (nil, [], nil)
             (folder, read) = (nil, nil)
             return
         }
         let url = URL(fileURLWithPath: RemoteFolder.expand(path), isDirectory: true)
+        if folder != url {
+            settings = PhoneSettings()
+            (seen, macs, read, error) = (nil, [], nil, nil)
+        }
         folder = url
         DispatchQueue.global(qos: .utility).async {
             let settings = PhoneSettings.read(from: url)
@@ -37,16 +44,23 @@ final class PhoneSettingsStore: ObservableObject {
     /// A change made here: written into the folder at once, for the iPhone's next read.
     func change(by name: String, _ edit: (inout PhoneSettings) -> Void) {
         guard let folder else { return }
-        var s = settings
-        edit(&s)
-        s.changed = Date()
-        s.changedBy = name
+        let s = settings.editing(by: name, edit)
         settings = s
-        do {
-            try s.write(to: folder)
-            error = nil
-        } catch {
-            self.error = t("Could not write the iPhone's settings into the folder: %@", error.localizedDescription)
+        writes.async {
+            do {
+                let saved = try s.write(to: folder)
+                DispatchQueue.main.async {
+                    guard self.folder == folder else { return }
+                    self.settings = PhoneSettings.newer(self.settings, saved) ?? saved
+                    self.error = nil
+                }
+            } catch {
+                let message = error.localizedDescription
+                DispatchQueue.main.async {
+                    guard self.folder == folder else { return }
+                    self.error = t("Could not write the iPhone's settings into the folder: %@", message)
+                }
+            }
         }
     }
 }
