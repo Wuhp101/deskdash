@@ -37,7 +37,7 @@ case "$mode" in
     }
     team=$(identifier TEAM)
     app=$(identifier BUNDLE_ID)
-    echo "Archive $revision for $app and $app.widgets, using iCloud.$app."
+    echo "Archive $revision for $app, $app.widgets and $app.watchkitapp, using iCloud.$app."
     echo "Owner only: allow Xcode automatic signing and provisioning (including creation of signing assets)."
     printf 'Type ARCHIVE to sign locally and open the archive in Xcode. No upload: '
     read -r answer

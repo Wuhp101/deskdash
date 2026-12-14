@@ -29,11 +29,15 @@ final class PhoneAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         let reader = PhoneShared.reader
+        WatchBridge.shared.refresh()
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
             Self.schedule()
             let work = Task.detached(priority: .utility) {
                 let fresh = PhoneShared.backgroundRefresh(reader: reader)
-                if fresh { WidgetCenter.shared.reloadAllTimelines() }
+                if fresh {
+                    WidgetCenter.shared.reloadAllTimelines()
+                    await WatchBridge.shared.refresh()
+                }
                 task.setTaskCompleted(success: fresh && !Task.isCancelled)
             }
             task.expirationHandler = { work.cancel() }
@@ -138,6 +142,7 @@ final class PhoneModel: ObservableObject {
 
     private func apply(_ s: PhoneSettings) {
         guard s != settings else { return }
+        if s.hidden != settings.hidden { WatchBridge.shared.refresh() }
         let language = s.language != settings.language
         settings = s
         if language {
@@ -154,6 +159,7 @@ final class PhoneModel: ObservableObject {
     // MARK: running
 
     func start() {
+        WatchBridge.shared.refresh()
         // refresh() discovers the container off the main thread, including after a temporary outage.
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
@@ -217,6 +223,7 @@ final class PhoneModel: ObservableObject {
                     model.problem = nil
                     model.apply(PhoneShared.settings)
                     model.reloadWidgets(fresh)
+                    WatchBridge.shared.refresh()
                     model.callForAttention(fresh)
                 } else if hadFolder || PhoneShared.hasFolder || previous != nil {
                     model.problem = Words.t("Cannot read reports right now. Retrying automatically.")
@@ -292,6 +299,7 @@ final class PhoneModel: ObservableObject {
     }
 
     func sourceChanged() {
+        WatchBridge.shared.refresh()
         history = []
         origin = nil
         inspected = nil

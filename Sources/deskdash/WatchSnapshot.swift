@@ -39,3 +39,28 @@ struct WatchSnapshot: Codable, Equatable, Sendable {
         return result
     }
 }
+
+extension WatchSnapshot {
+    static let key = "deskdash.timing.v1"
+
+    static func reports(_ macs: [RemoteStatus], from source: PhoneReportScope?, active: PhoneReportScope,
+                        hidden: [String], at now: Date) -> Self {
+        let allowed = active.accepts(source) ? macs.filter { !hidden.contains($0.id) } : []
+        return Self(visible: allowed, at: now)
+    }
+
+    // A malformed or oversized replacement must clear the old display, never retain it.
+    var payload: Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(self), data.count <= 48 * 1024 else { return Data() }
+        return data
+    }
+
+    static func receive(_ data: Data?) -> Self {
+        if let data, data.count <= 48 * 1024, let decoded = try? JSONDecoder().decode(Self.self, from: data) {
+            return decoded
+        }
+        return Self(visible: [], at: Date())
+    }
+}

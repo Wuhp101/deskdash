@@ -143,6 +143,13 @@ through their app group or shared keychain. An opaque local generation identifie
 folder configuration. Changing that selection invalidates the old snapshot. Widget views omit
 task titles, including when the Mac shares them with the app.
 
+When the companion is installed, the paired iPhone sends WatchConnectivity a replacement summary
+of the visible Macs’ report times and optional reporting intervals. These reveal activity timing
+and the number of reporting devices. The payload omits names, IDs, task content, model and usage
+data, network details and folder settings. Demo and invalidated snapshots send an empty summary.
+The previous summary can remain on a disconnected Watch until delivery resumes. The Watch has no
+direct access to the phone’s shared keychain or iCloud container.
+
 The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, built by `SharePublisher.build` in
 `Sources/deskdash/Share.swift`; `deskdash share` prints exactly what this Mac would write):
 

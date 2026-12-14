@@ -199,22 +199,39 @@ The sources: `Phone/Shared` (the folder's reading, the snapshot the widgets read
 files unchanged (`RemoteStatus.swift`, `Meter.swift`, `Words.swift`...), and the same word tables
 ([translating.md](translating.md)).
 
+## Paired Apple Watch
+
+The TestFlight archive includes a watchOS 10+ companion. Once it is installed on a paired Watch,
+open the phone app to load reports. The Watch shows anonymous counts grouped by report age.
+It uses the same time limits as the phone and recalculates them every minute while visible.
+Opening the Watch does not wake a Mac or force an iCloud refresh. An empty display can also mean
+that the phone has yet to deliver a snapshot. Check the phone before inferring a device outage.
+
+The companion uses WatchConnectivity application context. Phone refreshes replace the previous
+summary. Changing the selected folder, switching to demo or hiding a Mac changes the next summary.
+Background delivery is opportunistic. Verify on hardware by hiding and restoring the last Mac,
+disconnecting the Watch across a reporting deadline and reconnecting it. Compare with the phone
+after the next delivery. Verify a first install and a reinstall separately. The standalone
+`scripts/build-phone.sh` build does not include the Watch app.
+
 ## TestFlight for iPhone
 
 Use [Apple’s app record checklist](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/).
 The owner creates or reuses one iOS record matching the existing app identifier. The WidgetKit extension
 keeps its own App ID ending in `.widgets` inside that record. Keep both IDs on the same team with the
 same iCloud Documents container (`iCloud.BUNDLE_ID`) and keychain group (`TEAM.BUNDLE_ID.shared`).
+The embedded Watch app uses a third identifier, `BUNDLE_ID.watchkitapp`, on the same team.
+It requires no iCloud or shared keychain entitlement. Verify provisioning before distribution.
 
 * Run `scripts/testflight.sh --check` for a local arm64 Release archive with sample IDs and signing disabled.
-  This checks the app, embedded widget, symbols, languages, metadata, privacy manifests and requested
+  This checks the app, embedded widget, Watch companion, symbols, languages, metadata, privacy manifests and requested
   entitlements. It cannot check Apple provisioning or acceptance. It requires full Xcode.
 * Owner only, on a clean `desktop-widget` checkout, double-click
   [Prepare TestFlight.command](../scripts/Prepare%20TestFlight.command). The launcher reads literal
-  `TEAM` and `BUNDLE_ID` assignments from the existing ignored `Phone/device.env`. Check both IDs and
+  `TEAM` and `BUNDLE_ID` assignments from the existing ignored `Phone/device.env`. Check all three IDs and
   the revision. Typing `ARCHIVE` allows Xcode automatic provisioning and signing with your signed-in team.
   Xcode may create signing assets. No API key, device list or Ad Hoc page is used.
-* Both targets get the app version from their plists and one build number (UTC day since 2025-01-01
+* All three targets get the app version from their plists and one build number (UTC day since 2025-01-01
   inclusive, hour, minute). Wait for the next minute before rebuilding for another upload.
   A temporary Xcode project and archive live under `.build/testflight.*/`. After local verification the
   script opens the signed archive in Xcode. Only the owner uploads via Distribute App → App Store Connect.

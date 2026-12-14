@@ -1,4 +1,4 @@
-"""Generate a disposable two-target Xcode project for the native archive pipeline."""
+"""Generate a disposable three-target Xcode project for the native archive pipeline."""
 import json
 from pathlib import Path
 import plistlib
@@ -65,6 +65,33 @@ def generate(out, app, team, number, revision, shared):
     group = team + "." + app + ".shared"
     products = []
     targets = []
+    watch_id = app + ".watchkitapp"
+    watch_icons = out / "Watch.xcassets/AppIcon.appiconset"
+    watch_icons.mkdir(parents=True)
+    (watch_icons/"icon.png").write_bytes((icons/"icon.png").read_bytes())
+    (watch_icons/"Contents.json").write_text(json.dumps(dict(
+        images=[dict(filename="icon.png", idiom="universal", platform="watchos", size="1024x1024")],
+        info=dict(author="deskdash", version=1))))
+    version = plist(Path("Phone/App-Info.plist"))["CFBundleShortVersionString"]
+    watch = dict(CFBundleIdentifier=watch_id, CFBundleExecutable="DeskDashWatch", CFBundleName="deskdash",
+                 CFBundlePackageType="APPL", CFBundleVersion=number, CFBundleShortVersionString=version,
+                 WKApplication=True, WKCompanionAppBundleIdentifier=app, DeskdashCommit=revision,
+                 CFBundleLocalizations=["en", "zh-Hant", "ja"])
+    (out/"Watch.plist").write_bytes(plistlib.dumps(watch))
+    watch_sources = [Path(p) for p in shared] + sorted(Path("Watch").glob("*.swift"))
+    watch_phases = [phase("PBXSourcesBuildPhase", [ref(p.resolve(), "sourcecode.swift") for p in watch_sources]),
+                    phase("PBXFrameworksBuildPhase", []),
+                    phase("PBXResourcesBuildPhase", resources + [ref("Watch.xcassets", "folder.assetcatalog")])]
+    watch_product = obj("PBXFileReference", path="DeskDashWatch.app", explicitFileType="wrapper.application",
+                        sourceTree="BUILT_PRODUCTS_DIR")
+    watch_config = configs(INFOPLIST_FILE="Watch.plist", PRODUCT_BUNDLE_IDENTIFIER=watch_id,
+                           PRODUCT_NAME="DeskDashWatch", SDKROOT="watchos", SUPPORTED_PLATFORMS="watchos watchsimulator",
+                           WATCHOS_DEPLOYMENT_TARGET="10.0", TARGETED_DEVICE_FAMILY="4", SKIP_INSTALL="YES",
+                           CURRENT_PROJECT_VERSION=number, MARKETING_VERSION=version,
+                           ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon", LD_RUNPATH_SEARCH_PATHS="@executable_path/Frameworks")
+    watch_target = obj("PBXNativeTarget", name="DeskDashWatch", productName="DeskDashWatch", productReference=watch_product,
+                       productType="com.apple.product-type.application", buildConfigurationList=watch_config,
+                       buildPhases=watch_phases, buildRules=[], dependencies=[])
     for widget in (True, False):
         name = "DeskDashPhoneWidgets" if widget else "deskdash"
         ident = app + ".widgets" if widget else app
@@ -95,6 +122,9 @@ def generate(out, app, team, number, revision, shared):
             settings.update(ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon", SWIFT_ACTIVE_COMPILATION_CONDITIONS="WIDGET_PREVIEW",
                             LD_RUNPATH_SEARCH_PATHS="@executable_path/Frameworks", SKIP_INSTALL="NO")
             dependencies.append(obj("PBXTargetDependency", target=targets[0]))
+            dependencies.append(obj("PBXTargetDependency", target=watch_target))
+            phases.append(phase("PBXCopyFilesBuildPhase", [watch_product], dstPath="$(CONTENTS_FOLDER_PATH)/Watch",
+                                dstSubfolderSpec="16", name="Embed Watch Content"))
             phases.append(phase("PBXCopyFilesBuildPhase", [products[0]], dstPath="", dstSubfolderSpec="13",
                                 name="Embed App Extensions"))
         products.append(obj("PBXFileReference", path=name+(".appex" if widget else ".app"),
@@ -103,8 +133,10 @@ def generate(out, app, team, number, revision, shared):
         targets.append(obj("PBXNativeTarget", name=name, productName=name, productReference=products[-1],
                            productType="com.apple.product-type." + ("app-extension" if widget else "application"),
                            buildConfigurationList=configs(**settings), buildPhases=phases, buildRules=[], dependencies=dependencies))
+    products.append(watch_product)
+    targets.append(watch_target)
     group_id = obj("PBXGroup", children=list(files.values()) + products, sourceTree="<group>")
-    cfg = configs(ALWAYS_SEARCH_USER_PATHS="NO", SDKROOT="iphoneos", SUPPORTED_PLATFORMS="iphoneos",
+    cfg = configs(ALWAYS_SEARCH_USER_PATHS="NO", SDKROOT="iphoneos", SUPPORTED_PLATFORMS="iphoneos iphonesimulator",
                   IPHONEOS_DEPLOYMENT_TARGET="17.0", TARGETED_DEVICE_FAMILY="1,2",
                   SWIFT_VERSION="5.0", SWIFT_OPTIMIZATION_LEVEL="-O", DEBUG_INFORMATION_FORMAT="dwarf-with-dsym",
                   CODE_SIGN_STYLE="Automatic", DEVELOPMENT_TEAM=team, SUPPORTS_MACCATALYST="NO")
@@ -127,6 +159,19 @@ def verify(out, app, team, number, revision, signed):
     require(meta["CFBundleVersion"] == number, "archive build number mismatch")
     require(meta["Architectures"] == ["arm64"], "expected arm64 device build")
     widget = main/"PlugIns/DeskDashPhoneWidgets.appex"
+    watch = main/"Watch/DeskDashWatch.app"
+    watch_info = plist(watch/"Info.plist")
+    for key, value in dict(CFBundleIdentifier=app+".watchkitapp", WKCompanionAppBundleIdentifier=app,
+                           WKApplication=True, UIDeviceFamily=[4], DTPlatformName="watchos", DeskdashCommit=revision,
+                           CFBundleVersion=number, CFBundleShortVersionString=meta["CFBundleShortVersionString"]).items():
+        require(watch_info.get(key) == value, f"incorrect Watch {key}")
+    for path in ("DeskDashWatch", "Assets.car", "PrivacyInfo.xcprivacy", "en.lproj/Localizable.strings",
+                 "zh-Hant.lproj/Localizable.strings", "ja.lproj/Localizable.strings"):
+        require((watch/path).is_file(), f"missing Watch {path}")
+    require(plist(watch/"PrivacyInfo.xcprivacy") == plist(Path("Phone/PrivacyInfo.xcprivacy")), "Watch privacy manifest")
+    require((archive/"dSYMs/DeskDashWatch.app.dSYM").is_dir(), "missing Watch symbols")
+    if signed:
+        subprocess.run(["codesign", "--verify", "--strict", watch], check=True)
     for bundle in (main, widget):
         info = plist(bundle/"Info.plist")
         ident = app if bundle == main else app+".widgets"
@@ -163,7 +208,7 @@ def verify(out, app, team, number, revision, signed):
         for key in ("icloud-container-identifiers", "ubiquity-container-identifiers"):
             require(ent["com.apple.developer."+key] == ["iCloud."+app], f"wrong {key}")
         require("CloudDocuments" in ent["com.apple.developer.icloud-services"], "missing iCloud Drive")
-    print(f"Verified {meta['CFBundleShortVersionString']} ({number}) · {revision} · {app} + widgets")
+    print(f"Verified {meta['CFBundleShortVersionString']} ({number}) · {revision} · {app} + widgets + Watch")
 
 
 if __name__ == "__main__":

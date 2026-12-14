@@ -29,3 +29,32 @@ final class WatchSnapshotTests: XCTestCase {
         XCTAssertEqual(WatchSnapshot(visible: [], at: now).counts(at: now).total, 0)
     }
 }
+
+extension WatchSnapshotTests {
+    func testPairedContextReplacement() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let scope = PhoneReportScope(generation: Data([1]), demo: false)
+        let next = PhoneReportScope(generation: Data([2]), demo: false)
+        let demo = PhoneReportScope(generation: Data([1]), demo: true)
+        let visible = RemoteStatus(id: "one", name: "First", written: now)
+        let hidden = RemoteStatus(id: "two", name: "Second", written: now - 450)
+        let cases: [(PhoneReportScope?, PhoneReportScope, [String], WatchSnapshot.Counts)] = [
+            (scope, scope, [], .init(recent: 1, delayed: 1)),
+            (scope, scope, ["two"], .init(recent: 1)),
+            (scope, scope, ["one", "two"], .init()),
+            (scope, next, [], .init()), (nil, scope, [], .init()),
+            (scope, demo, [], .init()), (demo, demo, [], .init()),
+            (next, next, ["one"], .init(delayed: 1))
+        ]
+        for (source, active, hiddenIDs, expected) in cases {
+            let snapshot = WatchSnapshot.reports([visible, hidden], from: source, active: active,
+                                                 hidden: hiddenIDs, at: now)
+            let received = WatchSnapshot.receive(snapshot.payload)
+            XCTAssertEqual(received.counts(at: now), expected)
+            XCTAssertEqual(received.payload, snapshot.payload)
+        }
+        for invalid in [nil, Data(), Data("{}".utf8), Data(repeating: 0, count: 50_000)] {
+            XCTAssertEqual(WatchSnapshot.receive(invalid).counts(at: now).total, 0)
+        }
+    }
+}
