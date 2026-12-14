@@ -1053,9 +1053,14 @@ actor TokenScanner {
             : recorded >= 1_000_000_000_000 ? recorded / 1000  // milliseconds
             : recorded
         guard time >= 1_000_000_000 else { return }
-        let input = max(0, usage.input_tokens ?? 0), output = max(0, usage.output_tokens ?? 0)
-        let cached = min(max(0, usage.cache_read_tokens ?? usage.cached_tokens ?? 0), input)
-        let tokens = TokenCount(input: input - cached + max(0, usage.cache_write_tokens ?? 0), cached: cached, output: output)
+        // A malformed first copy must not consume the sequence of a later valid event.
+        let input = usage.input_tokens ?? 0, output = usage.output_tokens ?? 0
+        let cached = usage.cache_read_tokens ?? usage.cached_tokens ?? 0
+        let written = usage.cache_write_tokens ?? 0
+        guard [input, output, written].allSatisfy({ (0...Int.max / 4).contains($0) }),
+              (0...input).contains(cached) else { return }
+        let tokens = TokenCount(input: input - cached + written, cached: cached, output: output)
+        guard tokens.total > 0 else { return }
         if let session = entry.stream?.id, let sequence = entry.sequence {  // an event written twice counts once
             var hasher = Hasher()
             hasher.combine("muse")

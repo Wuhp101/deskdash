@@ -420,3 +420,35 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testMuseRejectsInvalidCountsBeforeDeduplication() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = root.appendingPathComponent("sessions/2026/01/02/example")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let cfg = Config.Tokens(claude: "", codex: "", gemini: "", muse: root.path, history: "")
+        func event(_ time: Int, _ usage: String) -> String {
+            #"{"stream":{"id":"demo"},"sequence":1,"recorded_at":\#(time),"payload_type":"runtime.session","payload":{"event":{"kind":"model_completed","usage":{\#(usage)}}}}"#
+        }
+        let valid = #""input_tokens":11,"cache_read_tokens":3,"cache_write_tokens":2,"output_tokens":5"#
+        let cases = [
+            #""input_tokens":-1,"output_tokens":1"#,
+            #""input_tokens":5,"cached_tokens":6"#,
+            #""input_tokens":3,"cache_read_tokens":-1"#,
+            #""input_tokens":3,"cache_write_tokens":-1"#,
+            #""input_tokens":1,"output_tokens":-1"#,
+            #""input_tokens":9223372036854775807"#,
+            ""
+        ]
+        let seconds = 1_767_355_200
+        for (index, invalid) in cases.enumerated() {
+            let time = seconds * [1, 1000, 1_000_000][index % 3]
+            let rows = [event(time, invalid), event(time, valid), event(time, valid)]
+            try rows.joined(separator: "\n").write(to: dir.appendingPathComponent("session.jsonl"),
+                                                  atomically: true, encoding: .utf8)
+            let result = await TokenScanner(cfg).refresh(save: false)
+            let day = LocalDay.of(Date(timeIntervalSince1970: Double(seconds)))
+            XCTAssertEqual(result.on(day)[.muse], TokenCount(input: 10, cached: 3, output: 5), "row \(index)")
+        }
+    }
+}
