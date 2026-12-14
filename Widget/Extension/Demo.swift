@@ -87,7 +87,8 @@ extension WidgetFeed {
         return [
             RemoteStatus(id: "demo-studio", name: "Studio Mac", written: now - 25, every: 60,
                          system: system(cpu: 0.64, gpu: 0.41, temp: 67, memory: 0.71, total: 64e9, disk: 0.58, seed: 0),
-                         agents: .init(waiting: 1, working: 3, done: 1, idle: 4), tokens: tokens(312e6)),
+                         agents: .init(waiting: 1, working: 3, done: 1, idle: 4),
+                         models: [.init(provider: .studio, sampled: now - 26, available: 4, loaded: 1)], tokens: tokens(312e6)),
             RemoteStatus(id: "demo-office", name: "Office iMac", written: now - 6 * 60, every: 60,
                          system: system(cpu: 0.08, gpu: 0.02, temp: 44, memory: 0.52, total: 24e9, disk: 0.81, seed: 2),
                          agents: .init(working: 1, idle: 2), tokens: tokens(41e6)),

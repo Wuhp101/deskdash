@@ -85,6 +85,7 @@ struct Config: Codable, Equatable, Sendable {
         var claude = true
         var codex = true
         var otherHooks = true
+        var localTools: [LocalTool] = []
         /// Where hooks/agent-status.sh writes one file per session (Codex, or Claude via hooks).
         var stateDir = "~/.local/state/deskdash/agents"
         /// A session that finished its turn shows as DONE this long, then IDLE.
@@ -354,6 +355,7 @@ extension Config.Agents {
         claude = try c.get(.claude, d.claude)
         codex = try c.get(.codex, d.codex)
         otherHooks = try c.get(.otherHooks, d.otherHooks)
+        localTools = try c.get(.localTools, d.localTools)
         stateDir = try c.get(.stateDir, d.stateDir)
         doneMinutes = try c.get(.doneMinutes, d.doneMinutes)
         maxIdleHours = try c.get(.maxIdleHours, d.maxIdleHours)

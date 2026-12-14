@@ -32,6 +32,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     var system: WidgetFeed.System?
     var battery: WidgetFeed.Battery?
     var agents: Agents?
+    var models: [ModelSample]?
     /// The sessions themselves (name, project, state), only with `share.sessionNames`.
     var sessions: [WidgetFeed.Session]?
     var tokens: Tokens?
@@ -155,7 +156,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     }
 
     init(id: String, name: String, written: Date, every: Double? = nil, system: WidgetFeed.System? = nil,
-         battery: WidgetFeed.Battery? = nil, agents: Agents? = nil, sessions: [WidgetFeed.Session]? = nil,
+         battery: WidgetFeed.Battery? = nil, agents: Agents? = nil, models: [ModelSample]? = nil, sessions: [WidgetFeed.Session]? = nil,
          tokens: Tokens? = nil, meters: [Meter]? = nil, build: Build? = nil) {
         self.build = build
         self.id = id
@@ -165,6 +166,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         self.system = system
         self.battery = battery
         self.agents = agents
+        self.models = models
         self.sessions = sessions
         self.tokens = tokens
         self.meters = meters.map(MeterList.init)
@@ -181,6 +183,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         system = try? c.decodeIfPresent(WidgetFeed.System.self, forKey: .system)
         battery = try? c.decodeIfPresent(WidgetFeed.Battery.self, forKey: .battery)
         agents = try? c.decodeIfPresent(Agents.self, forKey: .agents)
+        models = try? c.decodeIfPresent([ModelSample].self, forKey: .models)
         sessions = try? c.decodeIfPresent([WidgetFeed.Session].self, forKey: .sessions)
         tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
         meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)

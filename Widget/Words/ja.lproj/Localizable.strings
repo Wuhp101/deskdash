@@ -692,3 +692,26 @@
 "%d direct · %d relayed" = "直接 %d 台 · 中継 %d 台";
 "%d routes unknown · %d delayed" = "経路不明 %d 台 · 遅延 %d 台";
 "%d downloads pending · %d read errors" = "ダウンロード待ち %d 件 · 読み取りエラー %d 件";
+
+/* Local model sources */
+"%d available models" = "利用可能なモデル %d";
+"%d loaded models" = "読み込み済み %d";
+"%d requests in progress" = "処理中のリクエスト %d";
+"%d generating" = "生成中 %d";
+"Check the port and response format" = "ポートと応答形式を確認してください";
+"No response from the local service" = "ローカルサービスから応答がありません";
+"Requires authentication" = "認証が必要です";
+"Sample expired or clock mismatch" = "データが古いか時計がずれています";
+"Add local source" = "ローカルソースを追加";
+"Local models" = "ローカルモデル";
+"Checks run on this Mac every 30 seconds when enabled. Loaded models may be idle. Sharing requires activity sharing." = "有効時はこの Mac で 30 秒ごとに確認します。読み込み済みでも待機中の場合があります。共有には作業状況の共有も必要です。";
+"Local alias" = "ローカル別名";
+"Local port" = "ポート";
+"Test connection" = "接続テスト";
+"Remove source" = "ソースを削除";
+"Last sample %@" = "前回の取得 %@";
+"Share provider, counts and sample time" = "ツール名、件数、取得時刻を共有";
+"Reports loaded models only" = "読み込み済みのモデル数のみ";
+"Reports available and loaded models" = "利用可能なモデル数と読み込み済みのモデル数";
+"Reports requests in progress when metrics are enabled" = "メトリクス有効時に処理中のリクエスト数を取得";
+"Expects generating and timestamp (Unix seconds)" = "generating と timestamp（Unix 秒）が必要です";

@@ -462,6 +462,7 @@ struct AgentsTab: View {
             } footer: {
                 Note(Words.t("These switches control work status only. Set token counts and plan limits separately."))
             }
+            LocalToolsSection(model: model)
             Section(t("Agents")) {
                 Toggle(t("List idle sessions where there is room"),
                        isOn: Binding(get: { model.pages.showIdle ?? true },

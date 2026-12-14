@@ -165,3 +165,26 @@ Changes apply when the next report replaces the file. They cannot recall copies 
 
 See "Uninstall completely" in [README.md](../README.md#deskdash-widgets-for-your-desktop): the app, its login item, and the
 folders above.
+
+## Optional local model sources
+
+In Sources → Agents, adding a local source leaves monitoring and sharing off. Test connection sends a
+single GET even while paused. Enabling monitoring repeats the check every 30 seconds while the feeder
+runs. Removing or pausing the source stops checks. Each Mac has its own list of up to eight sources.
+
+- Requests go to 127.0.0.1 only, ports 1024–65535. Paths are fixed by provider. No account key, prompt,
+  cookies, redirects or inference requests. A service requiring authentication reports that limitation.
+  Use only a port you control. A local service may have its own external connections.
+- [Ollama](https://docs.ollama.com/api/ps) uses /api/ps for loaded model names.
+  [LM Studio](https://lmstudio.ai/docs/developer/rest/list) uses /api/v1/models for available and
+  loaded model counts. A loaded model can be idle. Multiple instances of one model count once.
+  [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) requires
+  metrics and reports the requests_processing gauge from /metrics. Requests may include preprocessing.
+- Custom JSON sources expose /deskdash/status and return e.g. `{"timestamp":1700000000,"generating":2}`.
+  Supply the Unix time in seconds of the actual measurement and an integer count of current generations.
+  Future timestamps and observations more than 90 seconds old are rejected. Polling can miss short jobs.
+- Source settings stay on the Mac. Only provider type, sample time and counts can leave the Mac,
+  and only if both source sharing and activity sharing are enabled for a configured report destination.
+  Model identifiers and raw responses are discarded. The local widget feed includes port, source ID,
+  last valid counts and error category. Failed checks cannot refresh an old sample or share it as new.
+  These counts never contribute to agent totals, token totals or billing.

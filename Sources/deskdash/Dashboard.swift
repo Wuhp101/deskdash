@@ -64,6 +64,7 @@ final class Dashboard {
     /// What Music or Spotify is playing on this Mac; nil while nothing plays.
     private(set) var track: NowPlaying?
     var sessions: [AgentSession] = []
+    var toolReadings: [LocalTool.Reading] = []
     /// Claude Code's and Codex's plan limits, as each last reported them.
     var limits: [AgentLimits] = []
     /// The picture the photos page shows next; nil without a photos folder.

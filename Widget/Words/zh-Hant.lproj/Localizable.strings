@@ -685,3 +685,26 @@
 "%d direct · %d relayed" = "%d 台直接回報 · %d 台代轉";
 "%d routes unknown · %d delayed" = "%d 台來源不明 · %d 台回報延遲";
 "%d downloads pending · %d read errors" = "%d 個檔案待下載 · %d 個讀取錯誤";
+
+/* Local model sources */
+"%d available models" = "可用模型 %d";
+"%d loaded models" = "已載入 %d";
+"%d requests in progress" = "處理中的請求 %d";
+"%d generating" = "生成中 %d";
+"Check the port and response format" = "請檢查連接埠和回應格式";
+"No response from the local service" = "本機服務沒有回應";
+"Requires authentication" = "需要驗證身分";
+"Sample expired or clock mismatch" = "資料已過期或時鐘不同步";
+"Add local source" = "加入本機來源";
+"Local models" = "本機模型";
+"Checks run on this Mac every 30 seconds when enabled. Loaded models may be idle. Sharing requires activity sharing." = "啟用後每 30 秒在這台 Mac 檢查一次。已載入的模型可能仍在閒置。跨裝置顯示須同時開啟工作狀態分享。";
+"Local alias" = "本機別名";
+"Local port" = "連接埠";
+"Test connection" = "測試連線";
+"Remove source" = "移除來源";
+"Last sample %@" = "上次取樣 %@";
+"Share provider, counts and sample time" = "分享工具名稱、數量與取樣時間";
+"Reports loaded models only" = "只回報已載入的模型數";
+"Reports available and loaded models" = "回報可用和已載入的模型數";
+"Reports requests in progress when metrics are enabled" = "啟用 metrics 後可取得處理中的請求數";
+"Expects generating and timestamp (Unix seconds)" = "需要 generating 和 timestamp（Unix 秒數）";

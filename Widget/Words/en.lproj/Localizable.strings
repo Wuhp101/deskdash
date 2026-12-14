@@ -682,3 +682,26 @@
 "%d direct · %d relayed" = "%d direct · %d relayed";
 "%d routes unknown · %d delayed" = "%d routes unknown · %d delayed";
 "%d downloads pending · %d read errors" = "%d downloads pending · %d read errors";
+
+/* Local model sources */
+"%d available models" = "Available models: %d";
+"%d loaded models" = "Loaded models: %d";
+"%d requests in progress" = "Requests in progress: %d";
+"%d generating" = "Generating: %d";
+"Check the port and response format" = "Check the port and response format";
+"No response from the local service" = "No response from the local service";
+"Requires authentication" = "Requires authentication";
+"Sample expired or clock mismatch" = "Sample expired or clock mismatch";
+"Add local source" = "Add local source";
+"Local models" = "Local models";
+"Checks run on this Mac every 30 seconds when enabled. Loaded models may be idle. Sharing requires activity sharing." = "Checks run on this Mac every 30 seconds when enabled. Loaded models may be idle. Sharing requires activity sharing.";
+"Local alias" = "Local alias";
+"Local port" = "Local port";
+"Test connection" = "Test connection";
+"Remove source" = "Remove source";
+"Last sample %@" = "Last sample %@";
+"Share provider, counts and sample time" = "Share provider, counts and sample time";
+"Reports loaded models only" = "Reports loaded models only";
+"Reports available and loaded models" = "Reports available and loaded models";
+"Reports requests in progress when metrics are enabled" = "Reports requests in progress when metrics are enabled";
+"Expects generating and timestamp (Unix seconds)" = "Expects generating and timestamp (Unix seconds)";

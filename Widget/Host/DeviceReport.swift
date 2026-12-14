@@ -72,6 +72,18 @@ struct DeviceReport: View {
                                 fact(Words.t("Agents"), value: Words.t("%d waiting", a.waiting) + " · " + Words.t("%d working", a.working))
                             }
                         }.monospacedDigit()
+                        ForEach(Array((mac.models ?? []).prefix(8).enumerated()), id: \.offset) { _, sample in
+                            let title = HStack {
+                                Text(verbatim: sample.provider.rawValue).bold()
+                                Text(sample.sampled, style: .time).foregroundStyle(.secondary)
+                            }
+                            let detail = Text(sample.current(now) && !mac.offline(at: now)
+                                              ? sample.summary : Words.t("Sample expired or clock mismatch"))
+                            ViewThatFits(in: .horizontal) {
+                                HStack { title.fixedSize(); Spacer(); detail.fixedSize() }
+                                VStack(alignment: .leading, spacing: 3) { title; detail }
+                            }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }.padding(.bottom, 12)
                 }
             } else {

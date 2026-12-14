@@ -80,7 +80,7 @@ extension Config.Share {
             result.system = nil
             result.battery = nil
         }
-        if !activity { result.agents = nil }
+        if !activity { result.agents = nil; result.models = nil }
         if !activity || !sessionNames { result.sessions = nil }
         if !usage { result.tokens = nil }
         let permitted = input.meters?.all.filter { $0.source == nil ? allowances : customMeters } ?? []
@@ -247,8 +247,9 @@ final class SharePublisher {
         tokens?.stamp(at: now)
         let builtIn = dash.limits.flatMap { $0.meters(dash.config.limits) }
         let custom = cfg.customMeters ? meterFiles.read(after: Set(builtIn.map(\.id))) : []
+        let models = LocalTool.shared(dash.config.agents.localTools, dash.toolReadings, at: now)
         let status = RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every,
-                                  system: system, battery: battery, agents: monitored ? counts : nil, sessions: sessions, tokens: tokens,
+                                  system: system, battery: battery, agents: monitored ? counts : nil, models: models, sessions: sessions, tokens: tokens,
                                   meters: builtIn + custom, build: .current)
         return cfg.outgoing(status)
     }

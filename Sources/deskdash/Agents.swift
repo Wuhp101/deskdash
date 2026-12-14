@@ -109,6 +109,8 @@ final class AgentsService {
     private let dash: Dashboard
     private var task: Task<Void, Never>?
     private var tracker = SessionTracker()
+    private var probing: Task<Void, Never>?
+    private var tools: [LocalTool] = []
     private var lastSources: Config.Agents?
 
     init(dash: Dashboard) {
@@ -119,7 +121,34 @@ final class AgentsService {
         task = Task {
             while !Task.isCancelled {
                 scan()
+                monitorTools()
                 try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private func monitorTools() {
+        let sources = dash.config.agents.localTools.prefix(8).filter(\.enabled)
+        guard sources != tools else { return }
+        tools = sources
+        probing?.cancel()
+        dash.toolReadings = []
+        guard !sources.isEmpty else { return }
+        probing = Task { [dash] in
+            while !Task.isCancelled {
+                let previous = dash.toolReadings
+                let readings = await withTaskGroup(of: LocalTool.Reading.self) { group in
+                    for source in sources {
+                        let old = previous.first { $0.matches(source) }
+                        group.addTask { await source.probe(previous: old) }
+                    }
+                    var results = [LocalTool.Reading]()
+                    for await result in group { results.append(result) }
+                    return results
+                }
+                guard !Task.isCancelled else { return }
+                dash.toolReadings = readings
+                try? await Task.sleep(for: .seconds(30))
             }
         }
     }
