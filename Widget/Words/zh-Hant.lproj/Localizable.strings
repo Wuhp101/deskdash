@@ -712,3 +712,13 @@
 "Redo board edit" = "重做編輯";
 "Save failed. Retry" = "儲存失敗，重試";
 "Duplicate tile" = "複製卡片";
+
+/* Board presets */
+"Focus" = "專注";
+"AI work" = "AI 工作";
+"Device maintenance" = "裝置維護";
+"Travel" = "旅行";
+"Bedside" = "床頭";
+"Finance" = "財經";
+"Custom tracking" = "自訂追蹤";
+"New from preset" = "從範本新增";

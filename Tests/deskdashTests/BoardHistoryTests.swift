@@ -2,6 +2,21 @@ import XCTest
 @testable import deskdash
 
 final class BoardHistoryTests: XCTestCase {
+    func testEveryPresetFitsAllWidgetSizesWithoutImplicitSymbols() {
+        for preset in BoardPreset.allCases {
+            for size in BoardSize.allCases {
+                let board = preset.make(size)
+                XCTAssertNotEqual(board.id, preset.make(size).id)
+                XCTAssertFalse(board.tiles.isEmpty)
+                XCTAssertTrue(board.layout().left.isEmpty, "\(preset) \(size)")
+                for tile in board.tiles {
+                    XCTAssertTrue(BoardTileKind.named(tile.kind)?.spans(in: size).contains(tile.span) == true)
+                    if tile.kind == "ticker" { XCTAssertNil(tile.argument) }
+                }
+            }
+        }
+    }
+
     func testDuplicatePreservesContentAndPlacement() throws {
         let original = BoardTile("meter", BoardSpan(2, 1), "example")
         for size in BoardSize.allCases {

@@ -709,3 +709,13 @@
 "Redo board edit" = "Redo board edit";
 "Save failed. Retry" = "Save failed. Retry";
 "Duplicate tile" = "Duplicate tile";
+
+/* Board presets */
+"Focus" = "Focus";
+"AI work" = "AI work";
+"Device maintenance" = "Device maintenance";
+"Travel" = "Travel";
+"Bedside" = "Bedside";
+"Finance" = "Finance";
+"Custom tracking" = "Custom tracking";
+"New from preset" = "New from preset";

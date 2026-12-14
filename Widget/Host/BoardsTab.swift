@@ -73,10 +73,24 @@ final class BoardsModel: ObservableObject {
 
     // MARK: boards
 
+    func create(_ preset: BoardPreset) {
+        var board = preset.make(size)
+        let base = board.name
+        var number = 2
+        while boards.boards.contains(where: { $0.name == board.name }) {
+            board.name = base + " " + String(number)
+            number += 1
+        }
+        insert(board)
+    }
+
     func add() {
         let names = Set(boards.boards.map(\.name))
         let name = (1...).lazy.map { t("Board %@", $0) }.first { !names.contains($0) }!
-        let board = WidgetBoard(name: name, size: size, tiles: [])
+        insert(WidgetBoard(name: name, size: size, tiles: []))
+    }
+
+    private func insert(_ board: WidgetBoard) {
         history.record(snapshot)
         boards.boards.append(board)
         selected = board.id
@@ -198,6 +212,14 @@ struct BoardsTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
+                Menu(Words.t("New from preset")) {
+                    Button(t("New Board")) { model.add() }
+                    Divider()
+                    ForEach(BoardPreset.allCases, id: \.self) { preset in
+                        Button(preset.title) { model.create(preset) }
+                    }
+                }.fixedSize()
+                Spacer()
                 Button(Words.t("Undo board edit")) { model.restore(redo: false) }.disabled(!model.history.canUndo)
                 Button(Words.t("Redo board edit")) { model.restore(redo: true) }.disabled(!model.history.canRedo)
                 if model.saveFailed {

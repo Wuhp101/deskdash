@@ -407,3 +407,58 @@ extension WidgetBoard {
         return copy
     }
 }
+
+/// Templates create content only. Selecting one never changes permissions, sources or subscriptions.
+enum BoardPreset: CaseIterable {
+    case focus, work, maintenance, travel, bedside, finance, tracking
+
+    var title: String {
+        switch self {
+        case .focus: Words.t("Focus")
+        case .work: Words.t("AI work")
+        case .maintenance: Words.t("Device maintenance")
+        case .travel: Words.t("Travel")
+        case .bedside: Words.t("Bedside")
+        case .finance: Words.t("Finance")
+        case .tracking: Words.t("Custom tracking")
+        }
+    }
+
+    private var kinds: [String] {
+        switch self {
+        case .focus: ["clock", "agents-summary", "date", "now-playing"]
+        case .work: ["agents-summary", "meter", "tokens-today", "meter"]
+        case .maintenance: ["cpu", "memory", "temperature", "storage"]
+        case .travel: ["weather", "clock", "battery", "network"]
+        case .bedside: ["clock", "weather", "date", "battery"]
+        case .finance: ["ticker", "clock", "date", "network"]
+        case .tracking: ["meter", "meter", "meter", "clock"]
+        }
+    }
+
+    func make(_ size: BoardSize) -> WidgetBoard {
+        let wide = BoardSpan(2, 1), square = BoardSpan(2, 2)
+        var meter = 0
+        var tiles = kinds.map { kind in
+            if kind == "meter" { meter += 1 }
+            let preferred: BoardSpan = size == .small ? .unit : size == .medium ? wide : square
+            let spans = BoardTileKind.named(kind)?.spans(in: size) ?? []
+            let span = spans.contains(preferred) ? preferred : wide
+            return BoardTile(kind, span, kind == "meter" && meter > 1 ? String(meter) : nil)
+        }
+        if size == .extraLarge {
+            let extras: [String]
+            switch self {
+            case .work, .tracking: extras = ["tokens-heatmap", "cpu", "memory", "clock"]
+            case .maintenance: extras = ["gpu", "network", "battery", "clock"]
+            case .focus, .finance: extras = ["battery", "cpu", "memory", "storage"]
+            case .travel, .bedside: extras = ["storage", "now-playing"]
+            }
+            for kind in extras where !tiles.contains(where: { $0.kind == kind }) {
+                let spans = BoardTileKind.named(kind)?.spans(in: size) ?? []
+                tiles.append(BoardTile(kind, spans.contains(square) ? square : wide))
+            }
+        }
+        return WidgetBoard(name: title, size: size, tiles: tiles)
+    }
+}

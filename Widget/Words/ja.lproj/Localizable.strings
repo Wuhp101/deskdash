@@ -719,3 +719,13 @@
 "Redo board edit" = "編集をやり直す";
 "Save failed. Retry" = "保存に失敗。再試行";
 "Duplicate tile" = "タイルを複製";
+
+/* Board presets */
+"Focus" = "集中";
+"AI work" = "AI 作業";
+"Device maintenance" = "デバイスの管理";
+"Travel" = "旅行";
+"Bedside" = "ベッドサイド";
+"Finance" = "マネー";
+"Custom tracking" = "カスタム追跡";
+"New from preset" = "テンプレートから作成";
