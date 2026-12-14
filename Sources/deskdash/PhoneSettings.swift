@@ -33,6 +33,7 @@ struct PhoneSettings: Codable, Equatable, Sendable {
     /// "HH:MM-HH:MM": the hours the display dims, red, as StandBy does at night; "" never.
     var night = ""
     var boardEnabled = false
+    var cardOptions: [String: Bool] = [:]
     var boardLimits: [String: Int] = [:]
     var waitingAlerts = true
     var planAlerts = true
@@ -209,6 +210,10 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         for card in ReportCard.allCases where !card.thresholds.isEmpty {
             merge("limit." + card.rawValue, \.[limit: card], legacy: false)
         }
+        for card in ReportCard.allCases {
+            merge("wide." + card.rawValue, \.[fullWidth: card], legacy: false)
+            merge("conditional." + card.rawValue, \.[conditional: card], legacy: false)
+        }
         merge("boardEnabled", \.boardEnabled, legacy: false)
         merge("boardSource", \.boardSource, legacy: false)
         merge("boardCards", \.boardCards, legacy: false)
@@ -248,6 +253,11 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         boardEnabled = get(.boardEnabled, d.boardEnabled)
         waitingAlerts = get(.waitingAlerts, d.waitingAlerts)
         planAlerts = get(.planAlerts, d.planAlerts)
+        let options = get(.cardOptions, d.cardOptions)
+        for card in ReportCard.allCases {
+            self[fullWidth: card] = options["wide." + card.rawValue] == true
+            self[conditional: card] = options["conditional." + card.rawValue] == true
+        }
         let limits = get(.boardLimits, d.boardLimits)
         for card in ReportCard.allCases {
             if let value = limits[card.rawValue] { self[limit: card] = value }
@@ -369,6 +379,35 @@ extension PhoneSettings {
         }.first
     }
 
+    subscript(fullWidth card: ReportCard) -> Bool {
+        get { cardOptions["wide." + card.rawValue] == true }
+        set { cardOptions["wide." + card.rawValue] = newValue ? true : nil }
+    }
+
+    subscript(conditional card: ReportCard) -> Bool {
+        get { cardOptions["conditional." + card.rawValue] == true }
+        set { cardOptions["conditional." + card.rawValue] = newValue && !card.thresholds.isEmpty ? true : nil }
+    }
+
+    func cardRows(columns: Int, mac: RemoteStatus?, at now: Date) -> [[ReportCard]] {
+        var rows: [[ReportCard]] = []
+        var line: [ReportCard] = []
+        for card in boardCards {
+            // A missing reading is not evidence of recovery. Keep the unavailable card visible.
+            if self[conditional: card], self[limit: card] > 0, let mac,
+               card.measured(mac, at: now) != nil, !warning(card, mac: mac, at: now) { continue }
+            if self[fullWidth: card] {
+                if !line.isEmpty { rows.append(line); line = [] }
+                rows.append([card])
+            } else {
+                line.append(card)
+                if line.count >= columns { rows.append(line); line = [] }
+            }
+        }
+        if !line.isEmpty { rows.append(line) }
+        return rows
+    }
+
     func boardColumns(wide: Bool, override: Int, width: Double, accessible: Bool) -> Int {
         let wanted = override == 0 ? (wide ? landscapeColumns : portraitColumns) : override
         if accessible || width < 290 { return 1 }
@@ -381,6 +420,7 @@ struct ReportHistory {
     private struct Board: Equatable {
         let enabled: Bool
         let cards: [ReportCard]
+        let options: [String: Bool]
         let limits: [String: Int]
         let source: String
         let portrait: Int
@@ -389,6 +429,7 @@ struct ReportHistory {
         init(_ s: PhoneSettings) {
             enabled = s.boardEnabled
             cards = s.boardCards
+            options = s.cardOptions
             limits = s.boardLimits
             source = s.boardSource
             portrait = s.portraitColumns
@@ -398,6 +439,7 @@ struct ReportHistory {
         func restore(_ s: inout PhoneSettings) {
             s.boardEnabled = enabled
             s.boardCards = cards
+            s.cardOptions = options
             s.boardLimits = limits
             s.boardSource = source
             s.portraitColumns = portrait

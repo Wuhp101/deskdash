@@ -759,3 +759,6 @@
 "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "ボードが有効でアプリを開いている間、しきい値に達したカードを強調します。バッテリーは指定値以下で通知します。";
 "Usage unavailable" = "使用量を確認できません";
 "Unclassified" = "未分類";
+"Full width" = "横幅いっぱい";
+"Hide when within limits" = "しきい値に達するまで非表示";
+"All hidden cards are within limits" = "すべてのカードがしきい値の範囲内です";

@@ -233,6 +233,12 @@ struct ReportBoardControls: View {
                             .accessibilityLabel(Words.t("Alert threshold for %@", card.title))
                     }
                     Menu {
+                        Toggle(Words.t("Full width"), isOn: field(\.[fullWidth: card]))
+                        if !card.thresholds.isEmpty {
+                            Toggle(Words.t("Hide when within limits"), isOn: field(\.[conditional: card]))
+                                .disabled(settings[limit: card] == 0)
+                        }
+                        Divider()
                         Button(Words.t("Move up")) { move(card, -1) }.disabled(settings.boardCards.first == card)
                         Button(Words.t("Move down")) { move(card, 1) }.disabled(settings.boardCards.last == card)
                         Button(Words.t("Remove"), role: .destructive) {

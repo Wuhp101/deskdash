@@ -73,3 +73,34 @@ final class BoardAlertsTests: XCTestCase {
         XCTAssertEqual(try decoder.decode(PhoneSettings.self, from: encoder.encode(both)), PhoneSettings.newer(a, b))
     }
 }
+
+extension BoardAlertsTests {
+    func testSharedCardOptionsAndVisibility() throws {
+        let base = PhoneSettings().editing(by: "A", at: start) {
+            $0.boardEnabled = true
+            $0.boardCards = [.cpu, .battery, .agents, .clock, .date]
+            $0[limit: .battery] = 20
+        }
+        let phone = base.editing(by: "B", at: start + 1) { $0[fullWidth: .agents] = true }
+        let desktop = base.editing(by: "C", at: start + 2) { $0[conditional: .battery] = true }
+        let merged = try XCTUnwrap(PhoneSettings.newer(phone, desktop))
+        XCTAssertEqual(merged, PhoneSettings.newer(desktop, phone))
+        let (encoder, decoder) = PhoneSettings.coder()
+        var settings = try decoder.decode(PhoneSettings.self, from: encoder.encode(merged))
+        let mac = RemoteStatus(id: "lab", name: "Lab", written: start,
+                               battery: .init(level: 0.4, charging: false, onPower: false, minutesLeft: nil, lowPower: false))
+        var low = mac
+        low.battery?.level = 0.2
+        let cases: [(RemoteStatus?, Date, Bool)] = [(mac, start, false), (low, start, true),
+                                                     (nil, start, true), (mac, start + 3600, true)]
+        for (sample, date, visible) in cases {
+            XCTAssertEqual(settings.cardRows(columns: 2, mac: sample, at: date),
+                           [visible ? [.cpu, .battery] : [.cpu], [.agents], [.clock, .date]])
+        }
+        var history = ReportHistory()
+        history.record(&settings) { $0[fullWidth: .agents] = false; $0[limit: .battery] = 0 }
+        XCTAssertEqual(settings.cardRows(columns: 3, mac: mac, at: start), [[.cpu, .battery, .agents], [.clock, .date]])
+        history.step(&settings, redo: false)
+        XCTAssertEqual(settings.cardRows(columns: 3, mac: mac, at: start), [[.cpu], [.agents], [.clock, .date]])
+    }
+}

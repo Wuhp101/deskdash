@@ -752,3 +752,6 @@
 "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "啟用看板後，App 開啟時達到門檻會標示該卡片。電池電量降到指定值時提醒。";
 "Usage unavailable" = "暫無可核對的用量";
 "Unclassified" = "未分類";
+"Full width" = "佔滿整列";
+"Hide when within limits" = "未達提醒門檻時隱藏";
+"All hidden cards are within limits" = "所有卡片都未達提醒門檻";

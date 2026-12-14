@@ -105,6 +105,12 @@ account identifiers, meter arguments, symbols, or endpoint details. Later edits 
 widget board are independent. A blank board is skipped. The iPhone can override the shared column
 counts locally. Narrow screens and accessibility text can reduce the number of columns.
 
+In each card's menu, Full width gives that card its own row. Short rows share the available
+width without empty slots. Hide when within limits requires an alert threshold. It hides a
+card only after a valid reading falls on the safe side of the threshold. Missing or stale data
+keeps the card visible. Disabling the threshold also shows the card. These options sync per
+card independently of order and participate in board undo.
+
 Automatic chooses a recently reporting Mac when available, preferring a stable device ID. A pinned
 Mac is never silently replaced. The name and age above the grid identify the source. Device values
 become unavailable when the source stops reporting. The time and date cards use the phone's clock.

@@ -59,44 +59,57 @@ struct PhoneBoardPage: View {
                     } else {
                         Text(Words.t("Source unavailable")).foregroundStyle(Ink.amber)
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
-                        ForEach(settings.boardCards, id: \.self) { card in
-                            let result = value(card, mac: mac, at: now)
-                            let local = card == .clock || card == .date
-                            let warning = settings.warning(card, mac: mac, at: now)
-                            Button {
-                                if let mac { model.inspect(.mac(mac.id)) }
-                            } label: {
-                                VStack(alignment: .leading, spacing: wide ? 4 : 10) {
-                                    Text(card.title).font(.subheadline.weight(.medium))
-                                        .foregroundStyle(warning ? Ink.amber : Ink.muted)
-                                    if warning {
-                                        Text(Words.t("Alert · %@", card.thresholdText(settings[limit: card])))
-                                            .font(.caption.bold()).foregroundStyle(Ink.amber)
-                                    }
-                                    Text(result ?? "—")
-                                        .font(card == .models || card == .agents || typeSize.isAccessibilitySize ? .headline : .dash(wide ? 22 : 28))
-                                        .lineLimit(card == .models || typeSize.isAccessibilitySize ? nil : 2)
-                                        .monospacedDigit().minimumScaleFactor(0.65)
-                                        .foregroundStyle(result == nil ? Ink.muted : Color.white)
-                                    if let mac, let gauge = gauge(card, mac: mac, at: now) {
-                                        GeometryReader { area in
-                                            Capsule().fill(Ink.line).overlay(alignment: .leading) {
-                                                Capsule().fill(warning ? Ink.amber : gauge.1).frame(width: area.size.width * gauge.0)
-                                            }
-                                        }.frame(height: 4).accessibilityHidden(true)
-                                    }
+                    let rows = settings.cardRows(columns: columns, mac: mac, at: now)
+                    if rows.isEmpty && !settings.boardCards.isEmpty {
+                        Text(Words.t("All hidden cards are within limits")).foregroundStyle(Ink.muted)
+                    }
+                    VStack(spacing: 10) {
+                        ForEach(rows, id: \.self) { row in
+                            HStack(spacing: 10) {
+                                ForEach(row, id: \.self) { card in
+                                    tile(card, mac: mac, at: now)
                                 }
-                                .frame(maxWidth: .infinity, minHeight: wide ? 52 : 76, alignment: .leading)
-                                .padding(wide ? 10 : 16).plate(warning ? Ink.amber : local ? Ink.sky : Ink.mint)
-                                .accessibilityElement(children: .combine)
                             }
-                            .buttonStyle(.plain).disabled(local || mac == nil)
                         }
                     }
                 }
             }.scrollBounceBehavior(.basedOnSize)
         }
+    }
+
+    private func tile(_ card: ReportCard, mac: RemoteStatus?, at now: Date) -> some View {
+        let settings = model.settings
+        let result = value(card, mac: mac, at: now)
+        let local = card == .clock || card == .date
+        let warning = settings.warning(card, mac: mac, at: now)
+        return Button {
+            if let mac { model.inspect(.mac(mac.id)) }
+        } label: {
+            VStack(alignment: .leading, spacing: wide ? 4 : 10) {
+                Text(card.title).font(.subheadline.weight(.medium))
+                    .foregroundStyle(warning ? Ink.amber : Ink.muted)
+                if warning {
+                    Text(Words.t("Alert · %@", card.thresholdText(settings[limit: card])))
+                        .font(.caption.bold()).foregroundStyle(Ink.amber)
+                }
+                Text(result ?? "—")
+                    .font(card == .models || card == .agents || typeSize.isAccessibilitySize ? .headline : .dash(wide ? 22 : 28))
+                    .lineLimit(card == .models || typeSize.isAccessibilitySize ? nil : 2)
+                    .monospacedDigit().minimumScaleFactor(0.65)
+                    .foregroundStyle(result == nil ? Ink.muted : Color.white)
+                if let mac, let gauge = gauge(card, mac: mac, at: now) {
+                    GeometryReader { area in
+                        Capsule().fill(Ink.line).overlay(alignment: .leading) {
+                            Capsule().fill(warning ? Ink.amber : gauge.1).frame(width: area.size.width * gauge.0)
+                        }
+                    }.frame(height: 4).accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: wide ? 52 : 76, alignment: .leading)
+            .padding(wide ? 10 : 16).plate(warning ? Ink.amber : local ? Ink.sky : Ink.mint)
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.plain).disabled(local || mac == nil)
     }
 
     private func gauge(_ card: ReportCard, mac: RemoteStatus, at now: Date) -> (Double, Color)? {

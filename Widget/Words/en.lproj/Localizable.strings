@@ -749,3 +749,6 @@
 "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit." = "While the board is enabled and the app is open, a new threshold crossing highlights the card. Battery alerts use the lower limit.";
 "Usage unavailable" = "Usage unavailable";
 "Unclassified" = "Unclassified";
+"Full width" = "Full width";
+"Hide when within limits" = "Hide when within limits";
+"All hidden cards are within limits" = "All hidden cards are within limits";
