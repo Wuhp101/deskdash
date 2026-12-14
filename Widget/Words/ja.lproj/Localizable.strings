@@ -686,3 +686,9 @@
 "These switches control work status only. Set token counts and plan limits separately." = "ここでは作業状況のみを切り替えます。トークン数とプランの上限は別に設定できます。";
 "%d sessions" = "%d 件";
 "Alert when remaining plan usage falls below" = "プランの残量が次の割合を下回ったら通知";
+"Check the iPhone clock" = "iPhone の時刻を確認してください";
+"iPhone build" = "iPhone ビルド";
+"Recent reports at last read" = "前回読み込み時の最新報告";
+"%d direct · %d relayed" = "直接 %d 台 · 中継 %d 台";
+"%d routes unknown · %d delayed" = "経路不明 %d 台 · 遅延 %d 台";
+"%d downloads pending · %d read errors" = "ダウンロード待ち %d 件 · 読み取りエラー %d 件";

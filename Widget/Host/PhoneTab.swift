@@ -90,10 +90,7 @@ struct PhoneTab: View {
                 Label(t("Folder"), systemImage: RemoteFolder.phoneFolder != nil ? "icloud" : "folder")
             }
             if let seen = store.seen {
-                LabeledContent(t("Last read the folder")) {
-                    Text(t("%@ · %d Macs", MacsTab.ago(seen.read, now), seen.macs))
-                        .foregroundStyle(now.timeIntervalSince(seen.read) < 900 ? .green : .secondary)
-                }
+                PhoneReceiptView(seen: seen, now: now)
             } else if store.read != nil && store.error == nil && RemoteFolder.phoneFolder != nil {
                 Label(Words.t("[phone] Waiting for iPhone"), systemImage: "iphone")
                     .foregroundStyle(.secondary)
@@ -225,5 +222,42 @@ struct PhoneTab: View {
                         s.night = start ? "\(picked)-\(kept)" : "\(kept)-\(picked)"
                     }
                 })
+    }
+}
+
+struct PhoneReceiptView: View {
+    let seen: PhoneSeen
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent(Words.t("Last read the folder")) {
+                if seen.read > now + 120 {
+                    Text(Words.t("Check the iPhone clock")).foregroundStyle(.orange)
+                } else {
+                    Text(Words.t("%@ · %d Macs", MacsTab.ago(seen.read, now), seen.macs))
+                        .foregroundStyle(seen.current(at: now) ? Color.primary : Color.secondary)
+                }
+            }
+            if let build = seen.build {
+                LabeledContent(Words.t("iPhone build")) {
+                    Text([seen.version, build].compactMap { $0 }.joined(separator: " · "))
+                        .monospacedDigit().lineLimit(1).truncationMode(.middle)
+                }
+            }
+            if let c = seen.counts {
+                Divider()
+                LabeledContent(Words.t("Recent reports at last read")) {
+                    Text(Words.t("%d direct · %d relayed", c.direct, c.relayed))
+                }
+                if c.unknown > 0 || c.stale > 0 {
+                    Text(Words.t("%d routes unknown · %d delayed", c.unknown, c.stale)).foregroundStyle(.secondary)
+                }
+                if c.pending > 0 || c.problems > 0 {
+                    Text(Words.t("%d downloads pending · %d read errors", c.pending, c.problems)).foregroundStyle(.orange)
+                }
+            }
+        }
+        .padding(.vertical, 3)
     }
 }

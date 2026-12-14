@@ -679,3 +679,9 @@
 "These switches control work status only. Set token counts and plan limits separately." = "這些開關只控制工作狀態。Token 用量和方案額度可分別設定。";
 "%d sessions" = "%d 個工作";
 "Alert when remaining plan usage falls below" = "方案剩餘額度低於此比例時提醒";
+"Check the iPhone clock" = "請檢查 iPhone 時間";
+"iPhone build" = "iPhone 組建版本";
+"Recent reports at last read" = "上次讀取時的近期回報";
+"%d direct · %d relayed" = "%d 台直接回報 · %d 台代轉";
+"%d routes unknown · %d delayed" = "%d 台來源不明 · %d 台回報延遲";
+"%d downloads pending · %d read errors" = "%d 個檔案待下載 · %d 個讀取錯誤";

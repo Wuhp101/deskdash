@@ -274,7 +274,7 @@ enum PhoneShared {
         let observed = Date()
         var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).filter { $0.plausible(at: observed) }.map { ($0.id, $0) },
                               uniquingKeysWith: { a, _ in a })
-        var listed = false, items = 0, macs = Set<String>()
+        var listed = false, items = 0
         var downloading: [String] = [], problems: [String: String] = [:]
         for folder in all {
             let accessing = folder.startAccessingSecurityScopedResource()
@@ -291,10 +291,11 @@ enum PhoneShared {
             note("\(name): access \(accessing ? "granted" : "not granted"), \(scan.macs.count) Macs, "
                  + "\(scan.downloading.count + late.count) downloading, \(scan.problems.count) problems")
             listed = true
-            if folder == primary { syncSettings(folder) }
-            defer { if folder == primary { markSeen(folder, macs: macs.count) } }
+            if folder == primary {
+                syncSettings(folder)
+                markSeen(folder, scan: scan, pending: late)
+            }
             for mac in scan.macs {
-                macs.insert(mac.id)
                 byID[mac.id] = mac.combined(with: byID[mac.id], at: observed)
             }
             items += (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0
@@ -393,14 +394,22 @@ enum PhoneShared {
         }
     }
 
-    nonisolated(unsafe) private static var lastSeen = Date.distantPast
+    private static let receiptLock = NSLock()
+    nonisolated(unsafe) private static var lastSeen: (URL, PhoneSeen)?
 
-    /// Tells the Macs this iPhone reads the folder (settings/phone-seen.json), at most every 5 minutes.
-    private static func markSeen(_ folder: URL, macs: Int) {
-        guard Date().timeIntervalSince(lastSeen) >= 300 else { return }
-        lastSeen = Date()
+    private static func markSeen(_ folder: URL, scan: RemoteFolder.Scan, pending: [String]) {
+        receiptLock.lock()
+        defer { receiptLock.unlock() }
+        let now = Date()
         let build = Bundle.main.object(forInfoDictionaryKey: "DeskdashCommit") as? String
-        try? PhoneSeen(read: lastSeen, macs: macs, build: build).write(to: folder)
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        let previous = lastSeen?.0 == folder ? lastSeen?.1 : nil
+        guard let receipt = PhoneSeen.receipt(scan: scan, pending: pending, at: now, build: build, version: version),
+              receipt.shouldReplace(previous, at: now) else { return }
+        do {
+            try receipt.write(to: folder)
+            lastSeen = (folder, receipt)
+        } catch { note("receipt error \((error as NSError).code)") }
     }
 
     /// Brings every Mac's newest file down from iCloud at once, so the scan after reads them from the iPhone. A folder

@@ -130,7 +130,8 @@ enabled. Turn off publishing to stop future writes and relays from this Mac. Exi
 A Mac can relay older clients’ reports from the custom folder into iCloud, keeping the original report time.
 
 The iPhone and Mac also share layout settings in `settings/phone.json`. The iPhone records its read time,
-build and device count in `settings/phone-seen.json`. The last 300 diagnostic lines in `.deskdash-iphone.log`
+build and aggregate device, delivery, delay, download and error counts in `settings/phone-seen.json`.
+The receipt contains no device identifiers, names, paths or error descriptions. The last 300 diagnostic lines in `.deskdash-iphone.log`
 can include app or widget read times, access results, counts and error codes. Older versions could include
 folder names or system error descriptions. Widgets can use the last snapshot stored in the local app group.
 

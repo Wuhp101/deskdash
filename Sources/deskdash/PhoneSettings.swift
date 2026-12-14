@@ -144,6 +144,45 @@ struct PhoneSeen: Codable, Equatable, Sendable {
     var read: Date
     var macs: Int
     var build: String?
+    var version: String?
+    var counts: Counts?
+
+    struct Counts: Codable, Equatable, Sendable {
+        var direct = 0
+        var relayed = 0
+        var unknown = 0
+        var stale = 0
+        var pending = 0
+        var problems = 0
+    }
+
+    /// Only files actually read from the primary folder. A local cache or second folder
+    /// cannot prove delivery through this one. No machine names or identifiers are sent.
+    static func receipt(scan: RemoteFolder.Scan, pending: [String], at now: Date,
+                        build: String?, version: String?) -> Self? {
+        guard scan.listed else { return nil }
+        var counts = Counts()
+        for mac in scan.macs {
+            if mac.offline(at: now) { counts.stale += 1; continue }
+            switch mac.phoneDelivery {
+            case .direct: counts.direct += 1
+            case .relayed: counts.relayed += 1
+            case nil: counts.unknown += 1
+            }
+        }
+        counts.pending = Set(scan.downloading + pending).count
+        counts.problems = scan.problems.count
+        return Self(read: now, macs: scan.macs.count, build: build, version: version, counts: counts)
+    }
+
+    func current(at now: Date) -> Bool { (-120..<900).contains(now.timeIntervalSince(read)) }
+
+    func shouldReplace(_ old: Self?, at now: Date) -> Bool {
+        guard let old else { return true }
+        let elapsed = now.timeIntervalSince(old.read)
+        return elapsed < -120 || elapsed >= 300 || build != old.build || version != old.version ||
+            (elapsed >= 60 && (counts != old.counts || macs != old.macs))
+    }
 
     static func url(in folder: URL) -> URL {
         folder.appendingPathComponent(PhoneSettings.folder, isDirectory: true).appendingPathComponent(PhoneSettings.seenName)

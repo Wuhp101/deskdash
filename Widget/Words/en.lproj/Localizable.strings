@@ -676,3 +676,9 @@
 "These switches control work status only. Set token counts and plan limits separately." = "These switches control work status only. Set token counts and plan limits separately.";
 "%d sessions" = "%d sessions";
 "Alert when remaining plan usage falls below" = "Alert when remaining plan usage falls below";
+"Check the iPhone clock" = "Check the iPhone clock";
+"iPhone build" = "iPhone build";
+"Recent reports at last read" = "Recent reports at last read";
+"%d direct · %d relayed" = "%d direct · %d relayed";
+"%d routes unknown · %d delayed" = "%d routes unknown · %d delayed";
+"%d downloads pending · %d read errors" = "%d downloads pending · %d read errors";

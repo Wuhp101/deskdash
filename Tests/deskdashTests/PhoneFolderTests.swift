@@ -108,3 +108,45 @@ final class PhoneFolderTests: XCTestCase {
         }
     }
 }
+
+extension PhoneFolderTests {
+    func testReceiptCoverageAndLegacyReads() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var scan = RemoteFolder.Scan()
+        func report() -> PhoneSeen? {
+            PhoneSeen.receipt(scan: scan, pending: ["sample-file"], at: now, build: "abcdef0", version: "1.0.2")
+        }
+        XCTAssertNil(report())
+        scan.listed = true
+        scan.downloading = ["sample-file", "other-file"]
+        scan.problems = ["sample-file": "private error"]
+        let rows: [(RemoteStatus.PhoneDelivery?, Double)] = [(.direct, 0), (.relayed, 5), (nil, 7), (.direct, 900)]
+        for (index, record) in rows.enumerated() {
+            var mac = RemoteStatus(id: "sample-id-\(index)", name: "sample-name", written: now - record.1)
+            mac.phoneDelivery = record.0
+            scan.macs.append(mac)
+        }
+        let receipt = try XCTUnwrap(report())
+        XCTAssertEqual(receipt.macs, 4)
+        XCTAssertEqual(receipt.counts, .init(direct: 1, relayed: 1, unknown: 1, stale: 1, pending: 2, problems: 1))
+        let (encoder, decoder) = PhoneSettings.coder()
+        let data = try encoder.encode(receipt)
+        let text = String(decoding: data, as: UTF8.self)
+        for forbidden in ["sample-id", "sample-name", "sample-file", "private error"] {
+            XCTAssertFalse(text.contains(forbidden))
+        }
+        XCTAssertEqual(try decoder.decode(PhoneSeen.self, from: data), receipt)
+        let old = try decoder.decode(PhoneSeen.self, from: Data(#"{"read":"2026-01-02T10:00:00Z","macs":3}"#.utf8))
+        XCTAssertNil(old.counts)
+        XCTAssertNil(old.version)
+        for (seconds, shouldWrite, current) in [(-180, true, false), (0, false, true), (299, false, true),
+                                               (300, true, true), (900, true, false)] {
+            XCTAssertEqual(receipt.shouldReplace(receipt, at: now + Double(seconds)), shouldWrite)
+            XCTAssertEqual(receipt.current(at: now + Double(seconds)), current)
+        }
+        scan.macs = []
+        XCTAssertFalse(try XCTUnwrap(report()).shouldReplace(receipt, at: now + 59))
+        XCTAssertTrue(try XCTUnwrap(report()).shouldReplace(receipt, at: now + 60))
+        XCTAssertTrue(receipt.shouldReplace(nil, at: now))
+    }
+}
