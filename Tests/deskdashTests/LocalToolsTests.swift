@@ -283,3 +283,74 @@ extension LocalToolsTests {
         }
     }
 }
+
+/// The session intercepts every URL before any socket is opened. Never use an installed model.
+private final class LocalModelFixture: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, url.host == "127.0.0.1", url.path == "/api/ps",
+              request.httpMethod == "GET", request.httpBody == nil,
+              request.value(forHTTPHeaderField: "Cookie") == nil,
+              request.value(forHTTPHeaderField: "Authorization") == nil else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        let code: Int
+        var headers = [String: String]()
+        var data = Data(#"{"models":[{"name":"sample"}]}"#.utf8)
+        var origin = url
+        switch request.value(forHTTPHeaderField: "X-Test-Case") {
+        case "ok": code = 200
+        case "forbidden": code = 403
+        case "auth": code = 401
+        case "unavailable": code = 503
+        case "redirect": code = 302
+        case "unexpected": code = 200; origin = url.appendingPathComponent("other")
+        case "declared": code = 200; headers["Content-Length"] = "524289"
+        case "streamed": code = 200; data = Data(repeating: 32, count: 524289)
+        case "malformed": code = 200; data = Data("{}".utf8)
+        default:
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        }
+        let response = HTTPURLResponse(url: origin, statusCode: code, httpVersion: nil, headerFields: headers)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+extension LocalToolsTests {
+    @MainActor
+    func testIsolatedProviderTransportAndRecovery() async throws {
+        var tool = LocalTool(.ollama)
+        tool.enabled = true
+        tool[sharing: .loaded] = true
+        let cases: [(String, LocalTool.Failure?)] = [
+            ("ok", nil), ("auth", .auth), ("forbidden", .auth), ("redirect", .invalid),
+            ("unexpected", .invalid), ("unavailable", .unreachable), ("timeout", .unreachable),
+            ("declared", .invalid), ("streamed", .invalid), ("malformed", .invalid), ("ok", nil)
+        ]
+        var previous: LocalTool.Reading?
+        for (fixture, expected) in cases {
+            let config = LocalTool.sessionConfiguration()
+            XCTAssertNil(config.urlCredentialStorage)
+            XCTAssertNil(config.httpCookieStorage)
+            XCTAssertNil(config.urlCache)
+            XCTAssertEqual(config.timeoutIntervalForResource, 4)
+            config.protocolClasses = [LocalModelFixture.self]
+            config.httpAdditionalHeaders = ["X-Test-Case": fixture]
+            let transport = URLSession(configuration: config, delegate: ProviderRequest.NoRedirect(), delegateQueue: nil)
+            defer { transport.invalidateAndCancel() }
+            let result = await tool.probe(previous: previous, using: transport)
+            XCTAssertEqual(result.failure, expected, fixture)
+            XCTAssertEqual(result.sample?.loaded, 1, fixture)
+            if expected != nil { XCTAssertEqual(result.sample, previous?.sample, fixture) }
+            XCTAssertEqual(LocalTool.shared([tool], [result], at: Date()) != nil, expected == nil, fixture)
+            previous = result
+        }
+    }
+}

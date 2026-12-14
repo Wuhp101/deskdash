@@ -203,27 +203,39 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
         }
     }
 
-    private static let session: URLSession = {
+    static func sessionConfiguration() -> URLSessionConfiguration {
         let config = ProviderRequest.configuration()
         config.connectionProxyDictionary = [:]
         config.timeoutIntervalForResource = 4
-        return URLSession(configuration: config, delegate: ProviderRequest.NoRedirect(), delegateQueue: nil)
-    }()
+        return config
+    }
+
+    private static let session = URLSession(configuration: sessionConfiguration(),
+                                            delegate: ProviderRequest.NoRedirect(), delegateQueue: nil)
 
     func probe(previous: Reading? = nil) async -> Reading {
+        await probe(previous: previous, using: Self.session)
+    }
+
+    func probe(previous: Reading?, using transport: URLSession) async -> Reading {
         var result = Reading(id: id, provider: provider, port: port)
         if let previous, previous.matches(self) { result.sample = previous.sample }
         do {
             guard let url else { throw Failure.invalid }
-            let (bytes, response) = try await Self.session.bytes(from: url)
+            try Task.checkCancellation()
+            let (bytes, response) = try await transport.bytes(from: url)
+            defer { bytes.task.cancel() }
+            guard response.url == url else { throw Failure.invalid }
             let code = (response as? HTTPURLResponse)?.statusCode
             if code == 401 || code == 403 { throw Failure.auth }
+            if let code, (500...599).contains(code) { throw Failure.unreachable }
             guard code == 200, response.expectedContentLength <= 524288 else { throw Failure.invalid }
             var data = Data()
             for try await byte in bytes {
                 guard data.count < 524288 else { throw Failure.invalid }
                 data.append(byte)
             }
+            try Task.checkCancellation()
             do { result.sample = try parse(data, now: Date(), previous: result.sample) }
             catch let error as Failure { throw error }
             catch { throw Failure.invalid }
