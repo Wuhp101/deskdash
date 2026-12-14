@@ -49,3 +49,98 @@ final class UsageReplayTests: XCTestCase {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testReportingDates() {
+        let day = LocalDay.number(year: 2024, month: 2, day: 29)
+        let cases: [(String, Int?)] = [
+            ("2024-02-29T00:00:00Z", 0), ("2024-02-29T08:00:00.123456+08:00", 0),
+            ("2024-02-28T20:30:00-03:30", 0), ("2024-03-01T00:00:00+00:01", 86340),
+            ("2024-02-29T00:00:00+0800", -28800), ("2024-02-29T00:00:00.0Z", 0),
+            ("2023-02-29T00:00:00Z", nil), ("2024-02-30T00:00:00Z", nil),
+            ("2024-02-29T24:00:00Z", nil), ("2024-02-29T00:60:00Z", nil),
+            ("2024-02-29T00:00:60Z", nil), ("2024-02-29T00:00:00", nil),
+            ("2024-02-29T00:00:00.Z", nil), ("2024-02-29T00:00:00+08:60", nil),
+            ("2024-02-29T00:00:00+24:00", nil), ("2024-02-29T00:00:00Zextra", nil),
+            ("2024-02/29T00:00:00Z", nil), ("2024-02-29T00-00-00Z", nil)
+        ]
+        for (text, offset) in cases {
+            XCTAssertEqual(LocalDay.seconds(iso: text), offset.map { day * 86400 + $0 }, text)
+        }
+        for key in ["2024-02-30", "2024-02-29-extra", "2024--02-29", "2024-13-01", "0000-01-01"] {
+            XCTAssertNil(LocalDay.day(key: key), key)
+        }
+        XCTAssertEqual(LocalDay.day(key: "2024-02-29"), day)
+    }
+
+    func testClaudeStreamAndCopies() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = root.appendingPathComponent("example")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("session.jsonl")
+        let config = Config.Tokens(claude: root.path, codex: "", gemini: "", muse: "", history: "")
+        let scanner = TokenScanner(config)
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let clock = midnight + 3600
+        let day = LocalDay.of(midnight)
+        let formatter = ISO8601DateFormatter()
+        func row(_ id: String, _ delta: Double, _ output: Int, request: String = "", type: String = "assistant") -> String {
+            let time = formatter.string(from: midnight + delta)
+            let req = request.isEmpty ? "" : #""requestId":"\#(request)","#
+            let key = id.isEmpty ? "" : #""id":"\#(id)","#
+            return #"{"type": "\#(type)",\#(req)"timestamp":"\#(time)","message":{\#(key)"usage":{"input_tokens":2,"cache_creation_input_tokens":3,"cache_read_input_tokens":20,"output_tokens":\#(output)}}}"#
+        }
+        let partial = row("one", -2, 1)
+        let final = row("one", 3, 8, request: "call")
+        let second = row("", 4, 4, request: "another")
+        let rows: [(String, Int, Int)] = [
+            (partial, 1, 0), (final, 8, 0), (partial, 8, 0), (second, 8, 29),
+            (second, 8, 29), (row("invalid", 5, -4), 8, 29),
+            (row("other", 6, 8, type: "user"), 8, 29), (row("two", 7, 2), 8, 56)
+        ]
+        var lines = ""
+        for (i, item) in rows.enumerated() {
+            lines += item.0 + "\n"
+            try lines.write(to: file, atomically: true, encoding: .utf8)
+            let history = await scanner.refresh(now: clock + Double(301 * i), save: false)
+            XCTAssertEqual(history.on(day - 1)[.claude], TokenCount(input: 5, cached: 20, output: item.1), "append \(i)")
+            XCTAssertEqual(history.on(day)[.claude].total, item.2, "append \(i)")
+        }
+        let replay = await TokenScanner(config).refresh(save: false)
+        XCTAssertEqual(replay.on(day - 1)[.claude].total, 33)
+        XCTAssertEqual(replay.on(day)[.claude].total, 56)
+    }
+}
+
+extension UsageReplayTests {
+    func testDamagedHistoryRetainsOriginalAndEarlierBackup() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let logs = root.appendingPathComponent("archived_sessions")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("history.json")
+        let previous = file.appendingPathExtension("unreadable")
+        let text = #"{"days":{"2024-02-29":{"claude":{"input":9}},"2024-02-30":{"claude":{"input":10}},"2024-03-02":{"codex":{"cached":-2}}}}"#
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        try "earlier".write(to: previous, atomically: true, encoding: .utf8)
+        let row = #"{"timestamp":"2026-01-02T12:00:00Z","type": "token_usage_record","payload":{"response_id":"example","usage":{"input_tokens":3,"output_tokens":1}}}"#
+        try (row + "\n").write(to: logs.appendingPathComponent("rollout-test.jsonl"), atomically: true, encoding: .utf8)
+        let config = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: file.path)
+        let live = TokenScanner(config)
+        for save in [false, true] {
+            let result = await live.refresh(save: save)
+            XCTAssertEqual(result.days.values.reduce(0) { $0 + $1.total }, 13)
+            let files = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            let backups = files.filter { $0.lastPathComponent.hasPrefix("history.json.unreadable.") }
+            XCTAssertEqual(backups.count, save ? 1 : 0)
+            if save {
+                XCTAssertEqual(try String(contentsOf: XCTUnwrap(backups.first), encoding: .utf8), text)
+            } else {
+                XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), text)
+            }
+            XCTAssertEqual(try String(contentsOf: previous, encoding: .utf8), "earlier")
+        }
+        let restored = await TokenScanner(config).refresh(save: false)
+        XCTAssertEqual(restored.days.count, 2)
+        XCTAssertEqual(restored.days.values.reduce(0) { $0 + $1.total }, 13)
+    }
+}

@@ -175,9 +175,17 @@ enum LocalDay {
     }
 
     static func day(key: String) -> Int? {
-        let p = key.split(separator: "-").compactMap { Int($0) }
-        guard p.count == 3, (1...12).contains(p[1]), (1...31).contains(p[2]) else { return nil }
-        return number(year: p[0], month: p[1], day: p[2])
+        guard key.utf8.count == 10 else { return nil }
+        let parts = key.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              let date = validDay(year, month, day), Self.key(date) == key else { return nil }
+        return date
+    }
+
+    private static func validDay(_ year: Int, _ month: Int, _ day: Int) -> Int? {
+        guard (1...9999).contains(year), (1...12).contains(month), (1...31).contains(day) else { return nil }
+        let date = number(year: year, month: month, day: day)
+        return civil(date) == (year, month, day) ? date : nil
     }
 
     /// Seconds since 1970 from an ISO 8601 timestamp as both agents write them, "2026-09-23T07:34:57.718Z"; an offset
@@ -195,21 +203,26 @@ enum LocalDay {
                 }
                 return v
             }
-            guard b.count >= 19, b[4] == UInt8(ascii: "-"), b[10] == UInt8(ascii: "T"),
+            guard b.count >= 20, b[4] == UInt8(ascii: "-"), b[7] == UInt8(ascii: "-"),
+                  b[10] == UInt8(ascii: "T"), b[13] == UInt8(ascii: ":"), b[16] == UInt8(ascii: ":"),
                   let year = digits(0, 4), let month = digits(5, 2), let day = digits(8, 2),
-                  let hour = digits(11, 2), let minute = digits(14, 2), let second = digits(17, 2)
-            else { return nil }
+                  let date = validDay(year, month, day),
+                  let hour = digits(11, 2), hour < 24, let minute = digits(14, 2), minute < 60,
+                  let second = digits(17, 2), second < 60 else { return nil }
             var i = 19
-            if i < b.count, b[i] == UInt8(ascii: ".") {
+            if b[i] == UInt8(ascii: ".") {
                 i += 1
+                guard digits(i, 1) != nil else { return nil }
                 while i < b.count, (48...57).contains(b[i]) { i += 1 }
             }
-            var offset = 0
-            if i < b.count, b[i] == UInt8(ascii: "+") || b[i] == UInt8(ascii: "-"),
-               let h = digits(i + 1, 2), let m = digits(i + 4, 2) {
-                offset = (b[i] == UInt8(ascii: "+") ? 1 : -1) * (h * 3600 + m * 60)
-            }
-            return number(year: year, month: month, day: day) * 86_400 + hour * 3600 + minute * 60 + second - offset
+            guard i < b.count else { return nil }
+            let local = date * 86_400 + hour * 3600 + minute * 60 + second
+            if b[i] == UInt8(ascii: "Z") { return i + 1 == b.count ? local : nil }
+            let length = b.count - i
+            guard b[i] == UInt8(ascii: "+") || b[i] == UInt8(ascii: "-"),
+                  length == 5 || (length == 6 && b[i + 3] == UInt8(ascii: ":")),
+                  let h = digits(i + 1, 2), h < 24, let m = digits(b.count - 2, 2), m < 60 else { return nil }
+            return local - (b[i] == UInt8(ascii: "+") ? 1 : -1) * (h * 3600 + m * 60)
         }
     }
 
@@ -269,6 +282,7 @@ actor TokenScanner {
     private let gemini: String?
     private let muse: String?
     private var file: URL?  // the history file; nil once it turns out to be one not to write over
+    private var needsBackup = false
     private var places: [String: Place] = [:]
     private var walkedAt: Int?  // the last thorough pass
     private var listed: [String: (stamp: Int, folders: [String])] = [:]  // each folder when last listed: its time, in ns
@@ -299,11 +313,12 @@ actor TokenScanner {
     func refresh(now: Date = Date(), save: Bool) -> TokenHistory {
         let first = history == nil
         if first {
-            if let path = file, let days = Self.load(path, setAside: save) {
-                history = days
+            if let path = file {
+                let loaded = Self.load(path)
+                history = loaded.days
+                needsBackup = loaded.damaged
             } else {
                 history = [:]
-                if save { file = nil }
             }
             codexFloor = history?.mapValues { $0[.codex] } ?? [:]
             saved = history
@@ -334,9 +349,14 @@ actor TokenScanner {
         }
         if save, let file, merged != saved,
            savedAt.map({ now.timeIntervalSince($0) >= 600 || LocalDay.of($0) != LocalDay.of(now) }) ?? true {
-            Self.store(merged, to: file)
-            saved = merged
-            savedAt = now
+            if needsBackup {
+                guard Self.backup(file) else { return TokenHistory(days: merged) }
+                needsBackup = false
+            }
+            if Self.store(merged, to: file) {
+                saved = merged
+                savedAt = now
+            }
         }
         return TokenHistory(days: merged)
     }
@@ -554,10 +574,10 @@ actor TokenScanner {
         return total
     }
 
-    private static let assistant = Array(#""type":"assistant""#.utf8)
+    private static let assistant = Array(#""assistant""#.utf8)
     private static let usage = Array(#""usage""#.utf8)
-    private static let record = Array(#""type":"token_usage_record""#.utf8)
-    private static let tokenCount = Array(#""type":"token_count""#.utf8)
+    private static let record = Array(#""token_usage_record""#.utf8)
+    private static let tokenCount = Array(#""token_count""#.utf8)
     private static let modelCompleted = Array(#""model_completed""#.utf8)
 
     /// Counts the whole lines in `data`; returns the bytes they take, through the last newline.
@@ -618,24 +638,38 @@ actor TokenScanner {
             let output_tokens: Int?
         }
         let timestamp: String?
+        let type: String?
+        let uuid: String?
         let requestId: String?
         let message: Message?
     }
 
     private func countClaude(_ line: Data) {
-        guard let entry = try? decoder.decode(ClaudeLine.self, from: line), let message = entry.message,
+        guard let entry = try? decoder.decode(ClaudeLine.self, from: line), entry.type == "assistant",
+              let message = entry.message,
               let usage = message.usage, message.model != "<synthetic>",
               let time = entry.timestamp.flatMap(LocalDay.seconds(iso:))
         else { return }
-        let counts = Reply(time: time, input: max(0, usage.input_tokens ?? 0), cacheWrite: max(0, usage.cache_creation_input_tokens ?? 0),
-                         cacheRead: max(0, usage.cache_read_input_tokens ?? 0), output: max(0, usage.output_tokens ?? 0))
-        guard let id = message.id else {
-            return add(TokenCount(input: counts.input + counts.cacheWrite, cached: counts.cacheRead, output: counts.output), .claude,
-                       at: time)
-        }
+        let counts = Reply(time: time, input: usage.input_tokens ?? 0, cacheWrite: usage.cache_creation_input_tokens ?? 0,
+                           cacheRead: usage.cache_read_input_tokens ?? 0, output: usage.output_tokens ?? 0)
+        guard [counts.input, counts.cacheWrite, counts.cacheRead, counts.output].allSatisfy({ (0...Int.max / 4).contains($0) })
+        else { return }
+        // Message IDs remain stable when only some streamed rows include the request ID.
+        // Keep each fallback in its own namespace. Do not retain provider identifiers.
         var hasher = Hasher()
-        hasher.combine(id)
-        hasher.combine(entry.requestId)
+        if let id = message.id, !id.isEmpty {
+            hasher.combine("claude.message")
+            hasher.combine(id)
+        } else if let request = entry.requestId, !request.isEmpty {
+            hasher.combine("claude.request")
+            hasher.combine(request)
+        } else if let uuid = entry.uuid, !uuid.isEmpty {
+            hasher.combine("claude.event")
+            hasher.combine(uuid)
+        } else {
+            return add(TokenCount(input: counts.input + counts.cacheWrite, cached: counts.cacheRead, output: counts.output),
+                       .claude, at: time)
+        }
         let key = hasher.finalize()
         if seen.insert(key).inserted {
             recent[key] = counts
@@ -849,42 +883,55 @@ actor TokenScanner {
         var days: [String: DayTokens]
     }
 
-    /// The days in the history file. One that is there but cannot be read is never written over: with `setAside`, it is
-    /// renamed to `<name>.unreadable` and a new history starts; nil if even that failed.
-    private static func load(_ file: URL, setAside: Bool) -> [Int: DayTokens]? {
-        guard FileManager.default.fileExists(atPath: file.path) else { return [:] }
+    /// Preserve unknown or damaged rows before writing valid days back. A failed backup defers
+    /// the write, but the valid rows remain available for display.
+    private static func load(_ file: URL) -> (days: [Int: DayTokens], damaged: Bool) {
+        guard FileManager.default.fileExists(atPath: file.path) else { return ([:], false) }
+        var days: [Int: DayTokens] = [:]
         if let data = try? Data(contentsOf: file), let decoded = try? JSONDecoder().decode(HistoryFile.self, from: data) {
-            var days: [Int: DayTokens] = [:]
             for (key, tokens) in decoded.days {
-                if let day = LocalDay.day(key: key) { days[day] = tokens }
+                guard let day = LocalDay.day(key: key) else { continue }
+                var remaining = Int.max
+                guard tokens.agents.values.allSatisfy({ count in
+                    for value in [count.input, count.cached, count.output] {
+                        guard (0...remaining).contains(value) else { return false }
+                        remaining -= value
+                    }
+                    return true
+                }) else { continue }
+                days[day] = tokens
             }
-            return days
+            return (days, days.count != decoded.days.count)
         }
-        guard setAside else {
-            log("tokens: could not read \(file.path); going by the logs alone")
-            return [:]
-        }
-        let aside = file.appendingPathExtension("unreadable")
-        try? FileManager.default.removeItem(at: aside)
-        do {
-            try FileManager.default.moveItem(at: file, to: aside)
-            log("tokens: could not read \(file.path); kept it as \(aside.lastPathComponent) and started a new history")
-        } catch {
-            log("tokens: could not read \(file.path), nor set it aside, so no history is kept: \(error.localizedDescription)")
-            return nil
-        }
-        return [:]
+        return (days, true)
     }
 
-    private static func store(_ days: [Int: DayTokens], to file: URL) {
+    private static func backup(_ file: URL) -> Bool {
+        var aside = file.appendingPathExtension("unreadable")
+        if FileManager.default.fileExists(atPath: aside.path) {
+            aside = aside.appendingPathExtension(UUID().uuidString)
+        }
+        do {
+            try FileManager.default.copyItem(at: file, to: aside)
+            log("tokens: preserved unreadable history as \(aside.lastPathComponent)")
+        } catch {
+            log("tokens: could not back up unreadable history; deferring save")
+            return false
+        }
+        return true
+    }
+
+    private static func store(_ days: [Int: DayTokens], to file: URL) -> Bool {
         let body = HistoryFile(days: Dictionary(uniqueKeysWithValues: days.map { (LocalDay.key($0.key), $0.value) }))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try encoder.encode(body).write(to: file, options: .atomic)
+            return true
         } catch {
             log("tokens: could not save \(file.path): \(error.localizedDescription)")
+            return false
         }
     }
 }
