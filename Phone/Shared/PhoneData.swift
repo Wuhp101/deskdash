@@ -74,6 +74,10 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
 
     static func demo(_ now: Date) -> PhoneSnapshot {
         var macs = WidgetFeed.demoMacs(now)
+        for index in macs.indices {
+            macs[index].phoneDelivery = macs[index].id == "demo-office" ? .relayed : .direct
+            macs[index].observedAt = min(now, macs[index].written + 6)
+        }
         let feed = WidgetFeed.demo(now)
         if !macs.isEmpty {
             macs[0].sessions = feed.sessions
@@ -297,8 +301,7 @@ enum PhoneShared {
             defer { if folder == primary { markSeen(folder, macs: macs.count) } }
             for mac in scan.macs {
                 macs.insert(mac.id)
-                if let kept = byID[mac.id], kept.preferred(over: mac) { continue }
-                byID[mac.id] = mac
+                byID[mac.id] = mac.combined(with: byID[mac.id], at: observed)
             }
             items += (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0
             downloading += scan.downloading + late

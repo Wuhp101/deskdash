@@ -19,6 +19,7 @@ final class MacsFinder: ObservableObject {
 
     /// Reads `folder` off the main thread (iCloud may make a read wait while it brings a file down).
     func load(_ folder: String) {
+        if folderFor != folder { scan = RemoteFolder.Scan() }
         folderFor = folder
         guard !folder.isEmpty else {
             (scan, own, read) = (RemoteFolder.Scan(), nil, nil)
@@ -28,7 +29,12 @@ final class MacsFinder: ObservableObject {
             let (scan, own, updates) = Self.look(folder, ownID: RemoteFolder.ownID())
             DispatchQueue.main.async {
                 guard self.folderFor == folder else { return }
-                (self.scan, self.own, self.receipts, self.read) = (scan, own, updates, Date())
+                let now = Date()
+                var fresh = scan
+                fresh.macs = scan.macs.map { current in
+                    current.combined(with: self.scan.macs.first { $0.id == current.id }, at: now)
+                }
+                (self.scan, self.own, self.receipts, self.read) = (fresh, own, updates, now)
             }
         }
     }
@@ -279,7 +285,8 @@ struct MacReportSheet: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { tick in
             let cached = feed.sample ? [] : (feed.entry.feed?.remotes ?? [])
-            let mac = (finder.scan.macs + cached).filter { $0.id == link.id }.max { $0.written < $1.written }
+            let mac = (finder.scan.macs + cached).filter { $0.id == link.id && $0.plausible(at: tick.date) }
+                .reduce(nil as RemoteStatus?) { $1.combined(with: $0, at: tick.date) }
             DeviceReport(mac: mac, now: tick.date) { model.selectedDevice = nil }
                 .frame(width: 540, height: 480)
                 .onChange(of: tick.date, initial: true) { _, _ in

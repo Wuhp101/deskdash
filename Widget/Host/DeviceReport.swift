@@ -37,6 +37,19 @@ struct DeviceReport: View {
                             Text(Words.t("Last report %@", mac.written.formatted(.dateTime.month().day().hour().minute().second().locale(Words.locale))))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
+                        if let received = mac.observedAt {
+                            let time = received.formatted(.dateTime.month().day().hour().minute().second().locale(Words.locale))
+                            let route = switch mac.phoneDelivery {
+                            case .direct: Words.t("Direct report")
+                            case .relayed: Words.t("Relayed report")
+                            case nil: Words.t("Delivery unknown")
+                            }
+                            HStack(spacing: 8) {
+                                Text(route).fontWeight(.semibold)
+                                Text(Words.t("First read %@", time)).monospacedDigit()
+                            }
+                            .font(.footnote).foregroundStyle(.secondary)
+                        }
                         if mac.offline(at: now) {
                             Label(Words.t("No recent report. Check sleep and iCloud sync. Values below are from the last report."), systemImage: "clock")
                                 .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)

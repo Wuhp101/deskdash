@@ -664,3 +664,7 @@
 "Reported by %@" = "%@ から報告";
 "Left · %d min" = "%d 分枠の残り";
 "Remaining" = "残り";
+"Direct report" = "直接報告";
+"Relayed report" = "別の Mac 経由";
+"Delivery unknown" = "送信経路不明";
+"First read %@" = "この端末での初回読取 %@";

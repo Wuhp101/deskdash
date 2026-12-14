@@ -43,10 +43,14 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 
     enum PhoneDelivery: String, Codable, Sendable { case direct, relayed }
     var phoneDelivery: PhoneDelivery?
+    /// Local cache only. This marks the first successful read of this source sample on this receiver.
+    /// It cannot establish when the network delivered the file.
+    var observedAt: Date?
 
     func encodedReport(delivery: PhoneDelivery?) throws -> Data {
         var report = self
         report.phoneDelivery = delivery
+        report.observedAt = nil
         if let meters {
             report.meters = MeterList(meters.all.map { meter in
                 var shared = meter
@@ -150,6 +154,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
         meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)
         build = try? c.decodeIfPresent(Build.self, forKey: .build)
+        observedAt = try? c.decodeIfPresent(Date.self, forKey: .observedAt)
         phoneDelivery = try? c.decodeIfPresent(PhoneDelivery.self, forKey: .phoneDelivery)
     }
 
@@ -161,7 +166,21 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 
     func preferred(over old: RemoteStatus) -> Bool {
         if written != old.written { return written > old.written }
-        return phoneDelivery == .direct && old.phoneDelivery != .direct
+        func rank(_ value: PhoneDelivery?) -> Int {
+            switch value { case .direct: 2; case .relayed: 1; case nil: 0 }
+        }
+        return rank(phoneDelivery) > rank(old.phoneDelivery)
+    }
+
+    /// A repeated folder read is not a new observation. Preserve the earliest local read even when
+    /// the direct copy of a relayed sample arrives later.
+    func combined(with cached: RemoteStatus?, at now: Date) -> RemoteStatus {
+        guard let cached, cached.id == id, cached.plausible(at: now) else { return self }
+        var result = cached.preferred(over: self) ? cached : self
+        if written == cached.written {
+            result.observedAt = [observedAt, cached.observedAt].compactMap { $0 }.filter { $0 <= now }.min()
+        }
+        return result
     }
 
     func offline(at now: Date) -> Bool { !plausible(at: now) || now.timeIntervalSince(written) > offlineAfter }
@@ -333,6 +352,8 @@ enum RemoteFolder {
                         continue
                     }
                     if let kept = byID[mac.id], !mac.preferred(over: kept) { continue }
+                    // Never trust receipt times from another machine or a conflict copy.
+                    mac.observedAt = now
                     byID[mac.id] = mac
                 } catch DecodingError.dataCorrupted(_) where data.last(where: { !Set(" \n\r\t".utf8).contains($0) }) != UInt8(ascii: "}") {
                     // Every writer writes atomically (SharePublisher), so a file cut short is one the sync is still

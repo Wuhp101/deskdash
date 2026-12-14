@@ -55,6 +55,9 @@ opens the overview or the waiting list. An unknown or hidden device shows no dat
 While open, the app rereads the folder every 15 seconds. The header shows the latest report from the visible Macs.
 Reading unchanged files leaves that time alone. Pending downloads and read failures have separate indicators. A crossed-out cloud appears if all reports are stale, no Mac has
 reported, or the last successful folder read was over 90 seconds ago. Settings › Data shows the folder read time.
+A device report separates the source timestamp from the first local read of that sample. The delivery
+label distinguishes direct writes and relays when known. A successful folder read does not prove
+that any Mac produced new data.
 
 If reports stop advancing, compare the status timestamps in both folders. On a failed iCloud write the Mac requests
 the folder and existing file again and retries on its next publishing pass. The relay requests missing downloads

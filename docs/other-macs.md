@@ -43,6 +43,13 @@ CPU load changes from green to amber at 60% and red at 85%. Memory color follows
 level, independently of the used percentage. Missing measurements show a dash. The timestamp belongs to
 the reporting Mac. A recent report does not verify that the Mac is reachable right now.
 
+**First read** records when the receiving app first observed that sample in its current cache.
+It can be later than iCloud delivery, for example if the app was suspended. The display clock and
+subsequent folder checks do not change it. A direct copy replaces a relayed copy with the same
+source time without losing the first observation. This local time is stripped on publication and relay.
+Samples more than two minutes ahead of the receiving clock are set aside until a plausible timestamp
+is available. A late copy of an older sample cannot replace a newer cached observation.
+
 ## A Mac that runs the dock dashboard
 
 The dock screen's app (`deskdash`, without `widgets`) writes the same file but shows no other Macs. It has no Macs tab:

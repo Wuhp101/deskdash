@@ -317,9 +317,7 @@ final class ShareReader {
         let previous = previous.filter { $0.plausible(at: now) }
         guard scan.listed else { return unlistedFor < keepUnlisted ? previous : [] }
         var next = scan.macs.map { current in
-            guard let cached = previous.first(where: { $0.id == current.id }),
-                  cached.preferred(over: current) else { return current }
-            return cached
+            current.combined(with: previous.first { $0.id == current.id }, at: now)
         }
         for file in Array(scan.problems.keys) + scan.downloading {
             guard case .status(let id)? = RemoteFolder.entry(file), !next.contains(where: { $0.id == id }),

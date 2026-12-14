@@ -198,7 +198,9 @@ final class RemoteFolderTests: XCTestCase {
             try encoder.encode(status).write(to: dir.appendingPathComponent(name))
         }
         try put("mine.json", mac("mine", "This Mac"))
-        try put("studio.json", mac("studio", "Studio Mac", age: 30))
+        var source = mac("studio", "Studio Mac", age: 30)
+        source.observedAt = now - 6000
+        try put("studio.json", source)
         try put("studio 2.json", mac("studio", "Studio Mac", age: 400))  // an older conflict copy: the newer wins
         try put("ahead.json", mac("studio", age: -86400))
         try put("unsafe.json", mac("../example"))
@@ -218,6 +220,7 @@ final class RemoteFolderTests: XCTestCase {
         XCTAssertTrue(scan.listed)
         XCTAssertEqual(Set(scan.macs.map(\.id)), ["studio", "old"])
         XCTAssertEqual(scan.macs.first { $0.id == "studio" }?.written, now - 30)
+        XCTAssertEqual(scan.macs.first { $0.id == "studio" }?.observedAt, now)
         XCTAssertEqual(scan.downloading, ["laptop.json"])
         XCTAssertEqual(Set(scan.problems.keys), ["ahead.json", "unsafe.json", "broken.json", "half.json", "other.json", "empty.json", "huge.json"])
         XCTAssertEqual(scan.problems["half.json"]?.hasPrefix("cut short"), true)
@@ -264,6 +267,32 @@ final class RemoteFolderTests: XCTestCase {
         ]
         for (name, previous, pass, unlistedFor, expected) in cases {
             XCTAssertEqual(ShareReader.merge(previous, pass, unlistedFor: unlistedFor, now: now), expected, name)
+        }
+    }
+
+    func testObservationIsLocalAndPreservesSourceTime() throws {
+        var first = mac("desk", age: 600)
+        first.observedAt = now - 40
+        first.phoneDelivery = .relayed
+        for (age, route, expectedAge, expectedRead, expectedRoute): (Double, RemoteStatus.PhoneDelivery?, Double, Double, RemoteStatus.PhoneDelivery?) in [
+            (600, .relayed, 600, 40, .relayed),
+            (600, .direct, 600, 40, .direct),
+            (600, nil, 600, 40, .relayed),
+            (620, .direct, 600, 40, .relayed),
+            (10, .direct, 10, 0, .direct),
+        ] {
+            var arrived = mac("desk", age: age)
+            arrived.observedAt = now
+            arrived.phoneDelivery = route
+            let combined = arrived.combined(with: first, at: now)
+            XCTAssertEqual(combined.written, now - expectedAge)
+            XCTAssertEqual(combined.observedAt, now - expectedRead)
+            XCTAssertEqual(combined.phoneDelivery, expectedRoute)
+            XCTAssertEqual(combined.offline(at: now), expectedAge > 300)
+            let saved = try RemoteStatus.coder().0.encode(combined)
+            XCTAssertEqual(try RemoteStatus.coder().1.decode(RemoteStatus.self, from: saved).observedAt, combined.observedAt)
+            let outgoing = try combined.encodedReport(delivery: .relayed)
+            XCTAssertNil(try RemoteStatus.coder().1.decode(RemoteStatus.self, from: outgoing).observedAt)
         }
     }
 

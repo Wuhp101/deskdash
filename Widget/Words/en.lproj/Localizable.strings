@@ -654,3 +654,7 @@
 "Reported by %@" = "Reported by %@";
 "Left · %d min" = "Left · %d min";
 "Remaining" = "Remaining";
+"Direct report" = "Direct report";
+"Relayed report" = "Relayed report";
+"Delivery unknown" = "Delivery unknown";
+"First read %@" = "First read %@";
