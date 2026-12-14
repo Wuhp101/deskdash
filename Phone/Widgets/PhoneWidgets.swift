@@ -15,15 +15,18 @@ struct MacsProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (MacsEntry) -> Void) {
         if context.isPreview { return completion(MacsEntry(date: Date(), snapshot: .demo(Date()))) }
-        completion(MacsEntry(date: Date(), snapshot: PhoneShared.current(readFolder: false)))
+        completion(MacsEntry(date: Date(), snapshot: PhoneShared.current(reader: nil)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MacsEntry>) -> Void) {
-        let now = Date()
-        let snapshot = PhoneShared.current(readFolder: true)
-        let dates = RemoteStatus.phoneTimeline(snapshot?.shown(at: now) ?? [], from: now)
-        let entries = dates.map { MacsEntry(date: $0, snapshot: snapshot) }
-        completion(Timeline(entries: entries, policy: .after(now + 15 * 60)))
+        Task.detached(priority: .utility) {
+            let reader = await PhoneShared.reader
+            let now = Date()
+            let snapshot = PhoneShared.current(reader: reader)
+            let dates = RemoteStatus.phoneTimeline(snapshot?.shown(at: now) ?? [], from: now)
+            let entries = dates.map { MacsEntry(date: $0, snapshot: snapshot) }
+            completion(Timeline(entries: entries, policy: .after(now + 15 * 60)))
+        }
     }
 }
 

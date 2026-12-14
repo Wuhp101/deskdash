@@ -32,10 +32,11 @@ final class PhoneAppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        let reader = PhoneShared.reader
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
             Self.schedule()
             let work = Task.detached(priority: .utility) {
-                let fresh = PhoneShared.backgroundRefresh()
+                let fresh = PhoneShared.backgroundRefresh(reader: reader)
                 if fresh { WidgetCenter.shared.reloadAllTimelines() }
                 task.setTaskCompleted(success: fresh && !Task.isCancelled)
             }
@@ -195,8 +196,9 @@ final class PhoneModel: ObservableObject {
         reading = true
         let active = PhoneShared.scope
         let previous = snapshot
+        let reader = PhoneShared.reader
         Task.detached(priority: .userInitiated) {
-            let fresh = PhoneShared.read(after: previous).flatMap(PhoneShared.save)
+            let fresh = PhoneShared.read(after: previous, reader: reader).flatMap(PhoneShared.save)
             await MainActor.run {
                 let model = PhoneModel.shared
                 model.reading = false
@@ -372,8 +374,8 @@ struct WelcomeView: View {
             ScrollView {
                 layout {
                     VStack(alignment: .leading, spacing: wide ? 12 : 20) {
-                        Image(systemName: "macbook.and.iphone").font(.system(size: wide ? 44 : 64)).foregroundStyle(Ink.mint)
-                        Text(Words.t("Your Macs, on your iPhone")).font(.dash(wide ? 27 : 32, .heavy)).foregroundStyle(Tint.text)
+                        Image(systemName: PhoneShared.reader == .pad ? "ipad" : "macbook.and.iphone").font(.system(size: wide ? 44 : 64)).foregroundStyle(Ink.mint)
+                        Text(PhoneShared.reader == .pad ? Words.t("Your Macs, on your iPad") : Words.t("Your Macs, on your iPhone")).font(.dash(wide ? 27 : 32, .heavy)).foregroundStyle(Tint.text)
                             .lineLimit(1).minimumScaleFactor(0.65)
                         Text(Words.t("Open deskdash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder."))
                             .font(.dash(wide ? 15 : 17, .medium)).foregroundStyle(Ink.muted)
@@ -435,7 +437,7 @@ struct DisplayView: View {
                         } else { ProgressView() }
                     }.padding().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-            } else if g.size.width > g.size.height {
+            } else if g.size.width > g.size.height && g.size.height < 540 {
                 StandByView(model: model)
             } else {
                 upright(g)
@@ -449,12 +451,21 @@ struct DisplayView: View {
             let pages = model.pages
             let page = pages.isEmpty ? DisplayPage.overview : pages[min(model.page, pages.count - 1)]
             VStack(spacing: 10) {
-                PortraitHeading(model: model, page: page)
+                PortraitHeading(model: model, page: page, narrow: g.size.width < 410)
                 Group {
                     if let snapshot = model.snapshot {
                         switch page {
-                        case .board: PhoneBoardPage(model: model, snapshot: snapshot, wide: false)
-                        case .overview: PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
+                        case .board: PhoneBoardPage(model: model, snapshot: snapshot, wide: g.size.width > g.size.height)
+                        case .overview:
+                            let showWork = pages.contains(.agents) && g.size.width >= 720
+                            if showWork && g.size.width >= 960 && g.size.width > g.size.height {
+                                HStack(alignment: .top, spacing: 22) {
+                                    PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
+                                    PortraitWork(snapshot: snapshot, now: model.now)
+                                }
+                            } else {
+                                PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect, includeWork: showWork)
+                            }
                         case .agents: PortraitWork(snapshot: snapshot, now: model.now)
                         case .limits: PortraitLimits(snapshot: snapshot, now: model.now)
                         case .tokens:
@@ -636,7 +647,7 @@ struct SettingsView: View {
                     NavigationLink(Words.t("Pages")) { PagesSettings(model: model) }
                     NavigationLink(Words.t("Macs")) { MacsSettings(model: model) }
                     Picker(Words.t("Language"), selection: model.binding(\.language)) {
-                        Text(Words.t("The iPhone's")).tag("")
+                        Text(PhoneShared.reader == .pad ? Words.t("Use iPad language") : Words.t("The iPhone's")).tag("")
                         ForEach(Words.available, id: \.self) { Text(Words.name(of: $0)).tag($0) }
                     }
                 } header: {
@@ -680,7 +691,7 @@ struct SettingsView: View {
             Text(Words.t("Where the Macs write"))
         } footer: {
             if PhoneShared.usesCloud {
-                Text(Words.t("Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it."))
+                Text(PhoneShared.reader == .pad ? Words.t("Macs using the same iCloud account can send reports here automatically.") : Words.t("Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it."))
             } else {
                 Text(Words.t("Only choose a folder you trust. Shared settings are also written there."))
             }
@@ -746,7 +757,7 @@ struct SettingsView: View {
         } header: {
             Text(Words.t("Display"))
         } footer: {
-            Text(Words.t("For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does."))
+            Text(PhoneShared.reader == .pad ? Words.t("Turn the page by tapping either side. At night the screen dims and turns red.") : Words.t("For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does."))
         }
     }
 
@@ -814,7 +825,7 @@ struct MacsSettings: View {
                 }
                 if macs.isEmpty { Text(Words.t("No Mac has written here yet")) }
             } footer: {
-                Text(Words.t("A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others."))
+                Text(Words.t("Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting."))
             }
         }
         .navigationTitle(Words.t("Macs"))

@@ -4,6 +4,22 @@ import XCTest
 
 /// RemoteFolder.phoneFolder: the deskdash iPhone app's own iCloud folder, as macOS keeps it in ~/Library/Mobile Documents.
 final class PhoneFolderTests: XCTestCase {
+    func testPhoneAndPadReceiptsAreIndependent() throws {
+        for first in PhoneSeen.Reader.allCases {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let other: PhoneSeen.Reader = first == .phone ? .pad : .phone
+            let a = PhoneSeen(read: Date(timeIntervalSince1970: 1800000000), macs: 1)
+            let b = PhoneSeen(read: a.read + 60, macs: 3)
+            try a.write(to: folder, reader: first)
+            XCTAssertNil(PhoneSeen.read(from: folder, reader: other))
+            try b.write(to: folder, reader: other)
+            XCTAssertEqual(PhoneSeen.read(from: folder, reader: first), a)
+            XCTAssertEqual(PhoneSeen.read(from: folder, reader: other), b)
+            XCTAssertEqual(PhoneSeen.read(from: folder), first == .phone ? a : b)
+            XCTAssertEqual(PhoneSeen.url(in: folder).lastPathComponent, "phone-seen.json")
+        }
+    }
+
     func testPublicationRecovery() {
         let t = Date(timeIntervalSince1970: 1_800_000_000)
         for (failed, resumed, seconds, expected) in [

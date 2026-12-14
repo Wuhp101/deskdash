@@ -580,7 +580,6 @@
 "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does." = "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does.";
 "For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded." = "For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded.";
 "Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone." = "Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone.";
-"A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others." = "A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others.";
 "Could not write the iPhone's settings into the folder: %@" = "Could not write the iPhone's settings into the folder: %@";
 "iPhone" = "iPhone";
 "Last read the folder" = "Last read the folder";
@@ -769,3 +768,13 @@
 "Loaded models" = "Loaded models";
 "Active generations" = "Active generations";
 "Active requests" = "Active requests";
+
+/* Tablet and shared visibility */
+"Check the iPad clock" = "Check the iPad clock";
+"iPad build" = "iPad build";
+"Your Macs, on your iPad" = "Your Macs, on your iPad";
+"Use iPad language" = "Use iPad language";
+"Macs using the same iCloud account can send reports here automatically." = "Macs using the same iCloud account can send reports here automatically.";
+"Turn the page by tapping either side. At night the screen dims and turns red." = "Turn the page by tapping either side. At night the screen dims and turns red.";
+"Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting." = "Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting.";
+"This iPad only" = "This iPad only";

@@ -583,7 +583,6 @@
 "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does." = "適合放在桌上、接著充電器的 iPhone。點畫面左邊或右邊可以換頁。夜間畫面會變暗並轉成紅色，跟待機模式一樣。";
 "For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded." = "想讓 Mac 一打開就出現：在「檔案」長按 iCloud 雲碟 › deskdash，選「保持下載」。";
 "Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone." = "拖動右邊的把手調整順序。沒有內容的頁面會自動跳過。Mac 上的 deskdash Widgets 也能改同一份設定：其他 Mac › iPhone。";
-"A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others." = "在這裡關掉的 Mac 不會出現在這支 iPhone 和它的小工具上，但仍會照常寫入，給其他裝置看。";
 "Could not write the iPhone's settings into the folder: %@" = "無法把 iPhone 設定寫進資料夾：%@";
 "iPhone" = "iPhone";
 "Last read the folder" = "上次讀取資料夾";
@@ -772,3 +771,13 @@
 "Loaded models" = "已載入的模型";
 "Active generations" = "生成中的工作";
 "Active requests" = "處理中的請求";
+
+/* Tablet and shared visibility */
+"Check the iPad clock" = "請檢查 iPad 時間";
+"iPad build" = "iPad 組建版本";
+"Your Macs, on your iPad" = "你的 Mac，就在 iPad 上";
+"Use iPad language" = "跟隨 iPad";
+"Macs using the same iCloud account can send reports here automatically." = "使用相同 iCloud 帳號的 Mac 可以自動傳送回報到這裡。";
+"Turn the page by tapping either side. At night the screen dims and turns red." = "點一下畫面左側或右側即可翻頁。夜間畫面會調暗並轉為紅色。";
+"Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting." = "隱藏的 Mac 也會從共用這份設定的其他裝置上隱藏。這台 Mac 仍會繼續回報。";
+"This iPad only" = "只套用在這台 iPad";

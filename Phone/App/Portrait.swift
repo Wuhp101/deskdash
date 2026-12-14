@@ -34,6 +34,7 @@ extension View {
 struct PortraitHeading: View {
     @ObservedObject var model: PhoneModel
     let page: DisplayPage
+    let narrow: Bool
 
     private var title: String {
         switch page {
@@ -73,24 +74,28 @@ struct PortraitHeading: View {
                 }
                 .accessibilityLabel(Words.t("Settings"))
             }
-            HStack(alignment: .center, spacing: 10) {
-                Text(title)
-                    .font(.dash(32, .heavy)).minimumScaleFactor(0.75)
-                Spacer(minLength: 0)
-                if waiting > 0 && page != .agents {
-                    Button { model.inspect(.agents) } label: {
-                        Label(page == .board ? Words.t("All Macs · %d waiting", waiting) : Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
-                            .foregroundStyle(Ink.amber)
-                    }.buttonStyle(.plain)
-                }
-                if page == .overview {
-                    HStack(spacing: 5) {
-                        Circle().fill(online == 0 ? Ink.muted : Ink.mint).frame(width: 7, height: 7)
-                        Text(Words.t("%d recent reports", online))
-                    }.foregroundStyle(Ink.muted)
-                } else if page == .agents {
-                    Text(Words.t("[portrait] Sessions · %d", ReportedWork.total(snapshot?.work(at: now) ?? [])))
-                        .foregroundStyle(Ink.muted)
+            let layout = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                Text(title).font(.dash(32, .heavy)).minimumScaleFactor(0.75)
+                    .lineLimit(narrow ? 2 : 1)
+                if !narrow { Spacer(minLength: 0) }
+                HStack(spacing: 10) {
+                    if waiting > 0 && page != .agents {
+                        Button { model.inspect(.agents) } label: {
+                            Label(page == .board ? Words.t("All Macs · %d waiting", waiting) : Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
+                                .foregroundStyle(Ink.amber)
+                        }.buttonStyle(.plain)
+                    }
+                    if page == .overview {
+                        HStack(spacing: 5) {
+                            Circle().fill(online == 0 ? Ink.muted : Ink.mint).frame(width: 7, height: 7)
+                            Text(Words.t("%d recent reports", online))
+                        }.foregroundStyle(Ink.muted)
+                    } else if page == .agents {
+                        Text(Words.t("[portrait] Sessions · %d", ReportedWork.total(snapshot?.work(at: now) ?? [])))
+                            .foregroundStyle(Ink.muted)
+                    }
                 }
             }
             .lineLimit(1).font(.dash(14, .semibold)).minimumScaleFactor(0.75)
@@ -100,9 +105,11 @@ struct PortraitHeading: View {
 }
 
 struct PortraitMacs: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let snapshot: PhoneSnapshot
     let now: Date
     let open: (DisplayPage) -> Void
+    var includeWork = false
 
     var body: some View {
         let macs = snapshot.shown(at: now)
@@ -111,7 +118,8 @@ struct PortraitMacs: View {
         } else {
             GeometryReader { bounds in
                 ScrollView {
-                    VStack(spacing: 12) {
+                    let columns = macs.count > 1 && bounds.size.width >= 720 && !typeSize.isAccessibilitySize ? 2 : 1
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: columns), spacing: 12) {
                         ForEach(macs) { mac in
                             Button { open(.mac(mac.id)) } label: {
                                 PortraitDevice(mac: mac, now: now, offline: snapshot.offline(mac, at: now),
@@ -120,6 +128,12 @@ struct PortraitMacs: View {
                         }
                     }
                     .padding(.bottom, 6)
+                    if includeWork {
+                        Text(Words.t("Agents")).font(.dash(24, .heavy))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 16).accessibilityAddTraits(.isHeader)
+                        PortraitWork(snapshot: snapshot, now: now).groupsView
+                    }
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
@@ -242,38 +256,40 @@ struct PortraitWork: View {
     let now: Date
 
     var body: some View {
+        ScrollView { groupsView }
+            .scrollBounceBehavior(.basedOnSize)
+    }
+
+    var groupsView: some View {
         let sessions = snapshot.work(at: now)
         let states = WidgetFeed.Session.states
         let groups = Dictionary(grouping: sessions) { states.contains($0.state) ? $0.state : "unknown" }
-        ScrollView {
-            VStack(spacing: 22) {
-                ForEach(states, id: \.self) { state in
-                    if let items = groups[state] {
-                        let tone = Ink.tone(state)
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack(spacing: 8) {
-                                Image(systemName: symbol(state))
-                                Text(state == "waiting" ? Words.t("[portrait] Needs attention") : Say.state(state))
-                                Text("\(ReportedWork.total(items))").font(.dash(13))
-                                    .padding(.horizontal, 8).padding(.vertical, 3)
-                                    .background(tone.opacity(0.12), in: Capsule())
-                            }
-                            .font(.dash(17)).foregroundStyle(tone).padding(.leading, 5)
-                            .accessibilityAddTraits(.isHeader)
-                            VStack(spacing: 0) {
-                                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                                    if index > 0 { Rectangle().fill(Ink.line).frame(height: 1).padding(.leading, 48) }
-                                    row(item, tone: tone)
-                                }
-                            }
-                            .padding(.horizontal, 15).plate(tone)
+        return VStack(spacing: 22) {
+            ForEach(states, id: \.self) { state in
+                if let items = groups[state] {
+                    let tone = Ink.tone(state)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            Image(systemName: symbol(state))
+                            Text(state == "waiting" ? Words.t("[portrait] Needs attention") : Say.state(state))
+                            Text("\(ReportedWork.total(items))").font(.dash(13))
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(tone.opacity(0.12), in: Capsule())
                         }
+                        .font(.dash(17)).foregroundStyle(tone).padding(.leading, 5)
+                        .accessibilityAddTraits(.isHeader)
+                        VStack(spacing: 0) {
+                            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                                if index > 0 { Rectangle().fill(Ink.line).frame(height: 1).padding(.leading, 48) }
+                                row(item, tone: tone)
+                            }
+                        }
+                        .padding(.horizontal, 15).plate(tone)
                     }
                 }
             }
-            .padding(.vertical, 6)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.vertical, 6)
     }
 
     private func symbol(_ state: String) -> String {

@@ -114,7 +114,7 @@ cat > "$icons/Contents.json" <<'JSON'
   "info": { "author": "deskdash", "version": 1 } }
 JSON
 xcrun actool "$out/Icons.xcassets" --compile "$app" --platform $sdk_name --minimum-deployment-target 17.0 \
-  --app-icon AppIcon --output-partial-info-plist "$out/icon.plist" --output-format human-readable-text >/dev/null
+  --target-device iphone --target-device ipad --app-icon AppIcon --output-partial-info-plist "$out/icon.plist" --output-format human-readable-text >/dev/null
 /usr/libexec/PlistBuddy -c "Merge $out/icon.plist" "$app/Info.plist" >/dev/null
 cp Phone/Widgets-Info.plist "$appex/Info.plist"
 plutil -replace CFBundleIdentifier -string "$app_id" "$app/Info.plist"

@@ -8,6 +8,7 @@ import SwiftUI
 final class PhoneSettingsStore: ObservableObject {
     @Published var settings = PhoneSettings()
     @Published var seen: PhoneSeen?
+    @Published var padSeen: PhoneSeen?
     @Published var macs: [RemoteStatus] = []
     @Published var read: Date?
     @Published var error: String?
@@ -17,6 +18,7 @@ final class PhoneSettingsStore: ObservableObject {
     /// Reads `path` off the main thread (iCloud may make a read wait while it brings a file down).
     func load(_ path: String) {
         guard !path.isEmpty else {
+            padSeen = nil
             settings = PhoneSettings()
             (seen, macs, error) = (nil, [], nil)
             (folder, read) = (nil, nil)
@@ -24,6 +26,7 @@ final class PhoneSettingsStore: ObservableObject {
         }
         let url = URL(fileURLWithPath: RemoteFolder.expand(path), isDirectory: true)
         if folder != url {
+            padSeen = nil
             settings = PhoneSettings()
             (seen, macs, read, error) = (nil, [], nil, nil)
         }
@@ -31,11 +34,13 @@ final class PhoneSettingsStore: ObservableObject {
         DispatchQueue.global(qos: .utility).async {
             let settings = PhoneSettings.read(from: url)
             let seen = PhoneSeen.read(from: url)
+            let pad = PhoneSeen.read(from: url, reader: .pad)
             let scan = RemoteFolder.scan(url, ownID: nil)
             DispatchQueue.main.async {
                 guard self.folder == url else { return }
                 // Kept when newer: a change made here a moment ago may not be back from the folder yet.
                 self.settings = PhoneSettings.newer(self.settings, settings) ?? PhoneSettings()
+                self.padSeen = pad
                 (self.seen, self.macs, self.read) = (seen, scan.macs, Date())
             }
         }
@@ -117,11 +122,14 @@ struct PhoneTab: View {
                 Label(t("Folder"), systemImage: RemoteFolder.phoneFolder != nil ? "icloud" : "folder")
             }
             if let seen = store.seen {
-                PhoneReceiptView(seen: seen, now: now)
-            } else if store.read != nil && store.error == nil && RemoteFolder.phoneFolder != nil {
+                PhoneReceiptView(seen: seen, now: now, reader: .phone)
+            }
+            if let pad = store.padSeen {
+                PhoneReceiptView(seen: pad, now: now, reader: .pad)
+            } else if store.seen == nil && store.read != nil && store.error == nil && RemoteFolder.phoneFolder != nil {
                 Label(Words.t("[phone] Waiting for iPhone"), systemImage: "iphone")
                     .foregroundStyle(.secondary)
-            } else if store.read != nil && store.error == nil {
+            } else if store.seen == nil && store.read != nil && store.error == nil {
                 Note(t("No iPhone has read this folder yet. On the iPhone: deskdash › Choose the deskdash folder › iCloud Drive › deskdash."))
             }
             if store.settings.changed > .distantPast {
@@ -209,7 +217,7 @@ struct PhoneTab: View {
                     } }))
             }
             if macs.isEmpty { Note(t("No Mac has written here yet. A Mac writes within a minute of its folder being set.")) }
-            Note(t("A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others."))
+            Note(t("Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting."))
         }
     }
 
@@ -257,19 +265,21 @@ struct PhoneTab: View {
 struct PhoneReceiptView: View {
     let seen: PhoneSeen
     let now: Date
+    let reader: PhoneSeen.Reader
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            Text(reader.rawValue).font(.headline)
             LabeledContent(Words.t("Last read the folder")) {
                 if seen.read > now + 120 {
-                    Text(Words.t("Check the iPhone clock")).foregroundStyle(.orange)
+                    Text(reader == .pad ? Words.t("Check the iPad clock") : Words.t("Check the iPhone clock")).foregroundStyle(.orange)
                 } else {
                     Text(Words.t("%@ · %d Macs", MacsTab.ago(seen.read, now), seen.macs))
                         .foregroundStyle(seen.current(at: now) ? Color.primary : Color.secondary)
                 }
             }
             if let build = seen.build {
-                LabeledContent(Words.t("iPhone build")) {
+                LabeledContent(reader == .pad ? Words.t("iPad build") : Words.t("iPhone build")) {
                     Text([seen.version, build].compactMap { $0 }.joined(separator: " · "))
                         .monospacedDigit().lineLimit(1).truncationMode(.middle)
                 }

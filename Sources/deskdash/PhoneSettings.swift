@@ -277,6 +277,11 @@ struct PhoneSettings: Codable, Equatable, Sendable {
 /// What the iPhone app last read, written beside its settings at most every few minutes, so the Mac can say whether
 /// it is reading.
 struct PhoneSeen: Codable, Equatable, Sendable {
+    enum Reader: String, Sendable, CaseIterable {
+        case phone = "iPhone", pad = "iPad"
+        var fileName: String { self == .phone ? PhoneSettings.seenName : "pad-seen.json" }
+    }
+
     var read: Date
     var macs: Int
     var build: String?
@@ -320,20 +325,23 @@ struct PhoneSeen: Codable, Equatable, Sendable {
             (elapsed >= 60 && (counts != old.counts || macs != old.macs))
     }
 
-    static func url(in folder: URL) -> URL {
-        folder.appendingPathComponent(PhoneSettings.folder, isDirectory: true).appendingPathComponent(PhoneSettings.seenName)
+    static func url(in folder: URL, reader: Reader = .phone) -> URL {
+        folder.appendingPathComponent(PhoneSettings.folder, isDirectory: true).appendingPathComponent(reader.fileName)
     }
 
-    static func read(from folder: URL) -> PhoneSeen? {
-        guard let data = try? RemoteFolder.contents(url(in: folder), wait: 5) else { return nil }
+    static func read(from folder: URL, reader: Reader = .phone) -> PhoneSeen? {
+        let file = url(in: folder, reader: reader)
+        guard FileManager.default.fileExists(atPath: file.path),
+              let data = try? RemoteFolder.contents(file, wait: 5) else { return nil }
         return try? PhoneSettings.coder().1.decode(PhoneSeen.self, from: data)
     }
 
-    func write(to folder: URL) throws {
+    func write(to folder: URL, reader: Reader = .phone) throws {
         let dir = folder.appendingPathComponent(PhoneSettings.folder, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try RemoteFolder.validateFile(Self.url(in: folder))
-        try RemoteFolder.checkedPayload(PhoneSettings.coder().0.encode(self)).write(to: Self.url(in: folder), options: .atomic)
+        let file = Self.url(in: folder, reader: reader)
+        try RemoteFolder.validateFile(file)
+        try RemoteFolder.checkedPayload(PhoneSettings.coder().0.encode(self)).write(to: file, options: .atomic)
     }
 }
 

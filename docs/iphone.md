@@ -1,4 +1,4 @@
-# deskdash for iPhone
+# deskdash for iPhone and iPad
 
 Your Macs on your iPhone: widgets for the Home Screen, StandBy and the Lock Screen, and an app that turns an iPhone
 standing on the desk into a second screen for them. It reads the same folder the Macs already share
@@ -7,6 +7,14 @@ standing on the desk into a second screen for them. It reads the same folder the
 Each Mac shows when it last reported, CPU, memory, temperature, battery and agent counts when
 shared. A delayed report cannot establish whether the Mac is asleep, disconnected or powered off.
 Open the app for task names if the source Mac shares them.
+
+## iPad and resizable windows
+
+The app and widget target both device families. The app uses the available window size, including when
+resized. Short landscape windows keep the clock beside the page. Taller windows keep the title above
+the content. A large overview can include the work list if that page is enabled and has data. A wide
+tablet window places the list beside the devices. The custom board uses the window orientation for
+local column preferences. Hiding a Mac in the shared settings affects both phone and tablet.
 
 ## Setting it up
 
@@ -100,7 +108,9 @@ still write a single timestamp for all fields. A coordinated write merges the cu
 saving. A corrupt file is left intact. This cannot recover an edit if iCloud drops every copy before any
 reader sees it. The settings subfolder keeps these files out of the Mac status scan.
 
-The iPhone app and widget write `settings/phone-seen.json` after reading the primary folder.
+After reading the primary folder, the iPhone app and widget write `settings/phone-seen.json`.
+iPad uses `settings/pad-seen.json` so its reads never refresh the iPhone timestamp. Each file describes
+the latest writer in that device family. Two iPads still share a single marker.
 The Mac's iPhone tab shows the reader build and the last successful scan's counts of direct,
 relayed, unclassified and outdated reports, downloads pending and read errors. It excludes
 local cached reports and secondary folders. A read receipt does not confirm installation

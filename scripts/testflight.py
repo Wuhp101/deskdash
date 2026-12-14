@@ -105,7 +105,7 @@ def generate(out, app, team, number, revision, shared):
                            buildConfigurationList=configs(**settings), buildPhases=phases, buildRules=[], dependencies=dependencies))
     group_id = obj("PBXGroup", children=list(files.values()) + products, sourceTree="<group>")
     cfg = configs(ALWAYS_SEARCH_USER_PATHS="NO", SDKROOT="iphoneos", SUPPORTED_PLATFORMS="iphoneos",
-                  IPHONEOS_DEPLOYMENT_TARGET="17.0", TARGETED_DEVICE_FAMILY="1",
+                  IPHONEOS_DEPLOYMENT_TARGET="17.0", TARGETED_DEVICE_FAMILY="1,2",
                   SWIFT_VERSION="5.0", SWIFT_OPTIMIZATION_LEVEL="-O", DEBUG_INFORMATION_FORMAT="dwarf-with-dsym",
                   CODE_SIGN_STYLE="Automatic", DEVELOPMENT_TEAM=team, SUPPORTS_MACCATALYST="NO")
     root = obj("PBXProject", mainGroup=group_id, targets=targets, buildConfigurationList=cfg, projectDirPath="",
@@ -130,7 +130,7 @@ def verify(out, app, team, number, revision, signed):
     for bundle in (main, widget):
         info = plist(bundle/"Info.plist")
         ident = app if bundle == main else app+".widgets"
-        expected = dict(CFBundleIdentifier=ident, CFBundleVersion=number, DeskdashCommit=revision,
+        expected = dict(UIDeviceFamily=[1, 2], CFBundleIdentifier=ident, CFBundleVersion=number, DeskdashCommit=revision,
                         CFBundleShortVersionString=meta["CFBundleShortVersionString"],
                         DeskdashKeychainGroup=team+"."+app+".shared", DTPlatformName="iphoneos")
         for key, value in expected.items():
@@ -140,6 +140,10 @@ def verify(out, app, team, number, revision, signed):
             require(info["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.widgetkit-extension",
                     "unexpected extension")
         else:
+            require(set(info.get("UISupportedInterfaceOrientations~ipad", [])) ==
+                    {"UIInterfaceOrientation" + suffix for suffix in
+                     ("Portrait", "PortraitUpsideDown", "LandscapeLeft", "LandscapeRight")},
+                    "incomplete iPad orientations")
             require("deskdash-phone" in info["CFBundleURLTypes"][0]["CFBundleURLSchemes"], "missing widget link")
         require((bundle/info["CFBundleExecutable"]).is_file(), "missing executable")
         require((archive/"dSYMs"/(bundle.name+".dSYM")).is_dir(), "missing debug symbols")

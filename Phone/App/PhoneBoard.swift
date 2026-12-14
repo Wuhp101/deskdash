@@ -8,7 +8,7 @@ struct PhoneBoardEditor: View {
             ReportBoardControls(settings: model.settings, macs: model.snapshot?.macs ?? []) { edit in
                 model.change(edit)
             }
-            Section(Words.t("This iPhone only")) {
+            Section(PhoneShared.reader == .pad ? Words.t("This iPad only") : Words.t("This iPhone only")) {
                 Picker(Words.t("Portrait columns"), selection: $model.customPortrait) {
                     Text(Words.t("Use shared layout")).tag(0)
                     ForEach(1...2, id: \.self) { Text(String($0)).tag($0) }

@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import UIKit
 
 // deskdash on the iPhone (docs/iphone.md): the Macs' status files from the folder they already share (iCloud Drive's
 // deskdash folder, docs/other-macs.md), read by the app and handed to its widgets. No server and no ports: the folder
@@ -122,6 +123,10 @@ enum SharedStore {
 }
 
 enum PhoneShared {
+    @MainActor static var reader: PhoneSeen.Reader {
+        UIDevice.current.userInterfaceIdiom == .pad ? .pad : .phone
+    }
+
     /// The app's own settings.
     static var defaults: UserDefaults { SharedStore.appDefaults }
 
@@ -285,7 +290,7 @@ enum PhoneShared {
     /// file is still coming from iCloud or could not be read this time. The settings and the "seen" mark go into the
     /// first folder only. Nil when there is no folder or none can be listed. Call it off the main thread: iCloud may be
     /// asked to bring a file down.
-    static func read(after previous: PhoneSnapshot?) -> PhoneSnapshot? {
+    static func read(after previous: PhoneSnapshot?, reader: PhoneSeen.Reader) -> PhoneSnapshot? {
         let active = scope
         guard !active.demo else { return nil }
         let all = folders()
@@ -313,7 +318,7 @@ enum PhoneShared {
             if folder == primary {
                 syncSettings(folder, in: active)
                 guard scope == active else { return nil }
-                markSeen(folder, scan: scan, pending: late)
+                markSeen(folder, reader: reader, scan: scan, pending: late)
             }
             reports += scan.macs
             items += (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0
@@ -386,8 +391,8 @@ enum PhoneShared {
     }
 
     @discardableResult
-    static func change(_ edit: (inout PhoneSettings) -> Void) -> PhoneSettings {
-        let s = keep(settings.editing(by: "iPhone", edit))
+    @MainActor static func change(_ edit: (inout PhoneSettings) -> Void) -> PhoneSettings {
+        let s = keep(settings.editing(by: reader.rawValue, edit))
         let active = scope
         writes.async {
             guard !active.demo, let folder = folder(), scope == active else { return }
@@ -421,7 +426,7 @@ enum PhoneShared {
     private static let receiptLock = NSLock()
     nonisolated(unsafe) private static var lastSeen: (URL, PhoneSeen)?
 
-    private static func markSeen(_ folder: URL, scan: RemoteFolder.Scan, pending: [String]) {
+    private static func markSeen(_ folder: URL, reader: PhoneSeen.Reader, scan: RemoteFolder.Scan, pending: [String]) {
         receiptLock.lock()
         defer { receiptLock.unlock() }
         let now = Date()
@@ -431,7 +436,7 @@ enum PhoneShared {
         guard let receipt = PhoneSeen.receipt(scan: scan, pending: pending, at: now, build: build, version: version),
               receipt.shouldReplace(previous, at: now) else { return }
         do {
-            try receipt.write(to: folder)
+            try receipt.write(to: folder, reader: reader)
             lastSeen = (folder, receipt)
         } catch { note("receipt error \((error as NSError).code)") }
     }
@@ -492,22 +497,22 @@ enum PhoneShared {
     }
 
     /// Unlike a widget rendering from cache, the background task must report an actual read.
-    static func backgroundRefresh() -> Bool {
+    static func backgroundRefresh(reader: PhoneSeen.Reader) -> Bool {
         guard !Task.isCancelled, !demo else { return false }
         reloadSettings()
-        guard let fresh = read(after: readSnapshot()) else { return false }
+        guard let fresh = read(after: readSnapshot(), reader: reader) else { return false }
         return save(fresh) != nil
     }
 
     /// What to show now: made-up Macs, the folder read now, or the last snapshot.
     /// Also takes up the settings as the app last kept them, and their language (for the widgets, whose process may
     /// outlive a change in the app).
-    static func current(readFolder: Bool) -> PhoneSnapshot? {
+    static func current(reader: PhoneSeen.Reader?) -> PhoneSnapshot? {
         reloadSettings()
         Words.use(settings.language)
         if demo { return .demo(Date()) }
         let last = readSnapshot()
-        if readFolder, let fresh = read(after: last) {
+        if let reader, let fresh = read(after: last, reader: reader) {
             return save(fresh)
         }
         return scope.accepts(last?.scope) ? last : nil

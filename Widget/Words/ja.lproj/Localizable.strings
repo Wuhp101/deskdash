@@ -590,7 +590,6 @@
 "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does." = "充電器につないで机に立てた iPhone 向けです。画面の左右をタップするとページが切り替わります。夜間はスタンバイと同じように暗く赤い表示になります。";
 "For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded." = "Mac をすぐに表示するには：「ファイル」で iCloud Drive › deskdash を長押しし、「ダウンロードしたままにする」を選びます。";
 "Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone." = "ハンドルをドラッグして順序を変えます。表示する内容がないページは飛ばします。Mac の deskdash Widgets（その他の Mac › iPhone）でも同じ設定を変更できます。";
-"A Mac switched off here stays off this iPhone and its widgets, and keeps writing for the others." = "ここでオフにした Mac はこの iPhone とそのウィジェットに表示されませんが、ほかのデバイス向けの書き込みは続けます。";
 "Could not write the iPhone's settings into the folder: %@" = "iPhone の設定をフォルダに書き込めませんでした：%@";
 "iPhone" = "iPhone";
 "Last read the folder" = "最後にフォルダを読んだ時刻";
@@ -779,3 +778,13 @@
 "Loaded models" = "読み込み済みのモデル";
 "Active generations" = "生成中のタスク";
 "Active requests" = "処理中のリクエスト";
+
+/* Tablet and shared visibility */
+"Check the iPad clock" = "iPad の時計を確認してください";
+"iPad build" = "iPad ビルド";
+"Your Macs, on your iPad" = "Mac を iPad で確認";
+"Use iPad language" = "iPad の言語を使用";
+"Macs using the same iCloud account can send reports here automatically." = "同じ iCloud アカウントを使う Mac から自動でレポートを受け取れます。";
+"Turn the page by tapping either side. At night the screen dims and turns red." = "画面の左右をタップしてページを切り替えます。夜間は画面が暗くなり、赤色に変わります。";
+"Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting." = "非表示にした Mac は同じ設定を共有するほかのデバイスでも非表示になります。Mac は引き続きレポートを送信します。";
+"This iPad only" = "この iPad のみ";
