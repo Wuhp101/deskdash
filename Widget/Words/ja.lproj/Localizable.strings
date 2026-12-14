@@ -678,3 +678,9 @@
 "No session details available" = "作業の詳細はありません";
 "%d excluded · %d unverified periods" = "除外 %d 台 · 期間未確認 %d 台";
 "%d Macs excluded from totals" = "合計から除外した Mac は %d 台";
+"Work status sources" = "作業状況の情報源";
+"Codex events" = "Codex イベント";
+"Other tool events" = "その他のツールのイベント";
+"Last event %@" = "最後のイベント %@";
+"No event in the current report" = "今回の報告にイベントはありません";
+"These switches control work status only. Set token counts and plan limits separately." = "ここでは作業状況のみを切り替えます。トークン数とプランの上限は別に設定できます。";

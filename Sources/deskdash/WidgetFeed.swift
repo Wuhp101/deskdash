@@ -25,6 +25,8 @@ struct WidgetFeed: Codable, Equatable, Sendable {
     var system: System?
     var track: Track?
     var sessions: [Session] = []
+    /// Local settings only. The last evidence per tool is not a new event when a feed is redrawn.
+    var activityEvidence: [String: Date]? = nil
     /// For widget builds from before meters; newer ones draw `meters`.
     var limits: [Limits] = []
     /// Every meter the limits page shows (Meter.swift): Claude's and Codex's windows, then the files in meters/.

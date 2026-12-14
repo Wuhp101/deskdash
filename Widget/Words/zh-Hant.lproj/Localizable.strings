@@ -671,3 +671,9 @@
 "No session details available" = "目前沒有工作明細";
 "%d excluded · %d unverified periods" = "未計入 %d 台 · %d 台期間未確認";
 "%d Macs excluded from totals" = "有 %d 台 Mac 未計入總數";
+"Work status sources" = "工作狀態來源";
+"Codex events" = "Codex 事件";
+"Other tool events" = "其他工具事件";
+"Last event %@" = "上次事件 %@";
+"No event in the current report" = "本次回報沒有事件";
+"These switches control work status only. Set token counts and plan limits separately." = "這些開關只控制工作狀態。Token 用量和方案額度可分別設定。";

@@ -38,6 +38,8 @@
   },
   "agents": {
     "claude": true,                 // read Claude Code's own session registry, ~/.claude/sessions
+    "codex": true,                  // Codex work events only, separate from tokens and limits
+    "otherHooks": true,             // events from other tools using the same protocol
     "stateDir": "~/.local/state/deskdash/agents",  // where hooks/agent-status.sh writes (Codex)
     "doneMinutes": 15,              // a session that finished its turn shows DONE (green) this long, then IDLE
     "maxIdleHours": 12,             // idle sessions older than this are hidden

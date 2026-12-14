@@ -211,9 +211,14 @@ The limits page reads what each agent itself reports about your plan. deskdash n
   `--remove` puts back what was there. The status line runs in Claude Code in a terminal; Claude's desktop app runs none.
 - **Claude Code in the desktop app**: the app shows the plan's limits on its usage card, and a Claude session in the app can read them with the app's `get_usage` tool. `hooks/claude-usage.sh` takes that tool's JSON on stdin and writes the same file the status line does, with the plan's name. Nothing runs it on a timer, since each run would be a Claude session spending the plan it measures: put a line in your `~/.claude/CLAUDE.md` asking Claude to call `get_usage` and pipe it into the script before ending a turn when the file is more than 15 minutes old, and the page stays current while you work, which is when the numbers move. Settings → Agents shows when each agent's limits were last reported.
 
-A window past its reset time shows as started over until the agent reports again. The numbers are only as fresh as the agent's last reply: usage elsewhere (claude.ai, the ChatGPT apps) shows up after the next one. `deskdash limits` prints what the page would show, with when each window resets and when it would run out at the pace so far. In `config.json`, `limits.claude` and `limits.codex` point elsewhere (`""` leaves one out), `limits.alertBelow` moves the 20% alert, and `limits.jumpOnAlert` turns its jump off.
+After a reset, the meter waits for fresh evidence before reporting a new allowance. The numbers are only as fresh as the agent's last reply: usage elsewhere (claude.ai, the ChatGPT apps) shows up after the next one. `deskdash limits` prints what the page would show, with when each window resets and when it would run out at the pace so far. In `config.json`, `limits.claude` and `limits.codex` point elsewhere (`""` leaves one out), `limits.alertBelow` moves the 20% alert, and `limits.jumpOnAlert` turns its jump off.
 
-A Claude session whose turn has ended while something it started goes on (a background command or watch, running as a shell under it) shows as working, "in the background", rather than done.
+In **Sources → Agents**, choose Claude Code, Codex or events from other tools. These switches control
+work status only. Quota and token sources have separate settings. A timestamp here refers to the latest
+event in the current report. No event can mean the tool has no sessions or the hook is unavailable.
+A running shell alone cannot establish AI activity. A hook without a live process needs an update within
+15 minutes to keep showing busy or waiting. Conflicting simultaneous events show an unknown state.
+A reply ending is distinct from a task explicitly reporting completion.
 
 ### On the Mac's desktop
 

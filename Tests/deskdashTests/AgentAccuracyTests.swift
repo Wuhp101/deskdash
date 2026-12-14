@@ -60,3 +60,63 @@ final class AgentAccuracyTests: XCTestCase {
         }
     }
 }
+
+extension AgentAccuracyTests {
+    @MainActor
+    func testHookSelectionAndFreshness() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        var cfg = try JSONDecoder().decode(Config.Agents.self, from: Data("{}".utf8))
+        cfg.stateDir = folder.path
+        let rows: [(String, String, Double, Double, String)] = [
+            ("claude", "one", 1, 0, "waiting"), ("Codex", "two", 4, 3, "busy"),
+            ("local", "three", 901, 901, "waiting"), ("custom", "four", 1200, 1, "busy"),
+            ("codex", "future", -70, -70, "busy"), ("codex", "invalid", 1, 2, "busy"),
+            ("codex", "expired", 90000, 90000, "busy"), ("codex", "", 0, 0, "done")
+        ]
+        for (agent, id, since, update, state) in rows {
+            let event: [String: Any] = ["agent": agent, "sessionId": id, "status": state,
+                                        "updatedAt": (now - update).ms, "statusUpdatedAt": (now - since).ms]
+            try JSONSerialization.data(withJSONObject: event).write(to: folder.appendingPathComponent(id + ".json"))
+        }
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("link.json"),
+                                                   withDestinationURL: folder.appendingPathComponent("one.json"))
+        let all = AgentsService.hookSessions(cfg, now: now)
+        XCTAssertEqual(all.count, 4)
+        XCTAssertEqual(all.first { $0.id == "local-three" }?.state, .unknown)
+        XCTAssertEqual(all.first { $0.id == "custom-four" }?.state, .working)
+        for (claude, codex, other, expected): (Bool, Bool, Bool, [String]) in [
+            (false, true, false, ["codex-two"]), (true, false, false, ["claude-one"]),
+            (false, false, true, ["custom-four", "local-three"]), (false, false, false, [])
+        ] {
+            cfg.claude = claude
+            cfg.codex = codex
+            cfg.otherHooks = other
+            XCTAssertEqual(AgentsService.hookSessions(cfg, now: now).map(\.id).sorted(), expected)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("expired.json").path))
+    }
+
+    func testRepeatedUpdatesAndConflicts() {
+        func row(_ state: AgentSession.State, _ started: Double, _ updated: Double) -> AgentSession {
+            AgentSession(id: "same", kind: .claude, name: "Test", project: "", state: state,
+                         since: now + started, detail: nil, updatedAt: now + updated)
+        }
+        let busy = row(.working, -20, -1)
+        let old = row(.waiting, -10, -10)
+        let conflict = row(.done, -20, -1)
+        for pair in [[busy, old], [old, busy]] {
+            var tracker = SessionTracker()
+            XCTAssertEqual(tracker.observe(pair, now: now).sessions, [busy])
+            XCTAssertFalse(tracker.observe([old], now: now).waiting)
+            let changed = tracker.observe([busy, conflict], now: now)
+            XCTAssertEqual(changed.sessions.first?.state, .unknown)
+            XCTAssertFalse(changed.finished)
+        }
+        var tracker = SessionTracker()
+        _ = tracker.observe([], now: now)
+        XCTAssertTrue(tracker.observe([old], now: now).waiting)
+        XCTAssertFalse(tracker.observe([row(.waiting, -10, -2)], now: now).waiting)
+        XCTAssertEqual(tracker.observe([busy, row(.done, 80, 80)], now: now).sessions, [busy])
+    }
+}

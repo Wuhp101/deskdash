@@ -117,6 +117,8 @@ final class WidgetExporter {
             feed.track = .init(player: t.player.name, title: t.title, artist: t.artist, album: t.album, duration: t.duration,
                                playing: t.playing, position: t.position, at: t.at, cover: nil)
         }
+        feed.activityEvidence = Dictionary(dash.sessions.map { ($0.kind.rawValue, $0.evidenceTime) },
+                                           uniquingKeysWith: max)
         feed.sessions = dash.sessions.map {
             .init(kind: $0.kind.rawValue, name: $0.name, project: $0.project, state: "\($0.state)", since: $0.since,
                   detail: $0.detail)

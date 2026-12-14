@@ -668,3 +668,9 @@
 "No session details available" = "No session details available";
 "%d excluded · %d unverified periods" = "%d excluded · %d unverified periods";
 "%d Macs excluded from totals" = "%d Macs excluded from totals";
+"Work status sources" = "Work status sources";
+"Codex events" = "Codex events";
+"Other tool events" = "Other tool events";
+"Last event %@" = "Last event %@";
+"No event in the current report" = "No event in the current report";
+"These switches control work status only. Set token counts and plan limits separately." = "These switches control work status only. Set token counts and plan limits separately.";

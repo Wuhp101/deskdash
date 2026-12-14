@@ -434,9 +434,34 @@ struct PhotosTab: View {
 
 struct AgentsTab: View {
     @ObservedObject var model: SettingsModel
+    @ObservedObject private var feed = PreviewFeed.shared
+
+    private func source(_ title: String, _ key: String, _ kind: String) -> some View {
+        let enabled = model.binding("agents", key, true)
+        let evidence = feed.sample ? nil : feed.entry.feed?.activityEvidence?[kind]
+        return Toggle(isOn: enabled) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                if enabled.wrappedValue {
+                    Text(evidence.map { Words.t("Last event %@", MacsTab.ago($0, Date())) }
+                         ?? Words.t("No event in the current report"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
 
     var body: some View {
         Form {
+            Section {
+                source("Claude Code", "claude", "claude")
+                source(Words.t("Codex events"), "codex", "codex")
+                source(Words.t("Other tool events"), "otherHooks", "other")
+            } header: {
+                Text(Words.t("Work status sources"))
+            } footer: {
+                Note(Words.t("These switches control work status only. Set token counts and plan limits separately."))
+            }
             Section(t("Agents")) {
                 Toggle(t("List idle sessions where there is room"),
                        isOn: Binding(get: { model.pages.showIdle ?? true },

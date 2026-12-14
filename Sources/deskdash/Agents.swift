@@ -42,9 +42,14 @@ struct AgentSession: Identifiable, Equatable, Comparable, Sendable {
     let since: Date  // when it entered `state`
     let detail: String?  // what it waits for ("permission prompt"), or the tool it is running
 
+    // Repeated activity can be newer evidence without starting a new wait or work interval.
+    var updatedAt: Date? = nil
+    var evidenceTime: Date { updatedAt ?? since }
+
     /// Waiting: longest wait first. Everything else: most recent change first.
     static func < (a: AgentSession, b: AgentSession) -> Bool {
         if a.state != b.state { return a.state < b.state }
+        if a.since == b.since { return a.id < b.id }
         return a.state == .waiting ? a.since < b.since : a.since > b.since
     }
 
@@ -62,25 +67,33 @@ struct AgentSession: Identifiable, Equatable, Comparable, Sendable {
 
 /// Remember transitions across a missed poll without keeping missing sessions on screen.
 struct SessionTracker {
-    private var previous: [String: (state: AgentSession.State, since: Date, observed: Date)] = [:]
+    private var previous: [String: (state: AgentSession.State, since: Date, evidence: Date, observed: Date)] = [:]
     private var baselined = false
 
     mutating func observe(_ records: [AgentSession], now: Date) -> (sessions: [AgentSession], waiting: Bool, finished: Bool) {
         previous = previous.filter { now.timeIntervalSince($0.value.observed) < 86400 }
-        let latest = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { a, b in
-            a.since > b.since ? a : b
+        let valid = records.filter { $0.evidenceTime <= now + 60 && $0.since <= $0.evidenceTime }
+        let latest = Dictionary(valid.map { ($0.id, $0) }, uniquingKeysWith: { a, b in
+            if a.evidenceTime != b.evidenceTime { return a.evidenceTime > b.evidenceTime ? a : b }
+            if a.since != b.since { return a.since > b.since ? a : b }
+            // Equal timestamps with contradictory states are not evidence of success or a new wait.
+            guard a.state == b.state else {
+                return AgentSession(id: a.id, kind: a.kind, name: "", project: "", state: .unknown,
+                                    since: a.since, detail: nil, updatedAt: a.evidenceTime)
+            }
+            return a
         })
         var waiting = false, finished = false
         var sessions = [AgentSession]()
         for s in latest.values {
             let before = previous[s.id]
-            if let before, s.since < before.since, before.since <= now { continue }
+            if let before, s.evidenceTime < before.evidence, before.evidence <= now { continue }
             sessions.append(s)
             if baselined {
                 if s.state == .waiting && (before?.state != .waiting || before?.since != s.since) { waiting = true }
                 if s.state == .done && before?.state == .working { finished = true }
             }
-            previous[s.id] = (s.state, s.since, now)
+            previous[s.id] = (s.state, s.since, s.evidenceTime, now)
         }
         baselined = true
         return (sessions.sorted(), waiting, finished)
@@ -96,6 +109,7 @@ final class AgentsService {
     private let dash: Dashboard
     private var task: Task<Void, Never>?
     private var tracker = SessionTracker()
+    private var lastSources: Config.Agents?
 
     init(dash: Dashboard) {
         self.dash = dash
@@ -113,6 +127,11 @@ final class AgentsService {
     func scan(alerts: Bool = true) {
         let cfg = dash.config.agents
         let now = Date()
+        if let old = lastSources, old.claude != cfg.claude || old.codex != cfg.codex ||
+            old.otherHooks != cfg.otherHooks || old.stateDir != cfg.stateDir {
+            tracker = SessionTracker()
+        }
+        lastSources = cfg
         var found: [AgentSession] = []
         if cfg.claude { found += Self.claudeSessions(cfg, now: now) }
         found += Self.hookSessions(cfg, now: now)
@@ -144,29 +163,28 @@ final class AgentsService {
     }
 
     private static func claudeSessions(_ cfg: Config.Agents, now: Date) -> [AgentSession] {
-        let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".claude/sessions")
+        let dir = URL(fileURLWithPath: WidgetFeed.home).appendingPathComponent(".claude/sessions")
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
         var out: [AgentSession] = []
         // Only <pid>.json. The <pid>.<hash>.key files beside them hold messaging tokens: never open those.
         for file in names where file.hasSuffix(".json") {
             let stem = file.dropLast(5)
             guard !stem.isEmpty, stem.allSatisfy(\.isASCII), stem.allSatisfy(\.isNumber),
-                  let data = try? Data(contentsOf: dir.appendingPathComponent(file)),
+                  let data = recordData(dir.appendingPathComponent(file)),
                   let r = try? JSONDecoder().decode(ClaudeRecord.self, from: data)
             else { continue }
             let started = r.startedAt.map(Date.init(ms:))
-            guard Proc.isAlive(r.pid, startedBy: started) else { continue }
-            let since = Date(ms: r.statusUpdatedAt ?? r.updatedAt ?? r.startedAt ?? now.ms)
+            guard Int32(stem) == r.pid, Proc.isAlive(r.pid, startedBy: started) else { continue }
+            guard let stamp = r.statusUpdatedAt ?? r.updatedAt ?? r.startedAt else { continue }
+            let since = Date(ms: stamp)
             let project = projectName(r.cwd)
-            // A session's turn can end while what it started goes on: a background command or watch, which runs as a
-            // shell under it. The registry then says idle; it is still working.
-            let background = r.status == "idle" && Proc.hasChildShell(r.pid)
-            guard let state = background ? .working : state(r.status, since: since, started: started, now: now, cfg: cfg)
-            else { continue }
+            // A child shell may be a persistent helper. It does not prove active generation.
+            guard let state = state(r.status, since: since, started: started, now: now, cfg: cfg) else { continue }
             out.append(AgentSession(
                 id: "claude-\(r.sessionId ?? String(r.pid))", kind: .claude,
                 name: nonEmpty(r.name) ?? project, project: project, state: state, since: since,
-                detail: state == .waiting ? nonEmpty(r.waitingFor) : background ? L10n.t("in the background") : nil))
+                detail: state == .waiting ? nonEmpty(r.waitingFor) : nil,
+                updatedAt: max(since, Date(ms: r.updatedAt ?? stamp))))
         }
         return out
     }
@@ -188,35 +206,53 @@ final class AgentsService {
         let statusUpdatedAt: Double?
     }
 
-    private static func hookSessions(_ cfg: Config.Agents, now: Date) -> [AgentSession] {
-        let dir = URL(fileURLWithPath: (cfg.stateDir as NSString).expandingTildeInPath)
+    /// Read only bounded regular files. A link named like a session must not open an unrelated file.
+    private static func recordData(_ url: URL) -> Data? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? file.close() }
+        var info = stat()
+        let limit = 256 * 1024
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size <= limit,
+              let data = try? file.read(upToCount: limit + 1), data.count <= limit else { return nil }
+        return data
+    }
+
+    static func hookSessions(_ cfg: Config.Agents, now: Date) -> [AgentSession] {
+        guard !cfg.stateDir.isEmpty, cfg.claude || cfg.codex || cfg.otherHooks else { return [] }
+        let path = cfg.stateDir.hasPrefix("~/") ? WidgetFeed.home + cfg.stateDir.dropFirst() : cfg.stateDir
+        let dir = URL(fileURLWithPath: path)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
         var out: [AgentSession] = []
-        for file in names where file.hasSuffix(".json") {
-            let url = dir.appendingPathComponent(file)
-            guard let data = try? Data(contentsOf: url),
-                  let r = try? JSONDecoder().decode(HookRecord.self, from: data)
-            else { continue }
-            let updated = Date(ms: r.updatedAt ?? 0)
-            // Sessions that ended without a SessionEnd hook (crash, kill): drop their files.
-            let alive = if let pid = r.pid, pid > 0 {
-                Proc.isAlive(pid, startedBy: r.startedAt.map(Date.init(ms:)))
-            } else {
-                now.timeIntervalSince(updated) < cfg.maxIdleHours * 3600
+        for file in names.sorted() where file.hasSuffix(".json") {
+            guard let data = recordData(dir.appendingPathComponent(file)),
+                  let r = try? JSONDecoder().decode(HookRecord.self, from: data),
+                  let raw = nonEmpty(r.agent)?.lowercased(), let sid = nonEmpty(r.sessionId),
+                  let stamp = r.updatedAt else { continue }
+            let kind = AgentSession.Kind(rawValue: raw) ?? .other
+            switch kind {
+            case .claude where !cfg.claude, .codex where !cfg.codex, .other where !cfg.otherHooks: continue
+            default: break
             }
-            guard alive else {
-                try? FileManager.default.removeItem(at: url)
-                continue
-            }
-            let since = Date(ms: r.statusUpdatedAt ?? r.updatedAt ?? now.ms)
+            let updated = Date(ms: stamp)
+            let since = Date(ms: r.statusUpdatedAt ?? stamp)
             let started = r.startedAt.map(Date.init(ms:))
+            let age = now.timeIntervalSince(updated)
+            guard age >= -60, since <= updated, started.map({ since >= $0 - 1 }) ?? true else { continue }
+            let hasPID = (r.pid ?? 0) > 0
+            if let pid = r.pid, hasPID {
+                guard Proc.isAlive(pid, startedBy: started ?? updated) else { continue }
+            } else if age >= cfg.maxIdleHours * 3600 { continue }
             let project = projectName(r.cwd)
-            guard let state = state(r.status, event: r.event, since: since, started: started, now: now, cfg: cfg) else { continue }
-            let kind = AgentSession.Kind(rawValue: r.agent ?? "") ?? .other
+            guard var state = state(r.status, event: r.event, since: since, started: started, now: now, cfg: cfg) else { continue }
+            // Without a live process, an old busy/waiting event cannot establish ongoing activity.
+            if !hasPID && age > 15 * 60 && (state == .working || state == .waiting) { state = .unknown }
             out.append(AgentSession(
-                id: "\(r.agent ?? kind.rawValue)-\(r.sessionId ?? file)", kind: kind,
+                id: "\(raw)-\(sid)", kind: kind,
                 name: nonEmpty(r.name) ?? project, project: project, state: state, since: since,
-                detail: state == .waiting ? nonEmpty(r.waitingFor) : state == .working ? nonEmpty(r.detail) : nil))
+                detail: state == .waiting ? nonEmpty(r.waitingFor) : state == .working ? nonEmpty(r.detail) : nil,
+                updatedAt: updated))
         }
         return out
     }
@@ -277,20 +313,6 @@ enum Proc {
         let tv = info.kp_proc.p_un.__p_starttime
         let processStart = Date(timeIntervalSince1970: TimeInterval(tv.tv_sec) + TimeInterval(tv.tv_usec) / 1_000_000)
         return processStart <= startedBy.addingTimeInterval(5)
-    }
-
-    /// Whether `pid` has a shell (zsh, bash, sh) running under it: an agent's command still going after its turn.
-    /// Only shells count, so the helpers an agent keeps running all session (MCP servers) do not.
-    static func hasChildShell(_ pid: Int32) -> Bool {
-        var children = [pid_t](repeating: 0, count: 64)
-        let count = Int(proc_listchildpids(pid, &children, Int32(MemoryLayout<pid_t>.stride * children.count)))
-        guard count > 0 else { return false }
-        for child in children.prefix(count) where child > 0 {
-            var name = [CChar](repeating: 0, count: 64)
-            guard proc_name(child, &name, UInt32(name.count)) > 0 else { continue }
-            if ["zsh", "bash", "sh"].contains(String(cString: name)) { return true }
-        }
-        return false
     }
 }
 

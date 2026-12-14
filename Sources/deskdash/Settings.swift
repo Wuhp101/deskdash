@@ -784,6 +784,8 @@ private struct AgentsSettings: View {
             }
             Section(L10n.t("Sessions")) {
                 Toggle(L10n.t("Show Claude Code sessions"), isOn: model.setting(\.agents.claude))
+                Toggle(Words.t("Codex events"), isOn: model.setting(\.agents.codex))
+                Toggle(Words.t("Other tool events"), isOn: model.setting(\.agents.otherHooks))
                 StepSlider(title: L10n.t("A finished session shows DONE for"), value: model.setting(\.agents.doneMinutes),
                            steps: [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120], format: { "\(Int($0)) " + L10n.t("min") })
                 StepSlider(title: L10n.t("Hide idle sessions after"), value: model.setting(\.agents.maxIdleHours),

@@ -73,9 +73,12 @@ Everything here is read, not changed, unless it says "writes".
 - **Its settings**: `~/.config/deskdash/config.json`, made with no settings in it on its first run
   (`Sources/deskdash/WidgetHome.swift`).
 - **Claude Code sessions**: `~/.claude/sessions/<pid>.json` only, never the `.key` files beside them
-  (`Sources/deskdash/Agents.swift`, `claudeSessions`); whether each session's process is alive and running a shell, from
-  the process table (`Proc.isAlive`, `Proc.hasChildShell`). The files hooks write per session, in
-  `~/.local/state/deskdash/agents/` (`agents.stateDir`), if you installed the hooks.
+  (`Sources/deskdash/Agents.swift`, `claudeSessions`); whether each session's process is alive,
+  from the process table (`Proc.isAlive`). The files hooks write per session, in
+  `~/.local/state/deskdash/agents/` (`agents.stateDir`), if you installed the hooks. The reader ignores symbolic links and
+  records larger than 256 KiB. Switch off a tool in Sources → Agents to omit its events from status,
+  alerts and publication. Hook files can still be written by the tool. The local widget feed includes
+  the latest event time for each reported tool category.
 - **Plan limits**: `~/.local/state/deskdash/limits/claude.json`, written by deskdash's own Claude Code status line
   or `hooks/claude-usage.sh` if you installed one (`limits.claude`); the newest of Codex's session logs of the last
   month under `~/.codex/sessions/` and `~/.codex-*/sessions/` (`limits.codex`) (`Sources/deskdash/Limits.swift`,

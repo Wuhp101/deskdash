@@ -230,7 +230,9 @@ final class SharePublisher {
             case .failed, .cancelled, .interrupted, .replyEnded, .unknown: counts.other += 1
             }
         }
-        let sessions: [WidgetFeed.Session]? = cfg.activity && cfg.sessionNames ? dash.sessions.map {
+        let sources = dash.config.agents
+        let monitored = sources.claude || (!sources.stateDir.isEmpty && (sources.codex || sources.otherHooks))
+        let sessions: [WidgetFeed.Session]? = monitored && cfg.activity && cfg.sessionNames ? dash.sessions.map {
             .init(kind: $0.kind.rawValue, name: $0.name, project: $0.project, state: "\($0.state)", since: $0.since,
                   detail: nil)
         } : nil
@@ -246,7 +248,7 @@ final class SharePublisher {
         let builtIn = dash.limits.flatMap { $0.meters(dash.config.limits) }
         let custom = cfg.customMeters ? meterFiles.read(after: Set(builtIn.map(\.id))) : []
         let status = RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every,
-                                  system: system, battery: battery, agents: counts, sessions: sessions, tokens: tokens,
+                                  system: system, battery: battery, agents: monitored ? counts : nil, sessions: sessions, tokens: tokens,
                                   meters: builtIn + custom, build: .current)
         return cfg.outgoing(status)
     }
