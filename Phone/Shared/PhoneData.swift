@@ -270,7 +270,8 @@ enum PhoneShared {
     static func read(after previous: PhoneSnapshot?) -> PhoneSnapshot? {
         let all = folders()
         guard let primary = all.first else { return nil }
-        var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).map { ($0.id, $0) },
+        let observed = Date()
+        var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).filter { $0.plausible(at: observed) }.map { ($0.id, $0) },
                               uniquingKeysWith: { a, _ in a })
         var listed = false, items = 0, macs = Set<String>()
         var downloading: [String] = [], problems: [String: String] = [:]
@@ -278,7 +279,7 @@ enum PhoneShared {
             let accessing = folder.startAccessingSecurityScopedResource()
             defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
             let late = bringDown(folder)
-            let scan = RemoteFolder.scan(folder, ownID: nil)
+            let scan = RemoteFolder.scan(folder, ownID: nil, now: observed)
             let name = folder == primary && usesCloud ? "iCloud folder" : "chosen folder \(folder.lastPathComponent)"
             guard scan.listed else {
                 var why = ""
@@ -293,7 +294,7 @@ enum PhoneShared {
             defer { if folder == primary { markSeen(folder, macs: macs.count) } }
             for mac in scan.macs {
                 macs.insert(mac.id)
-                if let kept = byID[mac.id], kept.written > mac.written { continue }
+                if let kept = byID[mac.id], kept.preferred(over: mac) { continue }
                 byID[mac.id] = mac
             }
             items += (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0

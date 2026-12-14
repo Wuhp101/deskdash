@@ -161,7 +161,7 @@ final class RemoteFolderTests: XCTestCase {
             (400, 300, false),  // a Mac on battery writes every 5 minutes: 2 more minutes of grace
             (420, 300, false),
             (421, 300, true),
-            (-120, nil, false),  // its clock runs ahead of this one
+            (-121, nil, true), (-120, nil, false),  // its clock runs ahead of this one
             (40 * 86400, nil, true),
         ]
         for (age, every, offline) in cases {
@@ -200,6 +200,8 @@ final class RemoteFolderTests: XCTestCase {
         try put("mine.json", mac("mine", "This Mac"))
         try put("studio.json", mac("studio", "Studio Mac", age: 30))
         try put("studio 2.json", mac("studio", "Studio Mac", age: 400))  // an older conflict copy: the newer wins
+        try put("ahead.json", mac("studio", age: -86400))
+        try put("unsafe.json", mac("../example"))
         try put("old.json", mac("", "Old Mac", age: 6 * 60))  // no id inside: the file's name
         try put("mine 2.json", mac("mine", "This Mac", age: 10))  // this Mac's own, under another name
         try Data("{".utf8).write(to: dir.appendingPathComponent("broken.json"))
@@ -212,12 +214,12 @@ final class RemoteFolderTests: XCTestCase {
         try Data("x".utf8).write(to: dir.appendingPathComponent("notes.txt"))
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("folder.json"), withIntermediateDirectories: true)
 
-        let scan = RemoteFolder.scan(dir, ownID: "mine", download: false)
+        let scan = RemoteFolder.scan(dir, ownID: "mine", download: false, now: now)
         XCTAssertTrue(scan.listed)
         XCTAssertEqual(Set(scan.macs.map(\.id)), ["studio", "old"])
         XCTAssertEqual(scan.macs.first { $0.id == "studio" }?.written, now - 30)
         XCTAssertEqual(scan.downloading, ["laptop.json"])
-        XCTAssertEqual(Set(scan.problems.keys), ["broken.json", "half.json", "other.json", "empty.json", "huge.json"])
+        XCTAssertEqual(Set(scan.problems.keys), ["ahead.json", "unsafe.json", "broken.json", "half.json", "other.json", "empty.json", "huge.json"])
         XCTAssertEqual(scan.problems["half.json"]?.hasPrefix("cut short"), true)
         XCTAssertEqual(scan.problems["broken.json"]?.hasPrefix("cut short"), true)
         XCTAssertEqual(scan.problems["other.json"]?.hasPrefix("not a status file"), true)
@@ -243,6 +245,8 @@ final class RemoteFolderTests: XCTestCase {
             return s
         }
         let cases: [(String, [RemoteStatus], RemoteFolder.Scan, TimeInterval, [RemoteStatus])] = [
+            ("late copy after reconnect", [newer], scan([studio]), 0, [newer]),
+            ("recover after clock correction", [mac("studio", age: -3600)], scan([studio]), 0, [studio]),
             ("both read: what the pass says", [studio, laptop], scan([newer, laptop]), 0, [laptop, newer]),
             ("a file gone from the folder: its Mac goes", [studio, laptop], scan([newer]), 0, [newer]),
             ("one could not be read: it keeps what it last said", [studio, laptop],
@@ -259,7 +263,7 @@ final class RemoteFolderTests: XCTestCase {
             ("not listed for ten minutes: nothing", [studio, laptop], scan([], listed: false), 600, []),
         ]
         for (name, previous, pass, unlistedFor, expected) in cases {
-            XCTAssertEqual(ShareReader.merge(previous, pass, unlistedFor: unlistedFor), expected, name)
+            XCTAssertEqual(ShareReader.merge(previous, pass, unlistedFor: unlistedFor, now: now), expected, name)
         }
     }
 

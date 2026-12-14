@@ -77,6 +77,7 @@ final class PhoneFolderTests: XCTestCase {
         // (the shared folder's Macs, the iPhone folder's Macs, the iPhone folder's placeholders, what is copied)
         let cases: [([RemoteStatus], [RemoteStatus], [String], [String])] = [
             ([], [], [], []),
+            ([status("mini", -600)], [status("mini", 30)], [], []),
             ([status("m1", 73), status("mini", 55)], [status("m1", 374), status("mini", 355)], [], ["m1", "mini"]),
             ([status("m1", 60), status("mini", 90)], [status("m1", 32400), status("mini", 32400)], [], ["m1", "mini"]),
             ([status("m1", 60), status("mini", 90)], [status("mini", 32400)], ["m1"], ["mini"]),
@@ -97,10 +98,10 @@ final class PhoneFolderTests: XCTestCase {
             for m in shared { try RemoteStatus.coder().0.encode(m).write(to: source.appendingPathComponent(m.id + ".json")) }
             for m in phone { try RemoteStatus.coder().0.encode(m).write(to: target.appendingPathComponent(m.id + ".json")) }
             for id in placeholders { try Data().write(to: target.appendingPathComponent("." + id + ".json.icloud")) }
-            let copied = RemoteFolder.relay(from: source, to: target, ownID: "own")
+            let copied = RemoteFolder.relay(from: source, to: target, ownID: "own", now: t)
             XCTAssertEqual(copied.sorted(), expected, "\(shared.map(\.id)) over \(phone.map(\.id))")
             for id in expected {
-                let read = RemoteFolder.scan(target, ownID: nil, download: false).macs.first { $0.id == id }
+                let read = RemoteFolder.scan(target, ownID: nil, download: false, now: t).macs.first { $0.id == id }
                 XCTAssertEqual(read?.phoneDelivery, .relayed)
                 XCTAssertEqual(read?.written, shared.first { $0.id == id }?.written, id)
             }

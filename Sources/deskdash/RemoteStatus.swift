@@ -148,11 +148,19 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     /// How old a file may be before its Mac shows as offline.
     var offlineAfter: TimeInterval { max(Self.offlineAfter, (every ?? 60) + 120) }
 
-    func offline(at now: Date) -> Bool { now.timeIntervalSince(written) > offlineAfter }
+    // Allow small differences between clocks. A bad clock must not win every subsequent merge.
+    func plausible(at now: Date) -> Bool { written <= now + 120 }
+
+    func preferred(over old: RemoteStatus) -> Bool {
+        if written != old.written { return written > old.written }
+        return phoneDelivery == .direct && old.phoneDelivery != .direct
+    }
+
+    func offline(at now: Date) -> Bool { !plausible(at: now) || now.timeIntervalSince(written) > offlineAfter }
 
     /// Missing a file update cannot establish whether the machine is powered off.
     func reportDelayed(at now: Date) -> Bool {
-        offline(at: now) && now.timeIntervalSince(written) <= offlineAfter + 600
+        plausible(at: now) && offline(at: now) && now.timeIntervalSince(written) <= offlineAfter + 600
     }
 
     /// The same, but for when it was written: two writes a minute apart with the same numbers are the same status.
@@ -254,7 +262,7 @@ enum RemoteFolder {
     /// Lists `folder`, skips `ownID`'s file, asks iCloud for any file that is only a placeholder, and decodes the rest.
     /// Never throws: a bad file is a problem, not a stop. It may wait on iCloud to bring a file down, so call it off the
     /// main thread.
-    static func scan(_ folder: URL, ownID: String?, download: Bool = true) -> Scan {
+    static func scan(_ folder: URL, ownID: String?, download: Bool = true, now: Date = Date()) -> Scan {
         var scan = Scan()
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: folder.path) else { return scan }
@@ -298,7 +306,15 @@ enum RemoteFolder {
                     var mac = try coder().decode(RemoteStatus.self, from: data)
                     if mac.id.isEmpty { mac.id = id }
                     guard mac.id != ownID else { continue }
-                    if let kept = byID[mac.id], kept.written >= mac.written { continue }
+                    guard !mac.id.hasPrefix("."), !mac.id.contains("/"), !mac.id.contains("\0") else {
+                        scan.problems[name] = "invalid device identifier"
+                        continue
+                    }
+                    guard mac.plausible(at: now) else {
+                        scan.problems[name] = "report timestamp too far ahead"
+                        continue
+                    }
+                    if let kept = byID[mac.id], !mac.preferred(over: kept) { continue }
                     byID[mac.id] = mac
                 } catch DecodingError.dataCorrupted(_) where data.last(where: { !Set(" \n\r\t".utf8).contains($0) }) != UInt8(ascii: "}") {
                     // Every writer writes atomically (SharePublisher), so a file cut short is one the sync is still
@@ -470,10 +486,10 @@ enum RemoteFolder {
     /// iPhone's folder has but this Mac cannot read yet (still coming from iCloud), which may be newer. Returns the ids
     /// copied. Reads small files: off the main thread.
     @discardableResult
-    static func relay(from source: URL, to phone: URL, ownID: String) -> [String] {
-        let there = scan(source, ownID: ownID, download: true)
+    static func relay(from source: URL, to phone: URL, ownID: String, now: Date = Date()) -> [String] {
+        let there = scan(source, ownID: ownID, download: true, now: now)
         guard there.listed, !there.macs.isEmpty else { return [] }
-        let here = scan(phone, ownID: ownID, download: true)
+        let here = scan(phone, ownID: ownID, download: true, now: now)
         guard here.listed else { return [] }
         let written = Dictionary(here.macs.map { ($0.id, $0.written) }, uniquingKeysWith: { max($0, $1) })
         let unsure = Set(here.downloading).union(here.problems.keys)
