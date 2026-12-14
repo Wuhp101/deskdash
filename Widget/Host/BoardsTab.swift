@@ -13,6 +13,30 @@ final class BoardsModel: ObservableObject {
     @Published var selected: String?
     @Published var tile: Int?
     @Published var confirmDelete = false
+    @Published private(set) var history = BoardHistory()
+    @Published private(set) var saveFailed = false
+
+    private var snapshot: BoardHistory.Snapshot {
+        .init(boards: boards, size: size, selected: selected, tile: tile)
+    }
+
+    func restore(redo: Bool) {
+        let current = snapshot
+        guard let value = redo ? history.redo(current) : history.undo(current) else { return }
+        confirmDelete = false
+        tile = nil
+        boards = value.boards
+        size = value.size
+        selected = value.selected
+        tile = value.tile
+        save()
+    }
+
+    func duplicateTile() {
+        guard let index = tile, let copy = board?.duplicatingTile(at: index) else { return }
+        edit { $0 = copy }
+        tile = copy.tiles.count - 1
+    }
     /// The meters the feed has now, for a meter tile's picker.
     let meters: [BoardMeter] = BoardMeter.all(WidgetFeed.read())
 
@@ -33,12 +57,17 @@ final class BoardsModel: ObservableObject {
     /// Changes the selected board, saves, and asks the Board widgets to redraw.
     func edit(_ change: (inout WidgetBoard) -> Void) {
         guard let i = boards.boards.firstIndex(where: { $0.id == selected }) else { return }
-        change(&boards.boards[i])
+        var next = boards.boards[i]
+        change(&next)
+        guard next != boards.boards[i] else { return }
+        history.record(snapshot)
+        boards.boards[i] = next
         save()
     }
 
     func save() {
-        try? boards.write()
+        do { try boards.write(); saveFailed = false }
+        catch { saveFailed = true; return }
         WidgetCenter.shared.reloadTimelines(ofKind: "deskdash.board")
     }
 
@@ -48,6 +77,7 @@ final class BoardsModel: ObservableObject {
         let names = Set(boards.boards.map(\.name))
         let name = (1...).lazy.map { t("Board %@", $0) }.first { !names.contains($0) }!
         let board = WidgetBoard(name: name, size: size, tiles: [])
+        history.record(snapshot)
         boards.boards.append(board)
         selected = board.id
         tile = nil
@@ -59,6 +89,7 @@ final class BoardsModel: ObservableObject {
         var copy = board
         copy.id = UUID().uuidString
         copy.name = t("%@ copy", board.name)
+        history.record(snapshot)
         boards.boards.insert(copy, at: (boards.boards.firstIndex { $0.id == board.id } ?? boards.boards.count - 1) + 1)
         selected = copy.id
         save()
@@ -68,6 +99,7 @@ final class BoardsModel: ObservableObject {
         guard let board else { return }
         let siblings = ofSize
         let i = siblings.firstIndex { $0.id == board.id } ?? 0
+        history.record(snapshot)
         boards.boards.removeAll { $0.id == board.id }
         let rest = ofSize
         selected = rest.isEmpty ? nil : rest[min(i, rest.count - 1)].id
@@ -80,6 +112,7 @@ final class BoardsModel: ObservableObject {
         var list = ofSize
         list.move(fromOffsets: source, toOffset: destination)
         // This size's boards, in their new order, go first; the other sizes' keep theirs.
+        history.record(snapshot)
         boards.boards = list + boards.boards.filter { $0.size != size }
         save()
     }
@@ -164,6 +197,13 @@ struct BoardsTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button(Words.t("Undo board edit")) { model.restore(redo: false) }.disabled(!model.history.canUndo)
+                Button(Words.t("Redo board edit")) { model.restore(redo: true) }.disabled(!model.history.canRedo)
+                if model.saveFailed {
+                    Button(Words.t("Save failed. Retry")) { model.save() }.foregroundStyle(.orange)
+                }
+            }
             Picker(t("Widget size"), selection: Binding(get: { model.size }, set: { model.choose(size: $0) })) {
                 ForEach(BoardSize.allCases, id: \.self) { Text($0.name).tag($0) }
             }
@@ -364,6 +404,8 @@ struct TileInspector: View {
                 Button { model.step(1) } label: { Label(t("Later"), systemImage: "arrow.right") }
                     .disabled(index == board.tiles.count - 1)
                 Spacer()
+                Button(Words.t("Duplicate tile")) { model.duplicateTile() }
+                    .disabled(board.duplicatingTile(at: index) == nil)
                 Button(role: .destructive) { model.remove() } label: { Label(t("Remove"), systemImage: "trash") }
             }
         }

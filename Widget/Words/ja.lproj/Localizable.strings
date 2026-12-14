@@ -713,3 +713,9 @@
 "Reports available and loaded models" = "利用可能なモデル数と読み込み済みのモデル数";
 "Reports requests in progress when metrics are enabled" = "メトリクス有効時に処理中のリクエスト数を取得";
 "Expects generating and timestamp (Unix seconds)" = "generating と timestamp（Unix 秒）が必要です";
+
+/* Board editing */
+"Undo board edit" = "編集を取り消す";
+"Redo board edit" = "編集をやり直す";
+"Save failed. Retry" = "保存に失敗。再試行";
+"Duplicate tile" = "タイルを複製";

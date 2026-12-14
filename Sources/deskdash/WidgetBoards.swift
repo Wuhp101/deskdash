@@ -363,3 +363,47 @@ struct BoardMeter: Equatable, Sendable {
         return out
     }
 }
+
+/// Editor-only snapshots. A restored size and selection must refer to the same layout as the tiles.
+struct BoardHistory {
+    struct Snapshot: Equatable {
+        var boards: WidgetBoards
+        var size: BoardSize
+        var selected: String?
+        var tile: Int?
+    }
+
+    private var past: [Snapshot] = []
+    private var future: [Snapshot] = []
+    var canUndo: Bool { !past.isEmpty }
+    var canRedo: Bool { !future.isEmpty }
+
+    mutating func record(_ before: Snapshot) {
+        past.append(before)
+        if past.count > 50 { past.removeFirst() }
+        future.removeAll()
+    }
+
+    mutating func undo(_ current: Snapshot) -> Snapshot? {
+        guard let previous = past.popLast() else { return nil }
+        future.append(current)
+        return previous
+    }
+
+    mutating func redo(_ current: Snapshot) -> Snapshot? {
+        guard let next = future.popLast() else { return nil }
+        past.append(current)
+        return next
+    }
+}
+
+extension WidgetBoard {
+    /// Appending keeps all existing tiles in place. Never create a hidden copy in an overflowing grid.
+    func duplicatingTile(at index: Int) -> WidgetBoard? {
+        guard tiles.indices.contains(index), tiles[index].kind != "empty" else { return nil }
+        var copy = self
+        copy.tiles.append(tiles[index])
+        guard copy.layout().left.isEmpty else { return nil }
+        return copy
+    }
+}

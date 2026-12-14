@@ -703,3 +703,9 @@
 "Reports available and loaded models" = "Reports available and loaded models";
 "Reports requests in progress when metrics are enabled" = "Reports requests in progress when metrics are enabled";
 "Expects generating and timestamp (Unix seconds)" = "Expects generating and timestamp (Unix seconds)";
+
+/* Board editing */
+"Undo board edit" = "Undo board edit";
+"Redo board edit" = "Redo board edit";
+"Save failed. Retry" = "Save failed. Retry";
+"Duplicate tile" = "Duplicate tile";

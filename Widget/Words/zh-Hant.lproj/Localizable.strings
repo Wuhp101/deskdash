@@ -706,3 +706,9 @@
 "Reports available and loaded models" = "回報可用和已載入的模型數";
 "Reports requests in progress when metrics are enabled" = "啟用 metrics 後可取得處理中的請求數";
 "Expects generating and timestamp (Unix seconds)" = "需要 generating 和 timestamp（Unix 秒數）";
+
+/* Board editing */
+"Undo board edit" = "復原編輯";
+"Redo board edit" = "重做編輯";
+"Save failed. Retry" = "儲存失敗，重試";
+"Duplicate tile" = "複製卡片";
