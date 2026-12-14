@@ -787,3 +787,6 @@
 "No matching alerts in recent reports" = "近期回報中沒有符合的提醒";
 "Incomplete scan. Unread logs: %d. Totals may be partial." = "掃描未完成。還有 %d 份紀錄無法讀取，用量可能不完整。";
 "No recent report" = "近期無回報";
+"All Macs hidden" = "已隱藏所有 Mac";
+"Choose which Macs to show in Settings › Macs." = "前往「設定」›「其他 Mac」，選擇要顯示的 Mac。";
+"No visible reports" = "目前沒有可顯示的回報";

@@ -784,3 +784,6 @@
 "No matching alerts in recent reports" = "No matching alerts in recent reports";
 "Incomplete scan. Unread logs: %d. Totals may be partial." = "Incomplete scan. Unread logs: %d. Totals may be partial.";
 "No recent report" = "No recent report";
+"All Macs hidden" = "All Macs hidden";
+"Choose which Macs to show in Settings › Macs." = "Choose which Macs to show in Settings › Macs.";
+"No visible reports" = "No visible reports";

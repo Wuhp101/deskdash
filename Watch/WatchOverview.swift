@@ -8,7 +8,7 @@ struct WatchOverview: View {
             let counts = snapshot.counts(at: context.date)
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    if counts.total == 0 { Text(Words.t("No reports")) }
+                    if counts.total == 0 { Text(Words.t("No visible reports")) }
                     if counts.recent > 0 { row(Words.t("Recent report"), counts.recent, .mint) }
                     if counts.delayed > 0 { row(Words.t("Delayed"), counts.delayed, .orange) }
                     if counts.old > 0 { row(Words.t("No recent report"), counts.old, .secondary) }

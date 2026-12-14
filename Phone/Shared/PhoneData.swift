@@ -26,6 +26,11 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
     /// The same report must age at the same rate on an open phone, a widget and a Mac.
     func offline(_ mac: RemoteStatus, at now: Date) -> Bool { mac.offline(at: now) }
 
+    var allHidden: Bool {
+        let hidden = Set(PhoneShared.settings.hidden)
+        return !macs.isEmpty && macs.allSatisfy { hidden.contains($0.id) }
+    }
+
     /// The Macs to show: heard from within a month, online first, then the ones waiting on the person, then by name.
     func shown(at now: Date) -> [RemoteStatus] {
         let hidden = PhoneShared.settings.hidden

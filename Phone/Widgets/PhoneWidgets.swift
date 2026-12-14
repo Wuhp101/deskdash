@@ -103,7 +103,7 @@ private struct Small: View {
             } else if let mac = macs.first {
                 MacCard(mac: mac, now: now)
             } else {
-                Text(Words.t("No Mac has written here yet")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
+                Text(Words.t("No visible reports")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -120,7 +120,7 @@ private struct Medium: View {
         HStack(spacing: 8) {
             ForEach(macs, id: \.id) { mac in Link(destination: PhoneRoute.device(mac.id).url) { Column(mac: mac, now: now) }.buttonStyle(.plain) }
             if macs.isEmpty {
-                Text(Words.t("No Mac has written here yet")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
+                Text(Words.t("No visible reports")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
             }
         }
     }
@@ -178,6 +178,9 @@ private struct Large: View {
         let macs = Array(snapshot.shown(at: now).prefix(4))
         let waiting = snapshot.waiting(at: now)
         VStack(alignment: .leading, spacing: 8) {
+            if macs.isEmpty {
+                Text(Words.t("No visible reports")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
+            }
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 ForEach(0..<Int(ceil(Double(macs.count) / 2)), id: \.self) { r in
                     GridRow {

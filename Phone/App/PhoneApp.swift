@@ -142,13 +142,12 @@ final class PhoneModel: ObservableObject {
 
     private func apply(_ s: PhoneSettings) {
         guard s != settings else { return }
-        if s.hidden != settings.hidden { WatchBridge.shared.refresh() }
+        let visibility = s.hidden != settings.hidden
         let language = s.language != settings.language
         settings = s
-        if language {
-            Words.use(s.language)
-            WidgetCenter.shared.reloadAllTimelines()
-        }
+        if language { Words.use(s.language) }
+        if visibility { WatchBridge.shared.refresh() }
+        if visibility || language { WidgetCenter.shared.reloadAllTimelines() }
         applyAwake()
         page = min(page, max(0, pages.count - 1))
     }
@@ -1065,9 +1064,15 @@ struct NoMacs: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if let downloading = snapshot.downloading, !downloading.isEmpty {
+            if snapshot.allHidden {
+                Text(Words.t("All Macs hidden")).font(.dash(20, .bold)).foregroundStyle(Tint.text)
+                Text(Words.t("Choose which Macs to show in Settings › Macs."))
+                    .font(.dash(15, .medium)).foregroundStyle(Tint.secondary)
+            } else if let downloading = snapshot.downloading, !downloading.isEmpty {
                 ProgressView().tint(Tint.secondary).scaleEffect(1.4).padding(.bottom, 6)
                 Text(Words.t("Bringing %d files down from iCloud…", downloading.count)).font(.dash(20)).foregroundStyle(Tint.text)
+            } else if !snapshot.macs.isEmpty {
+                Text(Words.t("No recent report")).font(.dash(20, .bold)).foregroundStyle(Tint.text)
             } else {
                 Image(systemName: "desktopcomputer").font(.system(size: 48)).foregroundStyle(Tint.faint)
                 Text(Words.t("No Mac has written here yet")).font(.dash(20)).foregroundStyle(Tint.text)
@@ -1105,6 +1110,8 @@ struct Freshness: View {
                     Label(Words.t("Read failed"), systemImage: "exclamationmark.icloud")
                 } else if s.downloading?.isEmpty == false {
                     Label(Words.t("Syncing"), systemImage: "icloud.and.arrow.down")
+                } else if s.allHidden {
+                    Text(Words.t("All Macs hidden"))
                 } else if let latest = macs.map(\.written).max() {
                     Label(Words.t("Last report %@", SettingsView.ago(latest, now: model.now)),
                           systemImage: stale || delayed ? "icloud.slash" : "icloud")
@@ -1112,7 +1119,7 @@ struct Freshness: View {
                     Label(Words.t("No reports"), systemImage: "icloud.slash")
                 }
             }
-            .foregroundStyle(model.problem != nil || s.problems?.isEmpty == false ? Tint.down : stale || delayed ? Tint.waiting : Tint.secondary)
+            .foregroundStyle(model.problem != nil || s.problems?.isEmpty == false ? Tint.down : (stale || delayed) && !s.allHidden ? Tint.waiting : Tint.secondary)
             .font(.dash(size, .semibold)).lineLimit(1).minimumScaleFactor(0.72)
         }
     }

@@ -794,3 +794,6 @@
 "No matching alerts in recent reports" = "最近のレポートに該当する通知はありません";
 "Incomplete scan. Unread logs: %d. Totals may be partial." = "スキャンが完了していません。読み取れないログが %d 件あり、合計が不完全な可能性があります。";
 "No recent report" = "最近の報告なし";
+"All Macs hidden" = "すべてのMacが非表示です";
+"Choose which Macs to show in Settings › Macs." = "「設定」›「他の Mac」で表示するMacを選択してください。";
+"No visible reports" = "表示できる報告はありません";
