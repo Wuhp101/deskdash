@@ -27,7 +27,10 @@ final class LocalToolsTests: XCTestCase {
     func testRefuseUnknownAndStaleEvidence() {
         let cases: [(ModelProvider, String)] = [
             (.ollama, "{}"), (.ollama, #"{"models":[{"name":""}]}"#),
+            (.ollama, #"{"models":[{"name":"  "}]}"#),
             (.studio, #"{"models":[{"key":"a"}]}"#),
+            (.studio, #"{"models":[{"key":" ","loaded_instances":[]}]}"#),
+            (.studio, #"{"models":[{"key":"a","loaded_instances":[{"id":" "}]}]}"#),
             (.llama, "llamacpp:requests_processing -2"), (.llama, "llamacpp:requests_processing 2.1"),
             (.llama, "llamacpp:requests_processing 0\nllamacpp:requests_processing 1"),
             (.llama, "llamacpp:requests_processing NaN"),
@@ -39,6 +42,29 @@ final class LocalToolsTests: XCTestCase {
             XCTAssertThrowsError(try LocalTool(kind).parse(Data(raw.utf8), now: now), raw)
         }
         XCTAssertThrowsError(try LocalTool(.custom).parse(Data(repeating: 32, count: 524289), now: now))
+    }
+
+    func testRemoteModelsRespectCapabilitiesAndObservationTime() throws {
+        let valid = ModelSample(provider: .studio, sampled: now, loaded: 2)
+        let (encoder, decoder) = RemoteStatus.coder()
+        func decode(_ samples: [ModelSample]) throws -> RemoteStatus {
+            let mac = RemoteStatus(id: "example", name: "Sample", written: now, models: samples)
+            return try decoder.decode(RemoteStatus.self, from: encoder.encode(mac))
+        }
+        for rejected in [
+            ModelSample(provider: .ollama, sampled: now, loaded: 1, generating: 1),
+            ModelSample(provider: .studio, sampled: now, available: 0, loaded: 1),
+            ModelSample(provider: .llama, sampled: now, processing: -1),
+            ModelSample(provider: .custom, sampled: now, generating: 1_000_001),
+            ModelSample(provider: .custom, sampled: now),
+            ModelSample(provider: .custom, sampled: now + 20, processing: 2)
+        ] {
+            XCTAssertEqual(try decode([rejected, valid]).models, [valid])
+            XCTAssertNil(try decode([rejected]).models)
+        }
+        XCTAssertEqual(try decode(Array(repeating: valid, count: 9)).models?.count, 8)
+        let raw = #"{"name":"Sample","written":1000000,"models":[{"provider":"unknown"},{"provider":"Ollama","sampled":1000000,"loaded":0}]}"#
+        XCTAssertEqual(try decoder.decode(RemoteStatus.self, from: Data(raw.utf8)).models?.first?.loaded, 0)
     }
 
     func testNoImplicitProbes() throws {

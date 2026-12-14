@@ -2,6 +2,19 @@ import Foundation
 
 enum ModelProvider: String, Codable, CaseIterable, Sendable {
     case ollama = "Ollama", studio = "LM Studio", llama = "llama.cpp", custom = "JSON"
+    enum Count: String, CaseIterable, Sendable {
+        case available, loaded, processing, generating
+    }
+
+    var capabilities: [Count] {
+        switch self {
+        case .ollama: [.loaded]
+        case .studio: [.available, .loaded]
+        case .llama: [.processing]
+        case .custom: Count.allCases
+        }
+    }
+
     var port: Int {
         switch self {
         case .ollama: 11434
@@ -28,6 +41,22 @@ struct ModelSample: Codable, Equatable, Sendable {
     var loaded: Int?
     var processing: Int?
     var generating: Int?
+
+    /// Validate the evidence before displaying or relaying a synced report. A client
+    /// can share just one count. A missing count never implies zero.
+    func supported(at written: Date) -> Bool {
+        guard sampled <= written else { return false }
+        let fields: [(ModelProvider.Count, Int?)] = [(.available, available), (.loaded, loaded),
+                                                   (.processing, processing), (.generating, generating)]
+        if let available, let loaded, loaded > available { return false }
+        var found = false
+        for (field, value) in fields {
+            guard let value else { continue }
+            guard provider.capabilities.contains(field), (0...1_000_000).contains(value) else { return false }
+            found = true
+        }
+        return found
+    }
 
     func current(_ now: Date) -> Bool {
         (0...90).contains(now.timeIntervalSince(sampled))
@@ -61,18 +90,8 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
         set { notifyOnZero = newValue.flatMap { alertOptions.contains($0) ? $0.rawValue : nil } }
     }
 
-    enum Count: String, CaseIterable, Sendable {
-        case available, loaded, processing, generating
-    }
-
-    var capabilities: [Count] {
-        switch provider {
-        case .ollama: [.loaded]
-        case .studio: [.available, .loaded]
-        case .llama: [.processing]
-        case .custom: Count.allCases
-        }
-    }
+    typealias Count = ModelProvider.Count
+    var capabilities: [Count] { provider.capabilities }
 
     subscript(sharing field: Count) -> Bool {
         get {
@@ -161,7 +180,7 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
                 let models: [Model]
             }
             let list = try decoder.decode(Response.self, from: data).models
-            guard list.allSatisfy({ !$0.name.isEmpty }) else { throw Failure.invalid }
+            guard list.allSatisfy({ !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { throw Failure.invalid }
             return ModelSample(provider: provider, sampled: now, loaded: Set(list.map(\.name)).count)
         case .studio:
             struct Response: Decodable {
@@ -173,7 +192,10 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
                 let models: [Model]
             }
             let list = try decoder.decode(Response.self, from: data).models
-            guard list.allSatisfy({ !$0.key.isEmpty }) else { throw Failure.invalid }
+            guard list.allSatisfy({ model in
+                !model.key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                model.loaded_instances.allSatisfy { !$0.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            }) else { throw Failure.invalid }
             return ModelSample(provider: provider, sampled: now, available: Set(list.map(\.key)).count,
                                loaded: Set(list.filter { !$0.loaded_instances.isEmpty }.map(\.key)).count)
         case .llama:

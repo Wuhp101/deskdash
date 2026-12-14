@@ -222,6 +222,9 @@ runs. Removing or pausing the source stops checks. Each Mac has its own list of 
   Model identifiers and raw responses are discarded. The local widget feed includes port, source ID,
   last valid counts and error category. Failed checks cannot refresh an old sample or share it as new.
   These counts never contribute to agent totals, token totals or billing.
+- When reading a device report, clients keep up to eight valid source samples. They skip individual
+  samples with unsupported fields for that provider, impossible counts, or a sample time later than
+  the report. An unknown provider leaves the other sources visible.
 - Each count has its own sharing switch. Existing JSON sources that previously shared generation
   counts do not start sharing the new fields. After a field edit, older releases receive the
   legacy switch as off. When a shared local source is active, the Mac checks for report changes

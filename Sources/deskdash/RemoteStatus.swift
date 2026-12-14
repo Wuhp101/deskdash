@@ -228,7 +228,17 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         system = try? c.decodeIfPresent(WidgetFeed.System.self, forKey: .system)
         battery = try? c.decodeIfPresent(WidgetFeed.Battery.self, forKey: .battery)
         agents = try? c.decodeIfPresent(Agents.self, forKey: .agents)
-        models = try? c.decodeIfPresent([ModelSample].self, forKey: .models)
+        // A malformed or newer provider must not erase its valid neighbours.
+        if var samples = try? c.nestedUnkeyedContainer(forKey: .models) {
+            var valid = [ModelSample]()
+            while !samples.isAtEnd, valid.count < 8 {
+                guard let element = try? samples.superDecoder() else { break }
+                if let sample = try? ModelSample(from: element), sample.supported(at: written) {
+                    valid.append(sample)
+                }
+            }
+            models = valid.isEmpty ? nil : valid
+        }
         sessions = try? c.decodeIfPresent([WidgetFeed.Session].self, forKey: .sessions)
         tokens = (try? c.decodeIfPresent(Tokens.self, forKey: .tokens))?.publishable
         meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)
