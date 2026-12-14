@@ -187,3 +187,9 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
 
 For Macs with the script-installed services on the same iCloud account, see [Private Mac updates](mac-updates.md).
 Once enrolled, they report the last update result alongside the running build in Other Macs.
+
+## Reading activity counts
+
+Zero means a complete scan found no matching work. When monitoring is disabled or no registry can be read, the Mac omits counts and session details. A partial scan can still show known sessions locally. It withholds the shared activity report so older readers cannot mistake a partial list for the total. Other measurements continue to update.
+
+An optional default registry may never have been installed. Once detected during a monitoring session, its disappearance makes the scan incomplete until it returns. A missing custom registry always counts as incomplete. The Mac checks again on wake and during regular scans.

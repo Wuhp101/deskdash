@@ -662,6 +662,7 @@
 "Open deskdash to check iCloud sync." = "Open deskdash to check iCloud sync.";
 "%d recent reports" = "%d recent reports";
 "%d delayed reports" = "%d delayed reports";
+"Partial activity" = "Partial activity";
 "Activity unavailable" = "Activity unavailable";
 "No session details available" = "No session details available";
 "%d excluded · %d unverified periods" = "%d excluded · %d unverified periods";

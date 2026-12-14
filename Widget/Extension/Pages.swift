@@ -155,7 +155,11 @@ struct Glance: View {
     var body: some View {
         let groups = MeterGroup.all(entry)
         VStack(alignment: .leading, spacing: 10) {
-            AgentsLine(sessions: feed.sessions)
+            if feed.activityComplete == false {
+                Caption(feed.sessions.isEmpty ? Words.t("Activity unavailable") : Words.t("Partial activity"))
+            } else {
+                AgentsLine(sessions: feed.sessions)
+            }
             if !groups.isEmpty {
                 HStack(spacing: 24) {
                     ForEach(Array(groups.prefix(wide ? 2 : 1).enumerated()), id: \.offset) { _, group in
@@ -481,7 +485,9 @@ struct AgentsPage: View {
         let active = feed.sessions.filter { $0.state != "idle" }
             .sorted(by: WidgetFeed.Session.comesFirst)
         let idle = feed.sessions.count - active.count
-        if active.isEmpty {
+        if active.isEmpty && feed.activityComplete == false {
+            Quiet(title: Words.t("AGENTS"), message: Words.t("Activity unavailable"), symbol: "questionmark.circle")
+        } else if active.isEmpty {
             Quiet(title: Words.t("AGENTS"),
                   message: idle > 0 ? Words.t("%@ idle", idle) : Words.t("No sessions"),
                   symbol: "moon.zzz", hint: Words.t("Claude Code and Codex sessions show here as they run."))
@@ -501,7 +507,11 @@ struct AgentsPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 if roomy {
                     Caption(Words.t("AGENTS"))
-                    AgentsLine(sessions: active)
+                    if feed.activityComplete == false {
+                        Caption(Words.t("Partial activity"))
+                    } else {
+                        AgentsLine(sessions: active)
+                    }
                     Divider().overlay(Palette.faint)
                 }
                 HStack(alignment: .top, spacing: 24) {
@@ -535,7 +545,7 @@ struct AgentsPage: View {
         let top = active[0]
         let same = active.filter { $0.state == top.state }.count
         return VStack(alignment: .leading, spacing: 3) {
-            Caption(Words.t("AGENTS"))
+            Caption(feed.activityComplete == false ? Words.t("Partial activity") : Words.t("AGENTS"))
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(same)").font(.dash(44)).foregroundStyle(Palette.state(top.state))

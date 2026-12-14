@@ -439,12 +439,13 @@ struct AgentsTab: View {
     private func source(_ title: String, _ key: String, _ kind: String) -> some View {
         let enabled = model.binding("agents", key, true)
         let evidence = feed.sample ? nil : feed.entry.feed?.activityEvidence?[kind]
+        let missing = feed.sample || feed.entry.feed?.activityComplete != true
         return Toggle(isOn: enabled) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                 if enabled.wrappedValue {
                     Text(evidence.map { Words.t("Last event %@", MacsTab.ago($0, Date())) }
-                         ?? Words.t("No event in the current report"))
+                         ?? (missing ? Words.t("Activity unavailable") : Words.t("No event in the current report")))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

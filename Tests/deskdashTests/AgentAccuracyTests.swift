@@ -81,7 +81,8 @@ extension AgentAccuracyTests {
         }
         try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("link.json"),
                                                    withDestinationURL: folder.appendingPathComponent("one.json"))
-        let all = AgentsService.hookSessions(cfg, now: now)
+        var registries = AgentsService.Registries()
+        let all = registries.read(cfg, home: folder.path, now: now).sessions
         XCTAssertEqual(all.count, 4)
         XCTAssertEqual(all.first { $0.id == "local-three" }?.state, .unknown)
         XCTAssertEqual(all.first { $0.id == "custom-four" }?.state, .working)
@@ -92,7 +93,7 @@ extension AgentAccuracyTests {
             cfg.claude = claude
             cfg.codex = codex
             cfg.otherHooks = other
-            XCTAssertEqual(AgentsService.hookSessions(cfg, now: now).map(\.id).sorted(), expected)
+            XCTAssertEqual(registries.read(cfg, home: folder.path, now: now).sessions.map(\.id).sorted(), expected)
         }
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("expired.json").path))
     }
@@ -118,5 +119,73 @@ extension AgentAccuracyTests {
         XCTAssertTrue(tracker.observe([old], now: now).waiting)
         XCTAssertFalse(tracker.observe([row(.waiting, -10, -2)], now: now).waiting)
         XCTAssertEqual(tracker.observe([busy, row(.done, 80, 80)], now: now).sessions, [busy])
+    }
+}
+
+extension AgentAccuracyTests {
+    @MainActor
+    func testRegistryCoverageAndRecovery() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let hooks = home.appendingPathComponent("hooks")
+        let registry = home.appendingPathComponent(".claude/sessions")
+        var cfg = Config.Agents()
+        cfg.stateDir = "~/hooks"
+        var source = AgentsService.Registries()
+        var tracker = SessionTracker()
+        let hook = hooks.appendingPathComponent("codex-example.json")
+        let event = Data(#"{"agent":"codex","sessionId":"example","status":"waiting","updatedAt":1800000000000}"#.utf8)
+        let sharing = Config.Share(sessionNames: true)
+        func check(_ complete: Bool, _ waiting: Int, alert: Bool = false, line: UInt = #line) throws {
+            let scan = source.read(cfg, home: home.path, now: now)
+            XCTAssertEqual(scan.complete, complete, line: line)
+            let events = tracker.observe(scan.sessions, now: now)
+            XCTAssertEqual(events.sessions.count, waiting, line: line)
+            XCTAssertEqual(events.waiting, alert, line: line)
+            let (counts, names) = sharing.activityReport(events.sessions, complete: scan.complete)
+            let report = RemoteStatus(id: "example", name: "Sample", written: now, agents: counts, sessions: names)
+            let data = try report.encodedReport(delivery: .direct)
+            let received = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: data)
+            XCTAssertEqual(received.reportedActivity?.waiting, complete ? waiting : nil, line: line)
+            XCTAssertEqual(received.sessions?.count, complete ? waiting : nil, line: line)
+            XCTAssertEqual(ReportSummary([received], at: now).reportingActivity, complete ? 1 : 0, line: line)
+        }
+        try check(false, 0)
+        try fm.createDirectory(at: registry, withIntermediateDirectories: true)
+        try check(false, 0) // explicitly chosen hook folder missing, Claude registry empty
+        var defaults = AgentsService.Registries()
+        XCTAssertTrue(defaults.read(Config.Agents(), home: home.path, now: now).complete)
+        try fm.createDirectory(at: hooks, withIntermediateDirectories: true)
+        try check(true, 0)
+        try event.write(to: hook)
+        try check(true, 1, alert: true)
+        try fm.createDirectory(at: registry, withIntermediateDirectories: true)
+        try check(true, 1)
+        let moved = home.appendingPathComponent("offline")
+        try fm.moveItem(at: hooks, to: moved)
+        try check(false, 0)
+        try fm.moveItem(at: moved, to: hooks)
+        try check(true, 1)
+        for (index, damage) in ["badJSON", "tooLarge", "link", "directory", "badRegistry", "folderLink"].enumerated() {
+            let bad = damage == "badRegistry" ? registry.appendingPathComponent("123.json") : hooks.appendingPathComponent("bad.json")
+            let saved = home.appendingPathComponent("fixture-\(index)")
+            switch damage {
+            case "tooLarge": try Data(repeating: 32, count: 262145).write(to: bad)
+            case "link": try fm.createSymbolicLink(at: bad, withDestinationURL: hook)
+            case "directory": try fm.createDirectory(at: bad, withIntermediateDirectories: false)
+            case "folderLink":
+                try fm.moveItem(at: hooks, to: moved)
+                try fm.createSymbolicLink(at: hooks, withDestinationURL: moved)
+            default: try Data("{".utf8).write(to: bad)
+            }
+            try check(false, damage == "folderLink" ? 0 : 1)
+            try fm.moveItem(at: damage == "folderLink" ? hooks : bad, to: saved)
+            if damage == "folderLink" { try fm.moveItem(at: moved, to: hooks) }
+            try check(true, 1)
+        }
+        cfg.claude = false
+        cfg.codex = false
+        cfg.otherHooks = false
+        try check(false, 0)
     }
 }

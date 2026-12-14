@@ -65,7 +65,7 @@ final class WidgetExporter {
         var compare = feed
         compare.written = last?.written ?? feed.written
         guard compare != last else { return }
-        let urgent = last.map { $0.sessions != feed.sessions || $0.track?.title != feed.track?.title
+        let urgent = last.map { $0.activityComplete != feed.activityComplete || $0.sessions != feed.sessions || $0.track?.title != feed.track?.title
             || $0.track?.playing != feed.track?.playing || $0.limits != feed.limits || $0.meters != feed.meters
             || Self.presence($0) != Self.presence(feed) } ?? true
         guard let data = try? WidgetFeed.coder().0.encode(feed),
@@ -118,6 +118,7 @@ final class WidgetExporter {
                                playing: t.playing, position: t.position, at: t.at, cover: nil)
         }
         feed.toolReadings = dash.toolReadings.isEmpty ? nil : dash.toolReadings
+        feed.activityComplete = dash.activityComplete
         feed.activityEvidence = Dictionary(dash.sessions.map { ($0.kind.rawValue, $0.evidenceTime) },
                                            uniquingKeysWith: max)
         feed.sessions = dash.sessions.map {

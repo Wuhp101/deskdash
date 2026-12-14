@@ -34,6 +34,7 @@ struct WidgetFeed: Codable, Equatable, Sendable {
     var track: Track?
     var sessions: [Session] = []
     /// Local settings only. The last evidence per tool is not a new event when a feed is redrawn.
+    var activityComplete: Bool?
     var activityEvidence: [String: Date]? = nil
     #if os(macOS)
     var toolReadings: [LocalTool.Reading]? = nil

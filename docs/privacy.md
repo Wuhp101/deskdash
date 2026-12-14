@@ -250,3 +250,7 @@ no sound and does not open a window. Notification Center gets a fixed localized 
 This applies to session and allowance notifications too. The notification command omits task titles,
 project names, tool aliases, model names, account details and usage numbers. The separately enabled
 in-app alert card can still display details. Delivery depends on macOS notification settings.
+
+## Local activity records
+
+The activity scanner reads numeric PID JSON records in the Claude sessions directory and JSON records in the configured hook directory. It skips key files, refuses symbolic links at the registry directory and record itself, and reads only regular files up to 256 KiB each. If a scan fails, the next shared status omits activity counts and session details.

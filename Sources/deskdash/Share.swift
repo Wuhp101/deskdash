@@ -102,6 +102,19 @@ struct PublicationSchedule {
 }
 
 extension Config.Share {
+    /// Withhold both fields together. Legacy clients otherwise reconstruct
+    /// activity counts from a partial list of named sessions.
+    func activityReport(_ records: [AgentSession], complete: Bool) -> (RemoteStatus.Agents?, [WidgetFeed.Session]?) {
+        guard activity, complete else { return (nil, nil) }
+        var counts = RemoteStatus.Agents()
+        for s in records { counts.record("\(s.state)") }
+        guard sessionNames else { return (counts, nil) }
+        return (counts, records.map {
+            .init(kind: $0.kind.rawValue, name: $0.name, project: $0.project, state: "\($0.state)", since: $0.since,
+                  detail: nil)
+        })
+    }
+
     /// Apply the publishing choices to this Mac before removing local source metadata.
     func outgoing(_ input: RemoteStatus) -> RemoteStatus {
         var result = input
@@ -269,20 +282,13 @@ final class SharePublisher {
     func build(_ now: Date = Date()) -> RemoteStatus {
         let cfg = dash.config.share
         let system = cfg.systemMetrics ? WidgetExporter.system(dash) : nil
-        var counts = RemoteStatus.Agents()
-        for s in dash.sessions { counts.record("\(s.state)") }
-        let sources = dash.config.agents
-        let monitored = sources.claude || (!sources.stateDir.isEmpty && (sources.codex || sources.otherHooks))
-        let sessions: [WidgetFeed.Session]? = monitored && cfg.activity && cfg.sessionNames ? dash.sessions.map {
-            .init(kind: $0.kind.rawValue, name: $0.name, project: $0.project, state: "\($0.state)", since: $0.since,
-                  detail: nil)
-        } : nil
+        let (counts, sessions) = cfg.activityReport(dash.sessions, complete: dash.activityComplete)
         let tokens = cfg.usage ? dash.tokens?.report(at: now) : nil
         let builtIn = dash.limits.flatMap { $0.meters(dash.config.limits) }
         let custom = cfg.customMeters ? meterFiles.read(after: Set(builtIn.map(\.id))) : []
         let models = LocalTool.shared(dash.config.agents.localTools, dash.toolReadings, at: now)
         let status = RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every,
-                                  system: system, battery: battery, agents: monitored ? counts : nil, models: models, sessions: sessions, tokens: tokens,
+                                  system: system, battery: battery, agents: counts, models: models, sessions: sessions, tokens: tokens,
                                   meters: builtIn + custom, build: .current)
         return cfg.outgoing(status)
     }

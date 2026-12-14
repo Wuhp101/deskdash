@@ -109,6 +109,7 @@ final class AgentsService {
     private let dash: Dashboard
     private var task: Task<Void, Never>?
     private var tracker = SessionTracker()
+    private var registries = Registries()
     private var probing: Task<Void, Never>?
     private var tools: [LocalTool] = []
     private var toolAlerts = LocalToolAlerts()
@@ -177,13 +178,14 @@ final class AgentsService {
         if let old = lastSources, old.claude != cfg.claude || old.codex != cfg.codex ||
             old.otherHooks != cfg.otherHooks || old.stateDir != cfg.stateDir {
             tracker = SessionTracker()
+            registries = Registries()
         }
         lastSources = cfg
-        var found: [AgentSession] = []
-        if cfg.claude { found += Self.claudeSessions(cfg, now: now) }
-        found += Self.hookSessions(cfg, now: now)
-        let events = tracker.observe(found, now: now)
-        found = events.sessions
+        let scan = registries.read(cfg, home: WidgetFeed.home, now: now)
+        let events = tracker.observe(scan.sessions, now: now)
+        let found = events.sessions
+        let complete = scan.complete && Set(scan.sessions.map(\.id)).count == found.count
+        if dash.activityComplete != complete { dash.activityComplete = complete }
         let becameWaiting = events.waiting
         let finished = events.finished
         if found != dash.sessions { dash.sessions = found }
@@ -192,6 +194,55 @@ final class AgentsService {
             dash.alert(.waiting)
         } else if finished {
             dash.alert(.done)
+        }
+    }
+
+    /// A never-installed optional source can be absent. Once observed, its
+    /// disappearance must not turn a partial scan into a confirmed zero.
+    struct Registries {
+        private var observed = Set<String>()
+
+        @MainActor mutating func read(_ cfg: Config.Agents, home: String, now: Date) -> (sessions: [AgentSession], complete: Bool) {
+            var sessions = [AgentSession]()
+            var readable = false
+            var failed = false
+            func inspect(_ path: String, claude: Bool) {
+                let fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+                guard fd >= 0 else {
+                    let missing = errno == ENOENT
+                    let custom = !claude && cfg.stateDir != Config.Agents().stateDir
+                    if !missing || custom || observed.contains(path) { failed = true }
+                    return
+                }
+                guard let directory = fdopendir(fd) else { close(fd); failed = true; return }
+                defer { closedir(directory) }
+                observed.insert(path)
+                readable = true
+                var names = [String]()
+                while true {
+                    errno = 0
+                    guard let entry = readdir(directory) else {
+                        if errno != 0 { failed = true }
+                        break
+                    }
+                    let name = withUnsafeBytes(of: &entry.pointee.d_name) {
+                        String(bytes: $0.prefix { $0 != 0 }, encoding: .utf8)
+                    }
+                    guard let name else { failed = true; continue }
+                    if name.hasSuffix(".json") { names.append(name) }
+                }
+                if claude {
+                    sessions += AgentsService.claudeSessions(cfg, now: now, fd: dirfd(directory), names: names, failed: &failed)
+                } else {
+                    sessions += AgentsService.hookSessions(cfg, now: now, fd: dirfd(directory), names: names, failed: &failed)
+                }
+            }
+            if cfg.claude { inspect(home + "/.claude/sessions", claude: true) }
+            if !cfg.stateDir.isEmpty, cfg.claude || cfg.codex || cfg.otherHooks {
+                let path = cfg.stateDir.hasPrefix("~/") ? home + cfg.stateDir.dropFirst() : cfg.stateDir
+                inspect(path, claude: false)
+            }
+            return (sessions, readable && !failed)
         }
     }
 
@@ -209,20 +260,20 @@ final class AgentsService {
         let statusUpdatedAt: Double?
     }
 
-    private static func claudeSessions(_ cfg: Config.Agents, now: Date) -> [AgentSession] {
-        let dir = URL(fileURLWithPath: WidgetFeed.home).appendingPathComponent(".claude/sessions")
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
+    private static func claudeSessions(_ cfg: Config.Agents, now: Date, fd: Int32, names: [String],
+                                       failed: inout Bool) -> [AgentSession] {
         var out: [AgentSession] = []
         // Only <pid>.json. The <pid>.<hash>.key files beside them hold messaging tokens: never open those.
         for file in names where file.hasSuffix(".json") {
             let stem = file.dropLast(5)
-            guard !stem.isEmpty, stem.allSatisfy(\.isASCII), stem.allSatisfy(\.isNumber),
-                  let data = recordData(dir.appendingPathComponent(file)),
+            guard !stem.isEmpty, stem.allSatisfy(\.isASCII), stem.allSatisfy(\.isNumber) else { continue }
+            guard let data = recordData(file, in: fd),
                   let r = try? JSONDecoder().decode(ClaudeRecord.self, from: data)
-            else { continue }
+            else { failed = true; continue }
             let started = r.startedAt.map(Date.init(ms:))
-            guard Int32(stem) == r.pid, Proc.isAlive(r.pid, startedBy: started) else { continue }
-            guard let stamp = r.statusUpdatedAt ?? r.updatedAt ?? r.startedAt else { continue }
+            guard Int32(stem) == r.pid, r.pid > 0 else { failed = true; continue }
+            guard Proc.isAlive(r.pid, startedBy: started) else { continue }
+            guard let stamp = r.statusUpdatedAt ?? r.updatedAt ?? r.startedAt else { failed = true; continue }
             let since = Date(ms: stamp)
             let project = projectName(r.cwd)
             // A child shell may be a persistent helper. It does not prove active generation.
@@ -254,39 +305,36 @@ final class AgentsService {
     }
 
     /// Read only bounded regular files. A link named like a session must not open an unrelated file.
-    private static func recordData(_ url: URL) -> Data? {
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    private static func recordData(_ name: String, in directory: Int32) -> Data? {
+        let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { return nil }
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? file.close() }
         var info = stat()
         let limit = 256 * 1024
         guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size <= limit,
-              let data = try? file.read(upToCount: limit + 1), data.count <= limit else { return nil }
+              let data = try? file.read(upToCount: limit + 1), data.count <= limit, data.count == info.st_size else { return nil }
         return data
     }
 
-    static func hookSessions(_ cfg: Config.Agents, now: Date) -> [AgentSession] {
-        guard !cfg.stateDir.isEmpty, cfg.claude || cfg.codex || cfg.otherHooks else { return [] }
-        let path = cfg.stateDir.hasPrefix("~/") ? WidgetFeed.home + cfg.stateDir.dropFirst() : cfg.stateDir
-        let dir = URL(fileURLWithPath: path)
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
+    private static func hookSessions(_ cfg: Config.Agents, now: Date, fd: Int32, names: [String],
+                                    failed: inout Bool) -> [AgentSession] {
         var out: [AgentSession] = []
         for file in names.sorted() where file.hasSuffix(".json") {
-            guard let data = recordData(dir.appendingPathComponent(file)),
+            guard let data = recordData(file, in: fd),
                   let r = try? JSONDecoder().decode(HookRecord.self, from: data),
-                  let raw = nonEmpty(r.agent)?.lowercased(), let sid = nonEmpty(r.sessionId),
-                  let stamp = r.updatedAt else { continue }
+                  let raw = nonEmpty(r.agent)?.lowercased() else { failed = true; continue }
             let kind = AgentSession.Kind(rawValue: raw) ?? .other
             switch kind {
             case .claude where !cfg.claude, .codex where !cfg.codex, .other where !cfg.otherHooks: continue
             default: break
             }
+            guard let sid = nonEmpty(r.sessionId), let stamp = r.updatedAt else { failed = true; continue }
             let updated = Date(ms: stamp)
             let since = Date(ms: r.statusUpdatedAt ?? stamp)
             let started = r.startedAt.map(Date.init(ms:))
             let age = now.timeIntervalSince(updated)
-            guard age >= -60, since <= updated, started.map({ since >= $0 - 1 }) ?? true else { continue }
+            guard age >= -60, since <= updated, started.map({ since >= $0 - 1 }) ?? true else { failed = true; continue }
             let hasPID = (r.pid ?? 0) > 0
             if let pid = r.pid, hasPID {
                 guard Proc.isAlive(pid, startedBy: started ?? updated) else { continue }

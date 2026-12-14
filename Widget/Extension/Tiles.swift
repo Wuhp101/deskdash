@@ -67,6 +67,10 @@ struct TileView: View {
         case "date": DateTile(date: date, feed: feed, shape: shape)
         case "weather": WeatherTile(weather: feed.weather, shape: shape)
         case "meter": MeterTile(meter: entry.meter(tile.argument), now: date, shape: shape)
+        case "agents-summary" where feed.activityComplete == false,
+             "agent-list" where feed.activityComplete == false && feed.sessions.allSatisfy({ $0.state == "idle" }):
+            TileQuiet(title: Words.t("AGENTS"), message: feed.sessions.isEmpty
+                      ? Words.t("Activity unavailable") : Words.t("Partial activity"), shape: shape)
         case "agents-summary": AgentsSummaryTile(sessions: feed.sessions, shape: shape)
         case "agent-list": AgentListTile(sessions: feed.sessions, now: date, shape: shape, height: inner.height)
         case "tokens-today", "tokens-heatmap":

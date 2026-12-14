@@ -140,6 +140,7 @@ final class WidgetFeeder {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     if name == NSWorkspace.didWakeNotification {
+                        self?.agents.scan(alerts: false)
                         self?.tokens.resume()
                         self?.share.resume()
                     }
