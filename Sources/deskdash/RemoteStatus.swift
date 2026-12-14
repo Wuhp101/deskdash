@@ -52,7 +52,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     func sanitized() -> RemoteStatus {
         var report = self
         report.observedAt = nil
-        report.tokens = tokens?.publishable
+        report.tokens = tokens.flatMap { $0.week >= $0.today ? $0.publishable : nil }
         report.system?.top = []
         if let volumes = system?.volumes {
             report.system?.volumes = volumes.map { volume in
@@ -209,12 +209,23 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         /// Validate all counts before stripping unknown labels. A custom history key might be a
         /// project or account name. Its usage stays in the total without forwarding that string.
         var publishable: Self? {
-            for (counts, total) in [(byAgent, today), (weekByAgent, week)] {
-                guard total >= 0 else { return nil }
-                var remaining = total
-                for value in counts.values {
-                    guard (0...remaining).contains(value) else { return nil }
-                    remaining -= value
+            guard today >= 0, week >= 0 else { return nil }
+            var dailyRoom = today
+            var weeklyRoom = week
+            for value in weekByAgent.values {
+                guard (0...weeklyRoom).contains(value) else { return nil }
+                weeklyRoom -= value
+            }
+            for (key, value) in byAgent {
+                guard (0...dailyRoom).contains(value) else { return nil }
+                dailyRoom -= value
+                // The same tool's week includes today. Missing weekly labels can
+                // still fit in the unclassified remainder, but only spend it once.
+                if let cumulative = weekByAgent[key] {
+                    guard value <= cumulative else { return nil }
+                } else {
+                    guard value <= weeklyRoom else { return nil }
+                    weeklyRoom -= value
                 }
             }
             var result = self

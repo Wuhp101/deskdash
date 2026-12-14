@@ -896,3 +896,42 @@ extension ReportSummaryTests {
         }
     }
 }
+
+extension ReportSummaryTests {
+    func testDailyCountsFitInsideWeeklyBreakdowns() throws {
+        let rows: [(Int, Int, [String: Int], [String: Int], Bool)] = [
+            (10, 9, [:], [:], false),
+            (10, 20, ["codex": 7], ["codex": 6], false),
+            (10, 20, ["codex": 7], ["claude": 13], true),
+            (10, 20, ["codex": 7], ["claude": 14], false),
+            (10, 20, ["codex": 3, "gemini": 4], ["claude": 14], false),
+            (10, 20, ["codex": 7], [:], true),
+            (10, 20, [:], ["claude": 20], true),
+            (0, 20, [:], ["claude": 20], true),
+            (Int.max, Int.max, ["codex": Int.max], ["claude": 1], false),
+            (Int.max, Int.max, ["codex": Int.max], ["codex": Int.max], true)
+        ]
+        for (day, week, todayByTool, weekByTool, valid) in rows {
+            var sample = mac("example")
+            sample.tokens = .init(today: day, week: week, byAgent: todayByTool, weekByAgent: weekByTool)
+            XCTAssertEqual(sample.currentTokens(at: now) != nil, valid)
+            XCTAssertEqual(TokenTotals([sample], at: now).excluded, valid ? 0 : 1)
+            let data = try sample.encodedReport(delivery: .relayed)
+            let received = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: data)
+            XCTAssertEqual(received.tokens != nil, valid)
+        }
+    }
+
+    func testLocalTokenWindowsAreNested() {
+        for (today, week, month, all, count, valid) in [
+            (2, 4, 6, 8, 2, true), (2, 4, 6, 8, 1, true), (2, 4, 6, 8, 3, false),
+            (2, 4, 6, 8, -1, false), (3, 2, 6, 8, 1, false), (1, 4, 3, 8, 1, false),
+            (1, 4, 8, 7, 1, false), (-1, 4, 8, 8, 0, false)
+        ] {
+            var feed = WidgetFeed(written: now)
+            feed.tokens = .init(today: today, byAgent: ["codex": count], week: week, month: month, allTime: all,
+                                streak: 0, days: [], todayWeekday: 1, weekStart: 1)
+            XCTAssertEqual(feed.currentTokens(at: now) != nil, valid)
+        }
+    }
+}

@@ -55,7 +55,14 @@ struct WidgetFeed: Codable, Equatable, Sendable {
     }
 
     func currentTokens(at now: Date) -> Tokens? {
-        guard let tokens, Self.validScan(tokens.scanned ?? written, written: written, at: now) else { return nil }
+        guard let tokens, Self.validScan(tokens.scanned ?? written, written: written, at: now),
+              tokens.today >= 0, tokens.today <= tokens.week, tokens.week <= tokens.month,
+              tokens.month <= tokens.allTime else { return nil }
+        var remaining = tokens.today
+        for count in tokens.byAgent.values {
+            guard (0...remaining).contains(count) else { return nil }
+            remaining -= count
+        }
         return tokens
     }
     var markets: [Market] = []

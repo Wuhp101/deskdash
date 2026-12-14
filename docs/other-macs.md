@@ -63,6 +63,11 @@ or a mismatch between today’s retained history and its scanned counts, omits i
 Other categories remain independent. Older reports without a scan time still rely on
 the report date and the reporting Mac’s availability.
 
+The seven-day window includes today. A tool’s daily count cannot exceed its weekly count.
+If the weekly breakdown omits some tools, their combined daily counts must fit the unclassified
+part of the week. An inconsistent usage report is excluded from device totals and relays.
+Local widgets also require nested daily, seven-day, 30-day and lifetime totals.
+
 A dash for today means there is no measured count to show. Seven-day totals may still
 include retained history. The iPhone groups counts without a tool breakdown under
 Unclassified. Totals describe records on the reporting Macs and may include accounts
