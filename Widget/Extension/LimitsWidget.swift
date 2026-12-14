@@ -82,7 +82,7 @@ extension Words {
     static func note(_ r: Meter.Reading, _ now: Date, short: Bool = false) -> String? {
         switch r.note {
         case nil: return nil
-        case .rolled: return t("Reset since; not used since")
+        case .rolled: return t("Awaiting fresh usage")
         case .reported(let d): return t("Reported %@", ago(now.timeIntervalSince(d)))
         case .runsOut(let date), .resets(let date):
             let runsOut = r.runsOut != nil
@@ -124,7 +124,7 @@ struct MeterBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.faint)
                 Capsule().fill(MeterColor.color(reading))
-                    .frame(width: max(height, width * (reading.left ?? 0)))
+                    .frame(width: max(height, width * (reading.left ?? 0))).opacity(reading.rolled ? 0 : 1)
                     .widgetAccentable()
                 if let pace = reading.pace {
                     Rectangle().fill(.white)

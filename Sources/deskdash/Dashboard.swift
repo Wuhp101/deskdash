@@ -291,7 +291,7 @@ final class Dashboard {
         let session = c.session.flatMap { id in visibleSessions.first { $0.id == id } }
         switch c.kind {
         case .waiting: return c.session == nil ? anyWaiting : session?.state == .waiting
-        case .done: return c.session == nil || session.map { $0.state == .done || $0.state == .idle } == true
+        case .done: return c.session == nil || session.map { $0.state == .done } == true
         case .limit:
             let below = config.limits.alertBelow
             return visibleLimits.contains { [$0.session, $0.week].contains { $0.map { $0.left < below } == true } }

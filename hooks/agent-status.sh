@@ -25,12 +25,18 @@ $(printf '%s' "$input" | "$jq" -r '[.hook_event_name, .session_id, .tool_name, .
 EOF
 [ -n "$event" ] && [ -n "$sid" ] || exit 0
 case $sid in *[!A-Za-z0-9._-]*) exit 0 ;; esac  # the id becomes a file name
+case $agent in *[!A-Za-z0-9._-]*) exit 0 ;; esac
+umask 077
 file=$dir/$agent-$sid.json
 
 waiting= detail=
 case $event in
   SessionEnd) rm -f "$file"; exit 0 ;;
-  SessionStart|Stop|StopFailure|Interrupt) status=idle ;;
+  SessionStart) status=idle ;;
+  Stop) status=replyEnded ;;
+  StopFailure) status=failed ;;
+  Interrupt) status=interrupted ;;
+  TaskCompleted) status=done ;;
   UserPromptSubmit|PostToolUse|PostToolUseFailure|SubagentStart|SubagentStop|PreCompact|PostCompact) status=busy ;;
   PreToolUse)
     case $tool in
@@ -71,14 +77,16 @@ out=$(printf '%s' "$input" | "$jq" -c --arg agent "$agent" --arg status "$status
       sessionId: .session_id,
       pid: $pid,
       cwd: (.cwd // $p.cwd),
-      name: ($p.name // ((.prompt // .user_prompt // "") | tostring | split("\n")[0] | .[0:60]
-                         | if . == "" then null else . end)),
+      name: null,
       status: $status,
       waitingFor: (if $waiting == "" then null else $waiting end),
       detail: (if $detail != "" then $detail elif $status == "busy" then $p.detail else null end),
       event: $event,
       startedAt: (if $p.pid == $pid then ($p.startedAt // $now) else $now end),
       updatedAt: $now,
-      statusUpdatedAt: (if $p.status == $status then ($p.statusUpdatedAt // $now) else $now end)
-    }') && printf '%s\n' "$out" > "$file"
+      statusUpdatedAt: (if $p.pid == $pid and $p.status == $status then ($p.statusUpdatedAt // $now) else $now end)
+    }') || exit 0
+[ -n "$out" ] || exit 0
+tmp=$(mktemp "$dir/.event.XXXXXXXX") || exit 0
+printf '%s\n' "$out" > "$tmp" && mv -f "$tmp" "$file"
 exit 0

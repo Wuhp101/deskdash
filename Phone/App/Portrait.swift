@@ -243,8 +243,8 @@ struct PortraitWork: View {
 
     var body: some View {
         let sessions = snapshot.sessions(at: now)
-        let states = ["waiting", "working", "done", "idle"]
-        let groups = Dictionary(grouping: sessions) { states.contains($0.session.state) ? $0.session.state : "idle" }
+        let states = WidgetFeed.Session.states
+        let groups = Dictionary(grouping: sessions) { states.contains($0.session.state) ? $0.session.state : "unknown" }
         ScrollView {
             VStack(spacing: 22) {
                 ForEach(states, id: \.self) { state in
@@ -281,6 +281,11 @@ struct PortraitWork: View {
         case "waiting": "hand.raised.fill"
         case "working": "waveform"
         case "done": "checkmark.circle.fill"
+        case "failed": "exclamationmark.triangle"
+        case "cancelled": "xmark.circle"
+        case "interrupted": "pause.circle"
+        case "replyEnded": "text.bubble"
+        case "unknown": "questionmark.circle"
         default: "pause.circle.fill"
         }
     }

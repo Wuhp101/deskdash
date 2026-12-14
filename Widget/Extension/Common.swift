@@ -115,7 +115,13 @@ extension Words {
         case "waiting": t("NEEDS YOU")
         case "working": t("WORKING")
         case "done": t("DONE")
-        default: t("IDLE")
+        case "failed": Words.t("[agent] Failed")
+        case "cancelled": Words.t("[agent] Cancelled")
+        case "interrupted": Words.t("[agent] Interrupted")
+        case "replyEnded": Words.t("[agent] Reply ended")
+        case "unknown": Words.t("[agent] Unknown")
+        case "idle": t("IDLE")
+        default: Words.t("[agent] Unknown")
         }
     }
 }
@@ -148,6 +154,7 @@ enum Palette {
         case "waiting": waiting
         case "working": working
         case "done": up
+        case "failed", "interrupted": down
         default: idle
         }
     }

@@ -36,7 +36,8 @@ enum Theme {
         case .waiting: waiting
         case .working: working
         case .done: up
-        case .idle: idle
+        case .failed, .interrupted: down
+        case .idle, .cancelled, .replyEnded, .unknown: idle
         }
     }
 

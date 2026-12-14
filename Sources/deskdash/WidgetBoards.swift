@@ -323,7 +323,7 @@ struct BoardMeter: Equatable, Sendable {
     var resetsAt: Date?
     var length: TimeInterval  // the window's length, seconds; 0 when it has none
     var updated: Date
-    /// It has reset since it was reported: what is left is assumed, not reported.
+    /// Hide the previous figure and bar until a new reading arrives.
     var rolled = false
 
     static func all(_ feed: WidgetFeed?, at now: Date = Date()) -> [BoardMeter] {

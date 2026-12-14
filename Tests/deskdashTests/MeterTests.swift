@@ -153,20 +153,10 @@ final class MeterReadingTests: XCTestCase {
             Case(name: "window, under 10% left", meter: meter(.window, 95), left: 0.05, level: .critical),
             Case(name: "window, over 100 used", meter: meter(.window, 130), left: 0, level: .critical),
             Case(name: "window, critBelow in percent left", meter: meter(.window, 75, crit: 30), left: 0.25, level: .critical),
-            Case(name: "window, reset since, period known", meter: meter(.window, 97, resets: -100, period: hour), left: 1, level: .ok,
-                 pace: (hour - 100) / hour, note: .rolled) { r in
-                XCTAssertTrue(r.rolled)
-                XCTAssertEqual(r.meter.value, 0)
-                XCTAssertEqual(r.meter.resetsAt, now + hour - 100)
-                XCTAssertNil(r.runsOut)
-            },
-            Case(name: "window, reset since, several periods", meter: meter(.window, 50, resets: -2.5 * hour, period: hour), left: 1,
-                 level: .ok, pace: 0.5, note: .rolled) { r in
-                XCTAssertEqual(r.meter.resetsAt, now + 0.5 * hour)
-            },
-            Case(name: "window, reset since, period unknown", meter: meter(.window, 50, resets: -100), left: 1, level: .ok, note: .rolled) { r in
-                XCTAssertNil(r.meter.resetsAt)
-            },
+            Case(name: "at reset", meter: meter(.window, 97, resets: 0, period: hour), left: nil, level: .ok, note: .rolled),
+            Case(name: "several periods later", meter: meter(.window, 50, resets: -2.5 * hour, period: hour),
+                 left: nil, level: .ok, note: .rolled),
+            Case(name: "unknown period", meter: meter(.window, 50, resets: -100), left: nil, level: .ok, note: .rolled),
             Case(name: "window, just started: no estimate yet", meter: meter(.window, 10, resets: 0.99 * hour, period: hour),
                  left: 0.9, level: .ok, pace: 0.99, note: .resets(now + 0.99 * hour)),
             Case(name: "window, old report", meter: meter(.window, 20, updated: -12 * day), left: 0.8, level: .ok,
@@ -229,9 +219,9 @@ final class MeterReadingTests: XCTestCase {
             Case(name: "balance thresholds win over shares", meter: meter(.balance, 5, limit: 100, warn: 2, crit: 1), left: 0.05, level: .ok),
             Case(name: "balance, old report", meter: meter(.balance, 100, updated: -12 * day), left: nil, level: .ok,
                  note: .reported(now - 12 * day)),
-            Case(name: "balance, a grant that refilled", meter: meter(.balance, 20, limit: 100, resets: -day, period: 30 * day),
-                 left: 1, level: .ok, pace: 29.0 / 30, note: .rolled) { r in
-                XCTAssertEqual(r.meter.value, 100)
+            Case(name: "balance, past scheduled refill", meter: meter(.balance, 20, limit: 100, resets: -day, period: 30 * day),
+                 left: nil, level: .ok, note: .rolled) { r in
+                XCTAssertEqual(r.meter.value, 20)
             },
             Case(name: "balance, a grant running out", meter: meter(.balance, 20, limit: 100, resets: 20 * day, period: 30 * day),
                  left: 0.2, level: .runningOut, pace: 2.0 / 3) { r in
@@ -253,13 +243,19 @@ final class MeterReadingTests: XCTestCase {
             Case(name: "budget, warnBelow in amount left", meter: meter(.budget, 75, limit: 100, warn: 30), left: 0.25, level: .low) { r in
                 XCTAssertEqual(r.amountLeft, 25)
             },
-            Case(name: "budget, a new month", meter: meter(.budget, 95, limit: 100, resets: -hour, period: 30 * day), left: 1,
+            Case(name: "budget, a new month", meter: meter(.budget, 95, limit: 100, resets: -hour, period: 30 * day), left: nil,
                  level: .ok, note: .rolled) { r in
-                XCTAssertEqual(r.meter.value, 0)
+                XCTAssertEqual(r.meter.value, 95)
             },
         ]
         for c in cases {
             let r = c.meter.reading(at: now)
+            if c.note == .rolled {
+                XCTAssertTrue(r.rolled)
+                XCTAssertNil(r.amountLeft)
+                XCTAssertNil(r.runsOut)
+                XCTAssertEqual(r.meter.resetsAt, c.meter.resetsAt)
+            }
             if let expected = c.left {
                 XCTAssertEqual(r.left ?? -1, expected, accuracy: 1e-9, c.name)
             } else {
@@ -298,7 +294,7 @@ final class MeterReadingTests: XCTestCase {
         XCTAssertEqual(balance.figure(balance.reading(at: now)), "$12.40")
         XCTAssertNil(balance.ofLimit)  // a balance shows what is left, not "of"
         let refilled = meter(.balance, 20, limit: 100, unit: "USD", resets: -day, period: 30 * day)
-        XCTAssertEqual(refilled.figure(refilled.reading(at: now)), "$100")
+        XCTAssertEqual(refilled.figure(refilled.reading(at: now)), "—")
     }
 
     func testGroups() {

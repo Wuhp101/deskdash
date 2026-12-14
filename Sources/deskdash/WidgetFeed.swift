@@ -152,7 +152,18 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         var kind: String  // claude, codex, other
         var name: String
         var project: String
-        var state: String  // waiting, working, done, idle
+        var state: String
+
+        static let states = ["waiting", "failed", "interrupted", "working", "done", "replyEnded", "cancelled", "unknown", "idle"]
+
+        static func comesFirst(_ a: Session, _ b: Session) -> Bool {
+            func rank(_ state: String) -> Int { states.firstIndex(of: state) ?? states.count - 2 }
+            let first = rank(a.state), second = rank(b.state)
+            if first != second { return first < second }
+            if a.since == b.since { return a.name < b.name }
+            return a.state == "waiting" ? a.since < b.since : a.since > b.since
+        }
+
         var since: Date
         var detail: String?
     }

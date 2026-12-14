@@ -40,7 +40,7 @@
 "This month" = "This month";
 
 /* Widget/Extension/LimitsWidget.swift */
-"Reset since; not used since" = "Reset since; not used since";
+"Awaiting fresh usage" = "Awaiting fresh usage";
 "Reported %@" = "Reported %@";
 "Runs out in %@" = "Runs out in %@";
 "Resets in %@" = "Resets in %@";
@@ -122,7 +122,6 @@
 "Week %@" = "Week %@";
 "WEATHER" = "WEATHER";
 "No place set" = "No place set";
-"Reset since" = "Reset since";
 "[short] Runs out in %@" = "out in %@";
 "[short] Resets in %@" = "in %@";
 "[short] Runs out %@" = "out %@";
@@ -644,3 +643,9 @@
 "Read failed" = "Read failed";
 "Syncing" = "Syncing";
 "Return" = "Back";
+
+"[agent] Failed" = "Failed";
+"[agent] Cancelled" = "Cancelled";
+"[agent] Interrupted" = "Interrupted";
+"[agent] Reply ended" = "Reply ended";
+"[agent] Unknown" = "Unknown";

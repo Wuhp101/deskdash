@@ -378,19 +378,17 @@ struct WeatherTile: View {
 // MARK: meters
 
 extension BoardMeter {
-    /// Past its reset the window has started over: nothing used until it is reported again.
+    /// A new period needs its own observation.
     func at(_ now: Date) -> BoardMeter {
-        guard let resetsAt, now >= resetsAt, length > 0 else { return self }
+        guard let resetsAt, now >= resetsAt else { return self }
         var m = self
-        m.left = 100
-        m.resetsAt = resetsAt + ((now.timeIntervalSince(resetsAt) / length).rounded(.down) + 1) * length
         m.rolled = true
         return m
     }
 
     /// The share of the window gone by, 0 to 1: where an even pace would be.
     func elapsed(_ now: Date) -> Double? {
-        guard let resetsAt, length > 0 else { return nil }
+        guard !rolled, let resetsAt, length > 0 else { return nil }
         return min(1, max(0, 1 - resetsAt.timeIntervalSince(now) / length))
     }
 
@@ -404,14 +402,15 @@ extension BoardMeter {
 
     /// Green; amber under 20% left or running out before the reset; red under 10%: the limits page's rule.
     func color(_ now: Date) -> Color {
-        left < 10 ? Palette.down : left < 20 || runsOut(now) != nil ? Palette.waiting : Palette.up
+        if rolled { return Palette.idle }
+        return left < 10 ? Palette.down : left < 20 || runsOut(now) != nil ? Palette.waiting : Palette.up
     }
 
     var title: String { label }
 
     /// "Resets in 1h 42m", "Runs out Fri 14:00".
     func note(_ now: Date, short: Bool = false) -> String? {
-        if rolled { return Words.t("Reset since") }
+        if rolled { return Words.t("Awaiting fresh usage") }
         let out = runsOut(now)
         guard let date = out ?? resetsAt else { return nil }
         let wait = date.timeIntervalSince(now)
@@ -451,7 +450,7 @@ struct TileMeterBar: View {
             let w = geo.size.width
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.faint)
-                Capsule().fill(meter.color(now)).frame(width: max(height, w * meter.left / 100)).widgetAccentable()
+                Capsule().fill(meter.color(now)).frame(width: max(height, w * meter.left / 100)).widgetAccentable().opacity(meter.rolled ? 0 : 1)
                 if let elapsed = meter.elapsed(now) {
                     Rectangle().fill(.white).frame(width: 2, height: height + 4)
                         .offset(x: min(w - 2, max(0, w * (1 - elapsed) - 1)))
@@ -471,7 +470,7 @@ struct MeterTile: View {
         if let m = meter {
             let color = m.color(now)
             let figureColor = color == Palette.up ? Palette.text : color
-            let figure = m.figure ?? "\(Int(m.left.rounded()))%"
+            let figure = m.rolled ? "—" : m.figure ?? "\(Int(m.left.rounded()))%"
             Group {
                 switch shape {
                 case .unit:
@@ -543,7 +542,6 @@ struct MeterTile: View {
 
 // MARK: agents
 
-private let urgency = ["waiting": 0, "working": 1, "done": 2, "idle": 3]
 
 struct AgentsSummaryTile: View {
     let sessions: [WidgetFeed.Session]
@@ -622,7 +620,7 @@ struct AgentListTile: View {
 
     var body: some View {
         let active = sessions.filter { $0.state != "idle" }
-            .sorted { (urgency[$0.state] ?? 9, $1.since) < (urgency[$1.state] ?? 9, $0.since) }
+            .sorted(by: WidgetFeed.Session.comesFirst)
         let idle = WidgetPages.read().showIdle == false ? [] : sessions.filter { $0.state == "idle" }.sorted { $0.since > $1.since }
         let all = active + idle
         if all.isEmpty {

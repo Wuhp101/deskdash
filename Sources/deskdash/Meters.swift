@@ -126,7 +126,7 @@ enum MetersReport {
 
     @MainActor static func text(_ note: Meter.Note, _ now: Date) -> String {
         switch note {
-        case .rolled: "reset since; not used since"
+        case .rolled: Words.t("Awaiting fresh usage")
         case .runsOut(let d): "runs out in " + Fmt.duration(d.timeIntervalSince(now)) + " at this pace"
         case .resets(let d): "resets in " + Fmt.duration(d.timeIntervalSince(now))
         case .reported(let d): "reported " + Fmt.duration(now.timeIntervalSince(d)) + " ago"

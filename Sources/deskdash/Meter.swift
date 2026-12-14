@@ -60,7 +60,7 @@ extension Meter {
 
     /// The line under the bar; each side words it (Words.note in the widget, `text` for the command line).
     enum Note: Equatable, Sendable {
-        /// The period ended since the source last reported: nothing of the new one is used, as far as anyone knows.
+        /// The last reported window has expired. Usage for the new one is unknown.
         case rolled
         /// At the pace so far it runs out then, before the reset.
         case runsOut(Date)
@@ -71,7 +71,7 @@ extension Meter {
 
     /// The meter as of a moment: the shares the page draws, the color, and the note.
     struct Reading: Equatable, Sendable {
-        /// As of then: a period that ended has started over (spent and used back to 0, a balance back to its limit).
+        /// Keep the source values and time intact, even after the window ends.
         var meter: Meter
         /// The share left, 0...1; nil when it cannot be known (a balance or budget without a limit).
         var left: Double?
@@ -94,7 +94,8 @@ extension Meter {
 
         /// What is left in the meter's own terms: percent for a window, the amount for a balance or budget.
         var amountLeft: Double? {
-            switch meter.kind {
+            guard !rolled else { return nil }
+            return switch meter.kind {
             case .window: max(0, 100 - meter.value)
             case .balance: meter.value
             case .budget: meter.limit.map { $0 - meter.value }
@@ -110,26 +111,11 @@ extension Meter {
     static let estimateFor: TimeInterval = 3600
 
     func reading(at now: Date) -> Reading {
-        var m = self
-        let period = (windowSeconds ?? 0) > 0 ? windowSeconds : nil
-        var rolled = false
-        // Past its reset the period has started over; the next reset is known only with the period's length.
-        if let resets = resetsAt, now >= resets {
-            switch kind {
-            case .window, .budget:
-                m.value = 0
-                rolled = true
-            case .balance:
-                // A grant that refills to its limit at each reset; without a limit nothing is known to refill.
-                if let limit, limit > 0 { m.value = limit; rolled = true }
-            }
-            if let period {
-                let periods = (now.timeIntervalSince(resets) / period).rounded(.down) + 1
-                m.resetsAt = resets + periods * period
-            } else {
-                m.resetsAt = nil
-            }
+        if let resetsAt, now >= resetsAt {
+            return Reading(meter: self, left: nil, pace: nil, runsOut: nil, rolled: true, level: .ok, note: .rolled)
         }
+        let m = self
+        let period = (windowSeconds ?? 0) > 0 ? windowSeconds : nil
 
         // The share used, 0...1, where there is one.
         let used: Double? = switch kind {
@@ -149,7 +135,7 @@ extension Meter {
         // whether it did run out.
         var runsOut: Date?
         let reported = min(now, updatedAt ?? now)
-        if let used, let period, let resets = m.resetsAt, !rolled, used > 0, used < 1,
+        if let used, let period, let resets = m.resetsAt, used > 0, used < 1,
            now.timeIntervalSince(reported) <= Self.estimateFor {
             let elapsedThen = min(1, max(0, 1 - resets.timeIntervalSince(reported) / period))
             if elapsedThen > 0.02 {
@@ -158,7 +144,7 @@ extension Meter {
             }
         }
 
-        var r = Reading(meter: m, left: left, pace: elapsed.map { 1 - $0 }, runsOut: runsOut, rolled: rolled,
+        var r = Reading(meter: m, left: left, pace: elapsed.map { 1 - $0 }, runsOut: runsOut, rolled: false,
                         level: .ok, note: nil)
         let amount = r.amountLeft
         func below(_ threshold: Double?, share: Double) -> Bool {
@@ -174,9 +160,7 @@ extension Meter {
             r.level = .low
         }
 
-        if rolled {
-            r.note = .rolled
-        } else if let runsOut {
+        if let runsOut {
             r.note = .runsOut(runsOut)
         } else if let resets = m.resetsAt {
             r.note = .resets(resets)
@@ -192,7 +176,8 @@ extension Meter {
 extension Meter {
     /// The big figure: what is left of a window ("46%"), a balance's amount ("$12.40"), a budget's spend ("$31.20").
     func figure(_ reading: Reading) -> String {
-        switch kind {
+        guard !reading.rolled else { return "—" }
+        return switch kind {
         case .window: "\(Int(((reading.left ?? 0) * 100).rounded()))%"
         case .balance, .budget: Self.amount(reading.meter.value, unit: unit)
         }

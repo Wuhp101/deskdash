@@ -22,6 +22,7 @@ enum Tint {
         case "waiting": waiting
         case "working": working
         case "done": up
+        case "failed", "interrupted": down
         default: idle
         }
     }
@@ -73,7 +74,13 @@ enum Say {
         case "waiting": Words.t("need you")
         case "working": Words.t("working")
         case "done": Words.t("done")
-        default: Words.t("idle")
+        case "failed": Words.t("[agent] Failed")
+        case "cancelled": Words.t("[agent] Cancelled")
+        case "interrupted": Words.t("[agent] Interrupted")
+        case "replyEnded": Words.t("[agent] Reply ended")
+        case "unknown": Words.t("[agent] Unknown")
+        case "idle": Words.t("idle")
+        default: Words.t("[agent] Unknown")
         }
     }
 }
@@ -250,7 +257,8 @@ struct MeterBar: View {
                 Text(meter.label.map { "\(meter.name) · \($0)" } ?? meter.name)
                     .font(.dash(size, .semibold)).foregroundStyle(Tint.secondary).lineLimit(1)
                 Spacer(minLength: 4)
-                Text(meter.figure(r)).font(.dash(size * 1.4)).foregroundStyle(Tint.level(r.level))
+                Text(r.rolled ? Words.t("Awaiting fresh usage") : meter.figure(r))
+                    .font(.dash(r.rolled ? size : size * 1.4)).foregroundStyle(r.rolled ? Tint.text : Tint.level(r.level))
             }
             GeometryReader { g in
                 ZStack(alignment: .leading) {

@@ -8,11 +8,10 @@ struct UsageWindow: Equatable, Sendable {
 
     var left: Double { max(0, min(100, 100 - used)) }
 
-    /// Past its reset time the window has started over. Until the agent reports again, nothing of it is used.
-    func at(_ now: Date) -> UsageWindow {
-        guard let resetsAt, now >= resetsAt, length > 0 else { return self }
-        let periods = (now.timeIntervalSince(resetsAt) / length).rounded(.down) + 1
-        return UsageWindow(used: 0, resetsAt: resetsAt + periods * length, length: length)
+    /// An elapsed deadline does not tell us how much the new window has used.
+    func at(_ now: Date) -> UsageWindow? {
+        if let resetsAt, now >= resetsAt { return nil }
+        return self
     }
 
     /// The share of the window gone by, 0 to 1: what an even pace would have used by now.

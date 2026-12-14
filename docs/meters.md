@@ -67,8 +67,8 @@ the meter's own terms: percent left for a window, the amount for a balance, the 
 ### Notes under the bar
 
 "Resets in 3h 12m" (or "Resets Fri 14:00" more than a day out), "Runs out in 5h" when the pace beats the reset,
-"Reset since; not used since" when `resetsAt` has passed and nothing newer has been written (a window or budget is then
-taken as unused, a refilling balance as full), and "Reported 12d ago" when there is nothing else to say and `updatedAt`
+"Awaiting fresh usage" when `resetsAt` has passed and nothing newer has been written (the previous reading stays
+on file, with no figure, pace estimate or low-balance alert for the new period), and "Reported 12d ago" when there is nothing else to say and `updatedAt`
 is more than 6 hours old.
 
 "Runs out" is estimated from the pace up to the report, dated from `updatedAt` (the share used is as of then), and

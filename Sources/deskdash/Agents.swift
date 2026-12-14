@@ -15,7 +15,7 @@ struct AgentSession: Identifiable, Equatable, Comparable, Sendable {
     }
 
     enum State: Int, Comparable, Sendable {
-        case waiting, working, done, idle  // display order: what needs you first
+        case waiting, failed, interrupted, working, done, replyEnded, cancelled, unknown, idle  // display order: what needs you first
 
         static func < (a: State, b: State) -> Bool { a.rawValue < b.rawValue }
 
@@ -24,6 +24,11 @@ struct AgentSession: Identifiable, Equatable, Comparable, Sendable {
             case .waiting: L10n.t("NEEDS YOU")
             case .working: L10n.t("WORKING")
             case .done: L10n.t("DONE")
+            case .failed: Words.t("[agent] Failed")
+            case .cancelled: Words.t("[agent] Cancelled")
+            case .interrupted: Words.t("[agent] Interrupted")
+            case .replyEnded: Words.t("[agent] Reply ended")
+            case .unknown: Words.t("[agent] Unknown")
             case .idle: L10n.t("IDLE")
             }
         }
@@ -55,6 +60,33 @@ struct AgentSession: Identifiable, Equatable, Comparable, Sendable {
     }
 }
 
+/// Remember transitions across a missed poll without keeping missing sessions on screen.
+struct SessionTracker {
+    private var previous: [String: (state: AgentSession.State, since: Date, observed: Date)] = [:]
+    private var baselined = false
+
+    mutating func observe(_ records: [AgentSession], now: Date) -> (sessions: [AgentSession], waiting: Bool, finished: Bool) {
+        previous = previous.filter { now.timeIntervalSince($0.value.observed) < 86400 }
+        let latest = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { a, b in
+            a.since > b.since ? a : b
+        })
+        var waiting = false, finished = false
+        var sessions = [AgentSession]()
+        for s in latest.values {
+            let before = previous[s.id]
+            if let before, s.since < before.since, before.since <= now { continue }
+            sessions.append(s)
+            if baselined {
+                if s.state == .waiting && (before?.state != .waiting || before?.since != s.since) { waiting = true }
+                if s.state == .done && before?.state == .working { finished = true }
+            }
+            previous[s.id] = (s.state, s.since, now)
+        }
+        baselined = true
+        return (sessions.sorted(), waiting, finished)
+    }
+}
+
 /// Polls where agents record their state:
 ///  - Claude Code keeps ~/.claude/sessions/<pid>.json for every live session (desktop app, terminal, --bg),
 ///    with status busy | idle | waiting and what it is waiting for. Read-only; no hooks needed.
@@ -63,8 +95,7 @@ struct AgentSession: Identifiable, Equatable, Comparable, Sendable {
 final class AgentsService {
     private let dash: Dashboard
     private var task: Task<Void, Never>?
-    private var previous: [String: AgentSession.State] = [:]
-    private var baselined = false
+    private var tracker = SessionTracker()
 
     init(dash: Dashboard) {
         self.dash = dash
@@ -85,20 +116,10 @@ final class AgentsService {
         var found: [AgentSession] = []
         if cfg.claude { found += Self.claudeSessions(cfg, now: now) }
         found += Self.hookSessions(cfg, now: now)
-        found.sort()
-
-        var becameWaiting = false
-        var finished = false
-        if baselined {
-            for s in found {
-                let before = previous[s.id]
-                if s.state == .waiting && before != .waiting { becameWaiting = true }
-                if before == .working && (s.state == .done || s.state == .idle) { finished = true }
-            }
-        }
-        previous = Dictionary(found.map { ($0.id, $0.state) }, uniquingKeysWith: { first, _ in first })
-        baselined = true
-
+        let events = tracker.observe(found, now: now)
+        found = events.sessions
+        let becameWaiting = events.waiting
+        let finished = events.finished
         if found != dash.sessions { dash.sessions = found }
         guard alerts else { return }
         if becameWaiting {
@@ -139,7 +160,7 @@ final class AgentsService {
             let project = projectName(r.cwd)
             // A session's turn can end while what it started goes on: a background command or watch, which runs as a
             // shell under it. The registry then says idle; it is still working.
-            let background = r.status != "busy" && r.status != "waiting" && Proc.hasChildShell(r.pid)
+            let background = r.status == "idle" && Proc.hasChildShell(r.pid)
             guard let state = background ? .working : state(r.status, since: since, started: started, now: now, cfg: cfg)
             else { continue }
             out.append(AgentSession(
@@ -153,6 +174,7 @@ final class AgentsService {
     // MARK: files written by hooks/agent-status.sh
 
     private struct HookRecord: Decodable {
+        let event: String?
         let agent: String?
         let sessionId: String?
         let pid: Int32?
@@ -189,10 +211,10 @@ final class AgentsService {
             let since = Date(ms: r.statusUpdatedAt ?? r.updatedAt ?? now.ms)
             let started = r.startedAt.map(Date.init(ms:))
             let project = projectName(r.cwd)
-            guard let state = state(r.status, since: since, started: started, now: now, cfg: cfg) else { continue }
+            guard let state = state(r.status, event: r.event, since: since, started: started, now: now, cfg: cfg) else { continue }
             let kind = AgentSession.Kind(rawValue: r.agent ?? "") ?? .other
             out.append(AgentSession(
-                id: "\(kind.rawValue)-\(r.sessionId ?? file)", kind: kind,
+                id: "\(r.agent ?? kind.rawValue)-\(r.sessionId ?? file)", kind: kind,
                 name: nonEmpty(r.name) ?? project, project: project, state: state, since: since,
                 detail: state == .waiting ? nonEmpty(r.waitingFor) : state == .working ? nonEmpty(r.detail) : nil))
         }
@@ -202,18 +224,31 @@ final class AgentsService {
     // MARK: helpers
 
     /// Maps a recorded status to what the display shows; nil hides a long-idle session.
-    private static func state(_ status: String?, since: Date, started: Date?, now: Date,
-                              cfg: Config.Agents) -> AgentSession.State? {
-        switch status {
-        case "waiting": return .waiting
-        case "busy": return .working
+    nonisolated static func state(_ status: String?, event: String? = nil, since: Date, started: Date?, now: Date,
+                                  cfg: Config.Agents) -> AgentSession.State? {
+        let age = now.timeIntervalSince(since)
+        guard age >= -60, started.map({ since >= $0 - 1 }) ?? true else { return .unknown }
+        // Older hooks wrote idle for all three events. A turn ending says nothing about task success.
+        let outcome: AgentSession.State
+        switch event {
+        case "StopFailure": outcome = .failed
+        case "Interrupt": outcome = .interrupted
+        case "Stop": outcome = .replyEnded
         default:
-            let age = now.timeIntervalSince(since)
-            // DONE only if the session did something after it started: a freshly opened one is just idle.
-            let didWork = started.map { since.timeIntervalSince($0) > 10 } ?? true
-            if age < cfg.doneMinutes * 60 && didWork { return .done }
-            return age < cfg.maxIdleHours * 3600 ? .idle : nil
+            switch status {
+            case "waiting": return .waiting
+            case "busy", "working": return .working
+            case "done", "completed": outcome = .done
+            case "failed": outcome = .failed
+            case "cancelled", "canceled": outcome = .cancelled
+            case "interrupted": outcome = .interrupted
+            case "replyEnded": outcome = .replyEnded
+            case "idle": outcome = .idle
+            default: outcome = .unknown
+            }
         }
+        guard age < cfg.maxIdleHours * 3600 else { return nil }
+        return age < cfg.doneMinutes * 60 ? outcome : .idle
     }
 
     private static func projectName(_ cwd: String?) -> String {

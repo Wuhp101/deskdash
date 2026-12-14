@@ -47,7 +47,7 @@
 "This month" = "今月";
 
 /* Widget/Extension/LimitsWidget.swift */
-"Reset since; not used since" = "リセット済み、以降未使用";
+"Awaiting fresh usage" = "使用量の更新待ち";
 "Reported %@" = "%@に報告";
 "Runs out in %@" = "約%@で上限";
 "Resets in %@" = "%@後にリセット";
@@ -130,7 +130,6 @@
 "Week %@" = "第%@週";
 "WEATHER" = "天気";
 "No place set" = "場所未設定";
-"Reset since" = "リセット済み";
 "[short] Runs out in %@" = "%@で上限";
 "[short] Resets in %@" = "%@後リセット";
 "[short] Runs out %@" = "%@に上限";
@@ -654,3 +653,9 @@
 "Read failed" = "読み取り失敗";
 "Syncing" = "同期中";
 "Return" = "戻る";
+
+"[agent] Failed" = "失敗";
+"[agent] Cancelled" = "キャンセル済み";
+"[agent] Interrupted" = "中断";
+"[agent] Reply ended" = "応答終了";
+"[agent] Unknown" = "不明";

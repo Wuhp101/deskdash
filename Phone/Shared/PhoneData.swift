@@ -44,13 +44,9 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
 
     /// Every Mac's sessions, with its Mac's name, the ones waiting first, then working, done, idle; newest first.
     func sessions(at now: Date) -> [(mac: String, session: WidgetFeed.Session)] {
-        let order = ["waiting": 0, "working": 1, "done": 2, "idle": 3]
         return shown(at: now).filter { !offline($0, at: now) }
             .flatMap { mac in (mac.sessions ?? []).map { (mac: mac.name, session: $0) } }
-            .sorted { a, b in
-                let (oa, ob) = (order[a.session.state] ?? 4, order[b.session.state] ?? 4)
-                return oa != ob ? oa < ob : a.session.since > b.session.since
-            }
+            .sorted { WidgetFeed.Session.comesFirst($0.session, $1.session) }
     }
 
     /// The plan meters every Mac reports, merged (the newest reading of each wins), as the Macs' own widgets do.

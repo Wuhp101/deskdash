@@ -258,7 +258,8 @@ actor TokenScanner {
         var agent: Agent
         var modified: Int  // when the file was last seen written, seconds since 1970
         var offset = 0  // bytes read, up to the end of the last whole line; a Gemini session's size when last read
-        var codexTotal: TokenCount?  // the session total in the last token_count event
+        var codexTotal = TokenCount()
+        var codexTime = Int.min
         var codexRecords = false  // this rollout has token_usage_records, which count instead
     }
 
@@ -663,9 +664,12 @@ actor TokenScanner {
             let cached_input_tokens: Int?
             let output_tokens: Int?
 
-            var tokens: TokenCount {
+            var tokens: TokenCount? {
                 let cached = cached_input_tokens ?? 0
-                return TokenCount(input: max(0, (input_tokens ?? 0) - cached), cached: cached, output: output_tokens ?? 0)
+                guard let input = input_tokens, let output = output_tokens,
+                      (0...Int.max / 4).contains(input), (0...Int.max / 4).contains(output),
+                      (0...input).contains(cached) else { return nil }
+                return TokenCount(input: input - cached, cached: cached, output: output)
             }
         }
         let timestamp: String?
@@ -678,21 +682,23 @@ actor TokenScanner {
               let time = entry.timestamp.flatMap(LocalDay.seconds(iso:))
         else { return }
         if entry.type == "token_usage_record" {
+            guard let tokens = payload.usage?.tokens, tokens.total > 0 else { return }
             place.codexRecords = true
-            guard let usage = payload.usage else { return }
-            if let id = payload.response_id, !seen.insert(id.hashValue).inserted { return }
-            add(usage.tokens, .codex, at: time)
-        } else if payload.type == "token_count", let total = payload.info?.total_token_usage?.tokens {
+            if let id = payload.response_id, !id.isEmpty, !seen.insert(("codex:" + id).hashValue).inserted { return }
+            add(tokens, .codex, at: time)
+        } else if payload.type == "token_count", let total = payload.info?.total_token_usage?.tokens,
+                  time >= place.codexTime {
             let before = place.codexTotal
+            // A cache reclassification can decrease the uncached part without resetting the session.
+            // Ignore regressions unless the provider explicitly reports a new zero baseline.
+            let gross = total.input + total.cached - before.input - before.cached
+            let output = total.output - before.output
+            guard total.total == 0 || (gross >= 0 && output >= 0) else { return }
+            place.codexTime = time
             place.codexTotal = total
-            guard let before else { return totals.append((total, time)) }
-            let step = TokenCount(input: total.input - before.input, cached: total.cached - before.cached,
-                                  output: total.output - before.output)
-            if step.input < 0 || step.cached < 0 || step.output < 0 {
-                totals.append((total, time))  // the total started over
-            } else if step.total > 0 {
-                totals.append((step, time))  // the same total again is a repeat, not a response
-            }
+            guard gross > 0 || output > 0 else { return }
+            let cached = min(gross, max(0, total.cached - before.cached))
+            totals.append((TokenCount(input: gross - cached, cached: cached, output: output), time))
         }
     }
 

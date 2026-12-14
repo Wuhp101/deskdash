@@ -73,6 +73,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         var waiting = 0
         var working = 0
         var done = 0
+        var other = 0
         var idle = 0
 
         init(waiting: Int = 0, working: Int = 0, done: Int = 0, idle: Int = 0) {
@@ -83,6 +84,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             waiting = (try? c.decodeIfPresent(Int.self, forKey: .waiting)) ?? 0
             working = (try? c.decodeIfPresent(Int.self, forKey: .working)) ?? 0
+            other = (try? c.decodeIfPresent(Int.self, forKey: .other)) ?? 0
             done = (try? c.decodeIfPresent(Int.self, forKey: .done)) ?? 0
             idle = (try? c.decodeIfPresent(Int.self, forKey: .idle)) ?? 0
         }

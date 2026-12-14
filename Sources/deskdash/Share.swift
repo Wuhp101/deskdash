@@ -211,6 +211,7 @@ final class SharePublisher {
             case .working: counts.working += 1
             case .done: counts.done += 1
             case .idle: counts.idle += 1
+            case .failed, .cancelled, .interrupted, .replyEnded, .unknown: counts.other += 1
             }
         }
         let sessions: [WidgetFeed.Session]? = cfg.sessionNames ? dash.sessions.map {

@@ -478,11 +478,10 @@ struct AgentsPage: View {
     let feed: WidgetFeed
     let family: WidgetFamily
 
-    private static let order = ["waiting": 0, "working": 1, "done": 2, "idle": 3]
 
     var body: some View {
         let active = feed.sessions.filter { $0.state != "idle" }
-            .sorted { (Self.order[$0.state] ?? 9, $1.since) < (Self.order[$1.state] ?? 9, $0.since) }
+            .sorted(by: WidgetFeed.Session.comesFirst)
         let idle = feed.sessions.count - active.count
         if active.isEmpty {
             Quiet(title: Words.t("AGENTS"),
