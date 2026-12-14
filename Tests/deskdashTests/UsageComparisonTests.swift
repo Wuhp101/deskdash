@@ -1,0 +1,76 @@
+import XCTest
+@testable import deskdash
+
+final class UsageComparisonTests: XCTestCase {
+    private func table(_ rows: String) -> Data { Data((UsageComparison.header + "\n" + rows).utf8) }
+
+    func testArgumentsAndInput() throws {
+        let args = ["tokens", "--compare-usage", "codex", "UTC"]
+        XCTAssertEqual(try Options.parse(args).comparison?.source, .codex)
+        for bad in [args + ["--watch"], args + ["--audit-day", "2026-01-01"],
+                    args + Array(args.dropFirst()), ["tokens", "--compare-usage", "codex"],
+                    ["tokens", "--compare-usage", "invalid", "UTC"],
+                    ["tokens", "--compare-usage", "codex", "Local/Unknown"],
+                    ["tokens", "--watch"] + args.dropFirst(), ["limits"] + args.dropFirst()] {
+            XCTAssertThrowsError(try Options.parse(Array(bad)))
+        }
+        let good = "2024-02-29,5,2,1,8"
+        let valid = try UsageComparison.parse(table(good + "\r\n2024-03-01,0,0,0,0\r\n"))
+        XCTAssertEqual(valid.count, 2)
+        XCTAssertEqual(valid[try XCTUnwrap(LocalDay.day(key: "2024-02-29"))]?.total, 8)
+        for bad in ["", "\n", good + "\n" + good, "2023-02-29,5,2,1,8", "2024-02-29,1,1,1,2",
+                    "2024-02-29,-1,3,2,4", good + ",private", "2024-02-29,1,,2,3",
+                    "2024-02-29,\(Int.max),1,1,\(Int.max)", "private-example,0,0,0,0"] {
+            XCTAssertThrowsError(try UsageComparison.parse(table(bad))) { error in
+                XCTAssertFalse(String(describing: error).contains("private"))
+            }
+        }
+        for bad in [Data([255]), Data(good.utf8), Data(repeating: 0, count: UsageComparison.limit + 1)] {
+            XCTAssertThrowsError(try UsageComparison.parse(bad))
+        }
+    }
+
+    func testSourceIsolationTimeZonesAndCategoryDrift() async throws {
+        WordsTests.speak("en")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let home = root.appendingPathComponent("source")
+        let archive = home.appendingPathComponent("archived_sessions")
+        let sibling = root.appendingPathComponent("source-extra/sessions")
+        for dir in [archive, sibling] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        func event(_ time: String, _ id: String) -> String {
+            #"{"timestamp":"\#(time)","type":"token_usage_record","payload":{"response_id":"\#(id)","usage":{"input_tokens":10,"cached_input_tokens":7,"output_tokens":4}}}"# + "\n"
+        }
+        // US spring transition day. The second event occurs just after midnight UTC the following day.
+        let first = event("2026-03-08T09:59:59Z", "private-example")
+        let second = event("2026-03-09T00:01:00Z", "second")
+        try (first + second).write(to: archive.appendingPathComponent("rollout-local.jsonl"), atomically: true, encoding: .utf8)
+        try event("2026-03-08T10:01:00Z", "other").write(to: sibling.appendingPathComponent("rollout-other.jsonl"),
+                                                        atomically: true, encoding: .utf8)
+        let file = root.appendingPathComponent("history.json")
+        try Data("unchanged".utf8).write(to: file)
+        let cfg = Config.Tokens(claude: "", codex: home.path, gemini: "", muse: "", history: file.path)
+        let rows: [(String, String, Int32, String)] = [
+            ("UTC", "2026-03-09,3,7,4,14\n2026-03-08,3,7,4,14", 0, "Equal: 2."),
+            ("America/Los_Angeles", "2026-03-08,6,14,8,28", 0, "logs  6  14  8  28"),
+            ("Asia/Macau", "2026-03-08,4,6,4,14", 1, "logs-minus-provider  -1  1  0  0"),
+            ("UTC", "2026-03-10,0,0,0,0", 3, "logs  unavailable"),
+            ("UTC", "2026-03-10,1,0,0,1\n2026-03-08,1,2,3,6", 3, "Different: 1. Unavailable: 1.")
+        ]
+        for (zone, csv, status, expected) in rows {
+            let comparison = try UsageComparison(source: "codex", zone: zone)
+            let result = try await comparison.compare(table(csv), config: cfg)
+            XCTAssertEqual(result.status, status, zone)
+            XCTAssertTrue(result.report.contains(expected), result.report)
+            XCTAssertFalse(result.report.contains(root.path))
+            XCTAssertFalse(result.report.contains("private-example"))
+        }
+        try Data("{".utf8).write(to: archive.appendingPathComponent("rollout-incomplete.jsonl"))
+        let comparison = try UsageComparison(source: "codex", zone: "UTC")
+        let result = try await comparison.compare(table("2026-03-08,3,7,4,14"), config: cfg)
+        XCTAssertEqual(result.status, 3)
+        XCTAssertFalse(result.report.contains("logs-minus-provider"))
+        XCTAssertEqual(try Data(contentsOf: file), Data("unchanged".utf8))
+    }
+}

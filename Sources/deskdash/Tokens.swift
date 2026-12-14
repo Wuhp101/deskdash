@@ -345,10 +345,13 @@ actor TokenScanner {
     private var zoneOffset = 0
     private let decoder = JSONDecoder()
 
-    init(_ cfg: Config.Tokens) {
+    private let comparisonZone: TimeZone?
+
+    init(_ cfg: Config.Tokens, comparisonZone: TimeZone? = nil) {
+        self.comparisonZone = comparisonZone
         func folder(_ path: String) -> String? { path.isEmpty ? nil : Paths.resolve(path).path }
         claude = folder(cfg.claude)
-        codexHomes = folder(cfg.codex).map(CodexHomes.of) ?? []
+        codexHomes = folder(cfg.codex).map { comparisonZone == nil ? CodexHomes.of($0) : [$0] } ?? []
         gemini = folder(cfg.gemini)
         muse = folder(cfg.muse)
         file = cfg.history.isEmpty ? nil : Paths.resolve(cfg.history)
@@ -373,7 +376,7 @@ actor TokenScanner {
         }
         let started = Date()
         let clock = Int(now.timeIntervalSince1970)
-        let today = LocalDay.of(now)
+        let today = LocalDay.of(now, zone: comparisonZone ?? .current)
         let thorough = walkedAt.map { clock < $0 || clock - $0 >= 300 } ?? true
         let (transcripts, present) = find(now: clock, thorough: thorough, today: today)
         var bytes = 0
@@ -1082,7 +1085,7 @@ actor TokenScanner {
         let block = LocalDay.floorDiv(time, 900)
         if block != zoneBlock {
             zoneBlock = block
-            zoneOffset = TimeZone.current.secondsFromGMT(for: Date(timeIntervalSince1970: Double(block * 900)))
+            zoneOffset = (comparisonZone ?? .current).secondsFromGMT(for: Date(timeIntervalSince1970: Double(block * 900)))
         }
         return LocalDay.floorDiv(time + zoneOffset, 86_400)
     }
@@ -1164,7 +1167,7 @@ final class TokensService {
         let wanted = enabled ? cfg : nil
         guard wanted != current else { return }
         current = wanted
-        scanner = wanted.map(TokenScanner.init)
+        scanner = wanted.map { TokenScanner($0) }
         scannedAt = .distantPast  // the next tick reads it all
         dash.tokens = nil  // Never publish the previous source while the replacement is scanning.
     }

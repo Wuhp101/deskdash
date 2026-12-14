@@ -797,3 +797,14 @@
 "All Macs hidden" = "すべてのMacが非表示です";
 "Choose which Macs to show in Settings › Macs." = "「設定」›「他の Mac」で表示するMacを選択してください。";
 "No visible reports" = "表示できる報告はありません";
+"Expected claude, codex, gemini or muse and UTC or a named time zone." = "claude、codex、gemini、muse のいずれかと、UTC またはタイムゾーン名を指定してください。";
+"Comparison input exceeds 64 KiB." = "比較データが 64 KiB を超えています。";
+"Expected UTF-8 input up to 64 KiB." = "64 KiB 以下の UTF-8 データを使用してください。";
+"Expected %@ and one row per day." = "先頭行に %@ を指定し、1 日につき 1 行を入力してください。";
+"Invalid or duplicate usage row %d. Check date, fields and total." = "%d 行目の使用量データが不正または重複しています。日付、列と合計を確認してください。";
+"Configured source only" = "指定したソースのみ";
+"Equal: %d. Different: %d. Unavailable: %d." = "一致 %d 日、相違 %d 日、比較不可 %d 日。";
+"Check account and tool scope separately. Equal counts cannot verify billing or coverage." = "アカウントとツールの範囲は別途ご確認ください。数量の一致だけでは請求額やデータの完全性を確認できません。";
+"Pipe the normalized usage table into standard input." = "標準入力から形式を整えた使用量の表を渡してください。";
+"Cannot read comparison input." = "比較データを読み込めません。";
+"--compare-usage needs a source and a time zone" = "--compare-usage にはソースとタイムゾーンが必要です。";

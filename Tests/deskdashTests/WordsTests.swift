@@ -34,6 +34,8 @@ final class WordsTests: XCTestCase {
         files += shared.split(separator: " ").map { root.appendingPathComponent(String($0)) }
         files.append(root.appendingPathComponent("Sources/deskdash/Sound.swift"))
         files.append(root.appendingPathComponent("Sources/deskdash/Tokens.swift"))
+        files.append(root.appendingPathComponent("Sources/deskdash/UsageComparison.swift"))
+        files.append(root.appendingPathComponent("Sources/deskdash/DeskDash.swift"))
         return files
     }
 

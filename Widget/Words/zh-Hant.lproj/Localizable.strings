@@ -790,3 +790,14 @@
 "All Macs hidden" = "已隱藏所有 Mac";
 "Choose which Macs to show in Settings › Macs." = "前往「設定」›「其他 Mac」，選擇要顯示的 Mac。";
 "No visible reports" = "目前沒有可顯示的回報";
+"Expected claude, codex, gemini or muse and UTC or a named time zone." = "請指定 claude、codex、gemini 或 muse，以及 UTC 或時區名稱。";
+"Comparison input exceeds 64 KiB." = "比對資料超過 64 KiB。";
+"Expected UTF-8 input up to 64 KiB." = "請使用不超過 64 KiB 的 UTF-8 資料。";
+"Expected %@ and one row per day." = "第一列請使用 %@，每天一列。";
+"Invalid or duplicate usage row %d. Check date, fields and total." = "第 %d 列的用量資料有誤或重複，請檢查日期、欄位與總數。";
+"Configured source only" = "僅比對指定的資料來源";
+"Equal: %d. Different: %d. Unavailable: %d." = "相符 %d 天，差異 %d 天，無法比對 %d 天。";
+"Check account and tool scope separately. Equal counts cannot verify billing or coverage." = "請另行核對帳號與工具範圍。數量相符仍無法確認帳單或資料完整性。";
+"Pipe the normalized usage table into standard input." = "請透過標準輸入傳入格式化的用量表。";
+"Cannot read comparison input." = "無法讀取比對資料。";
+"--compare-usage needs a source and a time zone" = "--compare-usage 需要資料來源和時區。";

@@ -787,3 +787,14 @@
 "All Macs hidden" = "All Macs hidden";
 "Choose which Macs to show in Settings › Macs." = "Choose which Macs to show in Settings › Macs.";
 "No visible reports" = "No visible reports";
+"Expected claude, codex, gemini or muse and UTC or a named time zone." = "Expected claude, codex, gemini or muse and UTC or a named time zone.";
+"Comparison input exceeds 64 KiB." = "Comparison input exceeds 64 KiB.";
+"Expected UTF-8 input up to 64 KiB." = "Expected UTF-8 input up to 64 KiB.";
+"Expected %@ and one row per day." = "Expected %@ and one row per day.";
+"Invalid or duplicate usage row %d. Check date, fields and total." = "Invalid or duplicate usage row %d. Check date, fields and total.";
+"Configured source only" = "Configured source only";
+"Equal: %d. Different: %d. Unavailable: %d." = "Equal: %d. Different: %d. Unavailable: %d.";
+"Check account and tool scope separately. Equal counts cannot verify billing or coverage." = "Check account and tool scope separately. Equal counts cannot verify billing or coverage.";
+"Pipe the normalized usage table into standard input." = "Pipe the normalized usage table into standard input.";
+"Cannot read comparison input." = "Cannot read comparison input.";
+"--compare-usage needs a source and a time zone" = "--compare-usage needs a source and a time zone";

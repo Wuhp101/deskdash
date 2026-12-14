@@ -29,7 +29,7 @@ Keep all nine rows open until their remaining checks have evidence. A simulator 
 
 | Item | Implemented or exercised locally | Remaining acceptance work |
 | --- | --- | --- |
-| 1 | Replay tests for streams, partial writes, duplicate events, archive recovery and calendar boundaries. Read-only usage audit. | Reconcile against opt-in provider totals for matching accounts, scopes and dates. Check state transitions against observed jobs. |
+| 1 | Replay tests for streams, partial writes, duplicate events, archive recovery and calendar boundaries. Read-only usage audit and [daily provider comparison](../README.md#compare-daily-usage-with-a-provider-report) with synthetic exports. | Reconcile against opt-in provider totals for matching accounts, scopes and dates. Check state transitions against observed jobs. |
 | 2 | Source age, clock skew, delayed reads, wake and relay tests. | Compare three independent writers with phone receipts during sleep, reconnect and loss of the relay. |
 | 3 | Data selection, bounded file reads, redaction and isolated probe tests. | Verify recipients and fields on installed builds with consent off and on, including locked screens. |
 | 4 | Enrollment retries, signed update checks and recovery logic. | Exercise first install, migration, pause, rollback and two successive private releases on the fleet. |

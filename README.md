@@ -266,6 +266,31 @@ history unchanged. Before comparing with provider reports, match the time zone, 
 and tool scope. The local report can include multiple accounts and excludes activity on other
 machines. It cannot verify billing or account-wide usage.
 
+### Compare daily usage with a provider report
+
+Normalize an export locally to the five columns below. Use one row per calendar day in the
+provider's time zone, with no account, project or request identifiers. Count cache writes
+in new input, cache reads separately, and reasoning once in output. Subtract cache reads
+from input if the provider includes them. Skip days where the split is unknown.
+
+```sh
+deskdash tokens --compare-usage codex UTC <<'CSV'
+day,new_input,cache_read,output,total
+2026-03-08,3,7,4,14
+2026-03-09,6,14,8,28
+CSV
+```
+
+Replace the fictional numbers with your own. Choose `claude`, `codex`, `gemini` or `muse`
+and UTC or a named time zone such as `America/Los_Angeles`. The command reads up to 64 KiB of
+unquoted UTF-8 rows from standard input and scans the selected tool's configured folder once.
+For Codex it excludes sibling homes. It makes no network requests and neither reads nor writes
+retained history. Each difference subtracts the supplied number from the readable local count.
+Exit codes are 0 for equal fields across all supplied days, 1 for a difference, 2 for invalid
+input and 3 if any day lacks evidence or a log could not be read. The command does not infer
+zero from missing logs. It cannot detect a deleted transcript, identify the account behind a
+record, or validate an invoice. Do not compare account-wide totals against a subset of devices.
+
 In `config.json`, `tokens.claude`, `tokens.codex`, `tokens.gemini` and `tokens.muse` point elsewhere (`""` leaves an agent out), and `tokens.history` moves the history file.
 
 ## Build and run

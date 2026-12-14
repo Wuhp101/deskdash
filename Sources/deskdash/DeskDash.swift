@@ -61,7 +61,7 @@ enum DeskDash {
                 setvbuf(stdout, nil, _IOLBF, 0)  // a line at a time, even into a pipe
                 let loaded = ConfigStore(path: options.configPath).load()
                 if let error = loaded.error { fputs("\(error)\n", stderr) }
-                if options.auditDay != nil {
+                if options.auditDay != nil || options.comparison != nil {
                     guard loaded.error == nil else { exit(1) }
                     if let path = options.configPath,
                        !FileManager.default.fileExists(atPath: (path as NSString).expandingTildeInPath) {
@@ -69,9 +69,24 @@ enum DeskDash {
                         exit(1)
                     }
                 }
+                if options.comparison != nil { Words.use((loaded.config ?? Config()).language) }
                 let cfg = (loaded.config ?? Config()).tokens
                 _ = Task {
-                    if let day = options.auditDay {
+                    if let comparison = options.comparison {
+                        do {
+                            guard isatty(STDIN_FILENO) == 0 else {
+                                throw OptionError(Words.t("Pipe the normalized usage table into standard input."))
+                            }
+                            let input = try UsageComparison.read(.standardInput)
+                            let result = try await comparison.compare(input, config: cfg)
+                            print(result.report)
+                            exit(result.status)
+                        } catch {
+                            let message = (error as? OptionError)?.description ?? Words.t("Cannot read comparison input.")
+                            fputs("deskdash: \(message)\n", stderr)
+                            exit(2)
+                        }
+                    } else if let day = options.auditDay {
                         print(await TokenScanner.audit(cfg, day: day))
                     } else if options.watch {
                         await TokensService.watch(cfg)
@@ -164,6 +179,7 @@ struct Options: Sendable {
     var save = false
     var watch = false
     var auditDay: Int?
+    var comparison: UsageComparison?
     var tryVirtual = false
     var outDir = "snapshots"
     /// `meters --dir`: a meters folder other than ~/.local/state/deskdash/meters/, to try files out.
@@ -205,6 +221,9 @@ struct Options: Sendable {
           Print the tokens Claude Code and Codex used on this Mac, each day, as the tokens page counts them. --watch
           prints today's count instead, each time it changes (checked every 10 s, as the page does while it shows);
           Control-C stops. --audit-day compares retained counts with readable logs for one local day.
+      deskdash tokens [--config FILE] --compare-usage SOURCE ZONE < usage.csv
+          Compare normalized daily counts with the configured tool's readable logs in the supplied time zone.
+          Input columns: day,new_input,cache_read,output,total. No credentials or account details.
       deskdash limits [--config FILE]
           Print the 5-hour and weekly limits of Claude Code's and Codex's plans as the limits page reads them: how
           much is left, when each resets, and when it runs out at the pace so far.
@@ -281,8 +300,13 @@ struct Options: Sendable {
             case "--demo": o.demo = true
             case "--no-agents" where o.command == .snapshot: o.noAgents = true
             case "--save" where o.command == .config: o.save = true
-            case "--watch" where o.command == .tokens && o.auditDay == nil: o.watch = true
-            case "--audit-day" where o.command == .tokens && !o.watch && o.auditDay == nil:
+            case "--compare-usage" where o.command == .tokens && !o.watch && o.auditDay == nil && o.comparison == nil:
+                guard let source = rest.popFirst(), let zone = rest.popFirst() else {
+                    throw OptionError(Words.t("--compare-usage needs a source and a time zone"))
+                }
+                o.comparison = try UsageComparison(source: source, zone: zone)
+            case "--watch" where o.command == .tokens && o.auditDay == nil && o.comparison == nil: o.watch = true
+            case "--audit-day" where o.command == .tokens && !o.watch && o.auditDay == nil && o.comparison == nil:
                 guard let key = rest.popFirst(), let day = LocalDay.day(key: key) else {
                     throw OptionError("--audit-day needs a valid YYYY-MM-DD date")
                 }
