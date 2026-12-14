@@ -271,6 +271,7 @@ actor TokenScanner {
         var agent: Agent
         var modified: Int  // when the file was last seen written, seconds since 1970
         var offset = 0  // bytes read, up to the end of the last whole line; a Gemini session's size when last read
+        var compressedSize: Int?  // offset always refers to uncompressed bytes
         var codexTotal = TokenCount()
         var provisional: [Int: TokenCount] = [:]  // cumulative fallback already counted in earlier chunks
         var codexTime = Int.min
@@ -286,6 +287,7 @@ actor TokenScanner {
     private var places: [String: Place] = [:]
     private var walkedAt: Int?  // the last thorough pass
     private var listed: [String: (stamp: Int, folders: [String])] = [:]  // each folder when last listed: its time, in ns
+    private var archiveInsertions: [Int]?  // rollback only the new IDs if decompression fails
     private var seen = Set<Int>()  // counted already: Claude replies, Codex responses and Muse calls, by id, hashed
     private var recent: [Int: Reply] = [:]  // the last day's Claude replies, whose later lines may say more
     private var sessions: [String: [Int: TokenCount]] = [:]  // each Gemini session's count by day, as last read
@@ -382,8 +384,11 @@ actor TokenScanner {
             let (files, folders) = list(dir, always: thorough)
             for entry in files ?? [] where wanted(entry.name) {
                 let path = dir + "/" + entry.name
-                let key = agent == .codex ? entry.name : path
-                if thorough || places[key] == nil { add(path, key, agent, entry) }
+                let name = entry.name.hasSuffix(".zst") ? String(entry.name.dropLast(4)) : entry.name
+                let key = agent == .codex ? name : path
+                if thorough || places[key] == nil || (agent == .codex && places[key]?.path != path) {
+                    add(path, key, agent, entry)
+                }
             }
             return folders
         }
@@ -434,6 +439,7 @@ actor TokenScanner {
                 walk(codex + "/archived_sessions", .codex, depth: 0, where: rollout)
             } else {
                 for day in days { walk(codex + "/sessions/" + day, .codex, depth: 0, where: rollout) }
+                walk(codex + "/archived_sessions", .codex, depth: 0, where: rollout)
                 _ = hot(.codex)
             }
         }
@@ -519,6 +525,7 @@ actor TokenScanner {
         if transcript.size < place.offset {  // rewritten: read it again; what was counted stays counted
             place = Place(path: transcript.path, agent: transcript.agent, modified: 0)
         }
+        place.compressedSize = nil
         place.path = transcript.path
         place.modified = transcript.modified
         guard transcript.size > place.offset, let handle = FileHandle(forReadingAtPath: transcript.path) else {
@@ -545,31 +552,56 @@ actor TokenScanner {
         return place.offset - start
     }
 
-    /// A compressed rollout, whole, once: Codex compresses a log only when it is done with it. Replies counted from the
-    /// same log before it was compressed are not counted again (each reply once, by id).
+    /// A completed archive may contain additional records past the prefix we read while live.
+    /// Keep the same cursor and provisional counts across the move. A failed stream must not
+    /// change history or suppress a response ID when the complete archive becomes available.
     private func readCompressed(_ transcript: Transcript) -> Int {
         var place = places[transcript.key] ?? Place(path: transcript.path, agent: transcript.agent, modified: 0)
-        guard place.path != transcript.path || place.offset != transcript.size,
+        guard place.compressedSize != transcript.size || place.modified != transcript.modified,
               let (process, output) = Zstd.stream(URL(fileURLWithPath: transcript.path)) else { return 0 }
-        place = Place(path: transcript.path, agent: transcript.agent, modified: transcript.modified)
-        // A few MB at a time, as `read` does: decompressed, some rollouts run to hundreds of MB.
+        let previous = counted
+        let priorHistory = history
+        archiveInsertions = []
+        defer { archiveInsertions = nil }
+        var skip = place.offset
         let chunk = 4 << 20
         var pending = Data()
         var total = 0
+        var failed = false
         while true {
             let more: Bool = autoreleasepool {
-                guard let data = try? output.read(upToCount: chunk), !data.isEmpty else { return false }
+                let data: Data
+                do {
+                    guard let bytes = try output.read(upToCount: chunk), !bytes.isEmpty else { return false }
+                    data = bytes
+                } catch {
+                    failed = true
+                    try? output.close()
+                    return false
+                }
                 total += data.count
-                pending.append(data)
+                let consumed = min(skip, data.count)
+                skip -= consumed
+                guard consumed < data.count else { return true }
+                pending.append(data.dropFirst(consumed))
                 let used = lines(in: pending, transcript.agent, &place)
                 pending = Data(pending.dropFirst(used))
                 return true
             }
             if !more { break }
         }
-        if !pending.isEmpty { _ = lines(in: pending + Data([0x0A]), transcript.agent, &place) }  // a last line unended
         process.waitUntilExit()
-        place.offset = transcript.size  // read: the compressed size marks it
+        guard !failed, process.terminationStatus == 0, skip == 0 else {
+            counted = previous
+            history = priorHistory
+            for key in archiveInsertions ?? [] { seen.remove(key) }
+            return 0
+        }
+        if !pending.isEmpty { _ = lines(in: pending + Data([0x0A]), transcript.agent, &place) }
+        place.path = transcript.path
+        place.modified = transcript.modified
+        place.offset = total
+        place.compressedSize = transcript.size
         places[transcript.key] = place
         return total
     }
@@ -734,7 +766,11 @@ actor TokenScanner {
                 place.provisional.removeAll()
                 place.codexRecords = true
             }
-            if let id = payload.response_id, !id.isEmpty, !seen.insert(("codex:" + id).hashValue).inserted { return }
+            if let id = payload.response_id, !id.isEmpty {
+                let key = ("codex:" + id).hashValue
+                guard seen.insert(key).inserted else { return }
+                archiveInsertions?.append(key)
+            }
             add(tokens, .codex, at: time)
         } else if payload.type == "token_count", let total = payload.info?.total_token_usage?.tokens,
                   time >= place.codexTime {

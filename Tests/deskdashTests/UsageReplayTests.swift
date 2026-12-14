@@ -144,3 +144,47 @@ extension UsageReplayTests {
         XCTAssertEqual(restored.days.values.reduce(0) { $0 + $1.total }, 13)
     }
 }
+
+extension UsageReplayTests {
+    func testArchiveTransitionKeepsOneRollout() async throws {
+        guard let zstd = Zstd.path else { throw XCTSkip("Optional zstd executable unavailable") }
+        let first = #"{"timestamp":"2026-01-02T12:00:00Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":20,"output_tokens":5}}}}"#
+        let next = #"{"timestamp":"2026-01-02T12:01:00Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":25,"output_tokens":6}}}}"#
+        let record = #"{"timestamp":"2026-01-02T12:01:00Z","type":"token_usage_record","payload":{"response_id":"example","usage":{"input_tokens":7,"output_tokens":3}}}"#
+        for (suffix, expected) in [("", 25), (next, 31), (record, 10), (record + "\n", 10)] {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let archive = root.appendingPathComponent("archived_sessions")
+            try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+            let file = archive.appendingPathComponent("rollout-demo.jsonl")
+            try (first + "\n").write(to: file, atomically: true, encoding: .utf8)
+            let config = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: "")
+            let scanner = TokenScanner(config)
+            let now = Date()
+            let original = await scanner.refresh(now: now, save: false)
+            XCTAssertEqual(original.days.values.reduce(0) { $0 + $1.total }, 25)
+            try (first + "\n" + suffix).write(to: file, atomically: true, encoding: .utf8)
+            let compressed = file.appendingPathExtension("zst")
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: zstd)
+            process.arguments = ["-q", file.path, "-o", compressed.path]
+            try process.run()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+            try FileManager.default.moveItem(at: file, to: root.appendingPathComponent("original"))
+            if suffix.hasSuffix("\n") {
+                let valid = try Data(contentsOf: compressed)
+                try (valid + Data([1, 2, 3, 4, 5])).write(to: compressed, options: .atomic)
+                let damaged = await scanner.refresh(now: now + 301, save: false)
+                XCTAssertEqual(damaged.days.values.reduce(0) { $0 + $1.total }, 25)
+                try valid.write(to: compressed, options: .atomic)
+            }
+            for step in [1, 302, 603] {
+                let elapsed = (suffix.hasSuffix("\n") ? 301 : 0) + step
+                let result = await scanner.refresh(now: now + Double(elapsed), save: false)
+                XCTAssertEqual(result.days.values.reduce(0) { $0 + $1.total }, expected)
+            }
+            let replay = await TokenScanner(config).refresh(save: false)
+            XCTAssertEqual(replay.days.values.reduce(0) { $0 + $1.total }, expected)
+        }
+    }
+}
