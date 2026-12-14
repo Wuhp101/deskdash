@@ -36,6 +36,9 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     /// The sessions themselves (name, project, state), only with `share.sessionNames`.
     var sessions: [WidgetFeed.Session]?
     var tokens: Tokens?
+    // Optional, only when usage sharing is enabled. No paths or provider names.
+    enum UsageGap: String, Codable, Sendable { case incomplete, noRecords, scanning, unverified }
+    var usageGap: UsageGap?
     /// Its meters (Claude's and Codex's windows, its meter files), each with the `updatedAt` its source gave.
     var meters: MeterList?
     /// The build it runs: which commit, from when. Missing in files from builds before 2026-12-11, and in a build made
@@ -53,6 +56,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         var report = self
         report.observedAt = nil
         report.tokens = tokens.flatMap { $0.week >= $0.today ? $0.publishable : nil }
+        if report.tokens != nil { report.usageGap = nil }
         report.system?.top = []
         if let volumes = system?.volumes {
             report.system?.volumes = volumes.map { volume in
@@ -297,10 +301,18 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         }
         sessions = try? c.decodeIfPresent([WidgetFeed.Session].self, forKey: .sessions)
         tokens = (try? c.decodeIfPresent(Tokens.self, forKey: .tokens))?.publishable
+        if tokens == nil { usageGap = try? c.decodeIfPresent(UsageGap.self, forKey: .usageGap) }
         meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)
         build = try? c.decodeIfPresent(Build.self, forKey: .build)
         observedAt = try? c.decodeIfPresent(Date.self, forKey: .observedAt)
         phoneDelivery = try? c.decodeIfPresent(PhoneDelivery.self, forKey: .phoneDelivery)
+    }
+
+    /// Missing information in older reports does not establish a sharing preference.
+    func currentUsageGap(at now: Date) -> UsageGap? {
+        guard !offline(at: now), Calendar.current.isDate(written, inSameDayAs: now) else { return nil }
+        if tokens != nil { return currentTokens(at: now) == nil ? .unverified : nil }
+        return usageGap
     }
 
     /// Comparing weekly totals only makes sense for the same seven local calendar days.

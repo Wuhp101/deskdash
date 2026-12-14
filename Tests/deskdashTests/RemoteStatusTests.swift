@@ -1076,3 +1076,40 @@ final class PhoneWidgetPrivacyTests: XCTestCase {
         }
     }
 }
+
+final class UsageGapTests: XCTestCase {
+    func testReportReasonsSurviveRelayAndRespectSharingChoice() throws {
+        let clock = Calendar.current.startOfDay(for: now) + 3600
+        let day = LocalDay.of(clock)
+        let counts = DayTokens(agents: ["codex": TokenCount(input: 9)])
+        let cases: [(TokenHistory?, RemoteStatus.UsageGap?, Int?)] = [
+            (nil, nil, nil),
+            (.init(scanned: clock, observedToday: .init()), .noRecords, nil),
+            (.init(scanned: clock, unreadLogs: 1), .incomplete, nil),
+            (.init(scanned: clock, unreadFolders: 2), .incomplete, nil),
+            (.init(days: [day: counts], scanned: clock, observedToday: .init()), .unverified, nil),
+            (.init(days: [day: counts], scanned: clock, observedToday: counts), nil, 9),
+            (.init(days: [day - 1: counts], scanned: clock, observedToday: .init()), nil, 0)
+        ]
+        var report = RemoteStatus(id: "sample", name: "Example", written: clock)
+        for (index, row) in cases.enumerated() {
+            report.includeUsage(row.0)
+            let bytes = try Config.Share().outgoing(report).encodedReport(delivery: .relayed)
+            let copy = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: bytes)
+            XCTAssertEqual(copy.currentUsageGap(at: clock), row.1, "case \(index)")
+            XCTAssertEqual(copy.currentTokens(at: clock)?.today, row.2, "case \(index)")
+            XCTAssertNil(copy.currentUsageGap(at: clock + 86400))
+            var options = Config.Share()
+            options.usage = false
+            let hidden = try options.outgoing(report).encodedReport(delivery: .direct)
+            let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: hidden) as? [String: Any])
+            XCTAssertNil(fields["usageGap"])
+            XCTAssertNil(fields["tokens"])
+        }
+        for text in ["scanning", "unknown", ""] {
+            let bytes = Data(#"{"name":"Sample","written":1800000000000,"usageGap":"\#(text)"}"#.utf8)
+            let decoded = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: bytes)
+            XCTAssertEqual(decoded.currentUsageGap(at: now), text == "scanning" ? .scanning : nil)
+        }
+    }
+}

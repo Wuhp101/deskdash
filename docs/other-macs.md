@@ -35,6 +35,12 @@ state separately. A reply ending by itself never moves a task into “Done”.
 
 ## Reading usage totals
 
+Open a recent device report on either platform to see its usage status. A sender
+can report a scan in progress, incomplete data, an unverified reading or no recorded
+usage. A missing reason on an older build or a Mac that omits usage appears as
+“Not in report”. An empty log cannot establish zero billable activity. Receivers
+ignore unknown reasons and do not use a reason as a count.
+
 Status publication and token scans run separately. New senders include the scan time.
 After wake the Mac discards in-flight results and starts another scan. When publication
 is due during a scan, the Mac waits up to five seconds, then publishes the other categories

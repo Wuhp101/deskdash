@@ -804,3 +804,8 @@
 "Incomplete scan. Unread folders: %d. Unread logs: %d." = "Incomplete scan. Unread folders: %d. Unread logs: %d.";
 "Settings unavailable" = "Settings unavailable";
 "Check config.json, then reload. Unsaved edits will be discarded." = "Check config.json, then reload. Unsaved edits will be discarded.";
+"No usage recorded" = "No usage recorded";
+"Incomplete usage data" = "Incomplete usage data";
+"Scan in progress" = "Scan in progress";
+"Usage unverified" = "Usage unverified";
+"Not in report" = "Not in report";

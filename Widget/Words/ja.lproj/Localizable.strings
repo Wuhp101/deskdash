@@ -814,3 +814,8 @@
 "Incomplete scan. Unread folders: %d. Unread logs: %d." = "スキャンが完了していません。読み取れないフォルダが %d 件、ログが %d 件あります。";
 "Settings unavailable" = "設定を読み込めないか、保存できません";
 "Check config.json, then reload. Unsaved edits will be discarded." = "config.json を確認してから再読み込みしてください。未保存の変更は破棄されます。";
+"No usage recorded" = "使用記録なし";
+"Incomplete usage data" = "使用量データが不完全です";
+"Scan in progress" = "スキャン中";
+"Usage unverified" = "使用量は未確認です";
+"Not in report" = "報告に含まれていません";

@@ -75,12 +75,8 @@ struct DeviceReport: View {
                                 fact(Words.t("Agents"), value: Words.t("%d waiting", a.waiting) + " · " + Words.t("%d working", a.working))
                             }
                         }.monospacedDigit()
-                        if let tokens = mac.currentTokens(at: now) {
-                            HStack {
-                                Text(Words.t("Tokens today")).foregroundStyle(.secondary)
-                                Spacer()
-                                Text(tokens.today > 0 ? tokens.today.formatted(.number.locale(Words.locale)) : "—").monospacedDigit()
-                            }.font(.callout)
+                        if !mac.offline(at: now) {
+                            fact(Words.t("Tokens today"), value: usageText(mac))
                         }
                         ForEach(Array((mac.models ?? []).prefix(8).enumerated()), id: \.offset) { _, sample in
                             let title = HStack {
@@ -105,6 +101,19 @@ struct DeviceReport: View {
         .background(Color(red: 0.045, green: 0.069, blue: 0.10))
         .fontDesign(.rounded)
         .environment(\.colorScheme, .dark)
+    }
+
+    private func usageText(_ mac: RemoteStatus) -> String {
+        if let tokens = mac.currentTokens(at: now) {
+            return tokens.today > 0 ? tokens.today.formatted(.number.locale(Words.locale)) : Words.t("No usage recorded")
+        }
+        switch mac.currentUsageGap(at: now) {
+        case .incomplete: return Words.t("Incomplete usage data")
+        case .noRecords: return Words.t("No usage recorded")
+        case .scanning: return Words.t("Scan in progress")
+        case .unverified: return Words.t("Usage unverified")
+        case nil: return Words.t("Not in report")
+        }
     }
 
     private func fact(_ title: String, value: String) -> some View {

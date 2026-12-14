@@ -8,7 +8,10 @@ from the code. Each entry names the file and function that does it, so you can c
 ## In short
 
 - **Storage.** The feeder reads local sources. Shared summaries can include device names, system readings,
-  usage and plan limits. The iPhone app uses its private iCloud container. The Mac also supports a folder
+  usage and plan limits. If usage sharing is enabled, a missing count can carry a reason
+  (scanning, incomplete, unverified or no records). Turning off usage sharing omits both the
+  count and the reason from new reports. The iPhone app uses its private iCloud container.
+  The Mac also supports a folder
   you configure, including one synced by another provider. Anyone with access to that folder can read the files.
 - **Network.** The default configuration contains no market symbols, weather location or cover lookups.
   Existing explicit settings survive an upgrade. The table lists optional services used by the widgets and feeder.

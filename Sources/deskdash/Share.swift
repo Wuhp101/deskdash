@@ -7,6 +7,17 @@ import SystemConfiguration
 // `share.folder` set, `SharePublisher` writes this Mac's status there and `ShareReader` reads the others'. Both programs
 // publish (`deskdash widgets` and the dock dashboard); only the widgets' feeder reads, for the Macs page.
 
+extension RemoteStatus {
+    mutating func includeUsage(_ history: TokenHistory?) {
+        tokens = history?.report(at: written)
+        usageGap = nil
+        guard tokens == nil, let history else { return }
+        if history.verified(at: written) { usageGap = .noRecords }
+        else if history.scanWarning != nil { usageGap = .incomplete }
+        else { usageGap = .unverified }
+    }
+}
+
 /// This Mac's id in the shared folder, the status file's name: derived once from the hardware's platform UUID (hashed,
 /// never the serial number or the UUID itself) and kept in `<state>/machine-id`, so renaming the Mac keeps its file.
 enum MachineID {
@@ -126,7 +137,7 @@ extension Config.Share {
         }
         if !activity { result.agents = nil; result.models = nil }
         if !activity || !sessionNames { result.sessions = nil }
-        if !usage { result.tokens = nil }
+        if !usage { result.tokens = nil; result.usageGap = nil }
         let permitted = input.meters?.all.filter { $0.source == nil ? allowances : customMeters } ?? []
         result.meters = permitted.isEmpty ? nil : MeterList(permitted)
         return result.sanitized()
@@ -245,7 +256,7 @@ final class SharePublisher {
             return
         }
         var status = build(now)
-        if usage == .omit { status.tokens = nil }
+        if usage == .omit { status.tokens = nil; status.usageGap = .scanning }
         if reported == nil, folders == lastFolders, now >= writtenAt, let last, last.sameAs(status), now.timeIntervalSince(writtenAt) < max(every, 180) { return }
         var problem: String?
         var wrote = false
@@ -290,13 +301,13 @@ final class SharePublisher {
         let cfg = dash.config.share
         let system = cfg.systemMetrics ? WidgetExporter.system(dash) : nil
         let (counts, sessions) = cfg.activityReport(dash.sessions, complete: dash.activityComplete)
-        let tokens = cfg.usage ? dash.tokens?.report(at: now) : nil
         let builtIn = dash.limits.flatMap { $0.meters(dash.config.limits) }
         let custom = cfg.customMeters ? meterFiles.read(after: Set(builtIn.map(\.id))) : []
         let models = LocalTool.shared(dash.config.agents.localTools, dash.toolReadings, at: now)
-        let status = RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every,
-                                  system: system, battery: battery, agents: counts, models: models, sessions: sessions, tokens: tokens,
+        var status = RemoteStatus(id: MachineID.current(create: keepsID), name: Self.name(cfg), written: now, every: every,
+                                  system: system, battery: battery, agents: counts, models: models, sessions: sessions,
                                   meters: builtIn + custom, build: .current)
+        if cfg.usage { status.includeUsage(dash.tokens) }
         return cfg.outgoing(status)
     }
 
@@ -459,7 +470,7 @@ enum ShareReport {
                 parts.append("memory \(Int((s.memory * 100).rounded()))%")
             }
             if let a = mac.reportedActivity { parts.append("agents: \(a.waiting) need you, \(a.working) working") }
-            if let t = mac.tokens { parts.append("tokens today \(Fmt.tokens(t.today))") }
+            if let t = mac.currentTokens(at: now) { parts.append("tokens today \(Fmt.tokens(t.today))") }
             if let m = mac.meters?.all, !m.isEmpty { parts.append("\(m.count) meter\(m.count == 1 ? "" : "s")") }
             if !shown.contains(mac.id) { parts.append("left out of the widgets (over 30 days)") }
             lines.append("  \(mac.name) [\(mac.id)]: " + parts.joined(separator: ", "))
