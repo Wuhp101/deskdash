@@ -873,7 +873,7 @@ struct StandByView: View {
                             .font(.dash(26, .heavy)).foregroundStyle(Tint.waiting)
                     }.buttonStyle(.plain)
                 } else {
-                    Label(Words.t("%d online", online), systemImage: "desktopcomputer")
+                    Label(Words.t("%d recent reports", online), systemImage: "desktopcomputer")
                         .font(.dash(22, .bold)).foregroundStyle(online > 0 ? Tint.up : Tint.secondary)
                 }
             }

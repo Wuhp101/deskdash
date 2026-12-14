@@ -91,11 +91,15 @@ One widget, **Your Macs**, in every size:
 | Small | how many sessions wait for you and on which Macs, or the first Mac's CPU and memory |
 | Medium | three Macs side by side |
 | Large | four Macs, then the sessions waiting for you, or the tightest plan limit |
-| Lock Screen, circular | the number waiting, or the number of Macs online |
-| Lock Screen, rectangular | three Macs, a line each: CPU, and how many wait there |
-| Lock Screen, inline | one line: Macs online, sessions waiting |
+| Lock Screen, circular | waiting sessions or Macs with recent reports |
+| Lock Screen, rectangular | counts of recent and delayed reports and known waiting sessions |
+| Lock Screen, inline | waiting sessions or Macs with recent reports |
 
-iOS decides when a widget redraws: usually every 15 to 30 minutes, sooner after the app has been open. The app asks
+Lock Screen accessories receive aggregate counts only. They omit device names, task titles,
+usage and plan details. The rectangular view omits zero waiting when activity counts are missing.
+Home Screen and StandBy widgets can show names and are marked privacy sensitive.
+The timeline includes freshness transitions and fallback entries for 30 minutes. These
+re-evaluate the same snapshot without claiming a new sync. iOS decides when a widget redraws: usually every 15 to 30 minutes, sooner after the app has been open. The app asks
 iOS for background time to reread the folder, which iOS gives when it sees fit. For figures by the second, open the
 app.
 

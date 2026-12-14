@@ -21,8 +21,8 @@ struct MacsProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<MacsEntry>) -> Void) {
         let now = Date()
         let snapshot = PhoneShared.current(readFolder: true)
-        // The same numbers, redrawn each 5 minutes so "offline" and "3 min ago" stay true between reads.
-        let entries = (0..<3).map { MacsEntry(date: now + Double($0) * 300, snapshot: snapshot) }
+        let dates = RemoteStatus.phoneTimeline(snapshot?.shown(at: now) ?? [], from: now)
+        let entries = dates.map { MacsEntry(date: $0, snapshot: snapshot) }
         completion(Timeline(entries: entries, policy: .after(now + 15 * 60)))
     }
 }
@@ -38,9 +38,9 @@ struct MacsWidgetView: View {
         Group {
             if let snapshot = entry.snapshot {
                 switch family {
-                case .accessoryCircular: Circular(snapshot: snapshot, now: entry.date)
-                case .accessoryRectangular: Rectangular(snapshot: snapshot, now: entry.date)
-                case .accessoryInline: Inline(snapshot: snapshot, now: entry.date)
+                case .accessoryCircular: Circular(summary: ReportSummary(snapshot.shown(at: entry.date), at: entry.date))
+                case .accessoryRectangular: Rectangular(summary: ReportSummary(snapshot.shown(at: entry.date), at: entry.date))
+                case .accessoryInline: Inline(summary: ReportSummary(snapshot.shown(at: entry.date), at: entry.date))
                 case .systemSmall: Small(snapshot: snapshot, now: entry.date)
                 case .systemMedium: Medium(snapshot: snapshot, now: entry.date)
                 default: Large(snapshot: snapshot, now: entry.date)
@@ -50,6 +50,7 @@ struct MacsWidgetView: View {
             }
         }
         .fontDesign(.rounded)
+        .privacySensitive()
         .widgetURL(destination(family))
         .containerBackground(for: .widget) { Color.black }
     }
@@ -72,7 +73,7 @@ private struct Empty: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: "desktopcomputer").font(.system(size: 26)).foregroundStyle(Tint.secondary)
-                Text(Words.t("Open deskdash to choose the folder the Macs write to."))
+                Text(Words.t("Open deskdash to check iCloud sync."))
                     .font(.dash(13, .semibold)).foregroundStyle(Tint.text)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -203,18 +204,17 @@ private struct Large: View {
 
 // MARK: the Lock Screen
 
-/// The sessions waiting, in a ring; a check when none.
+/// Lock Screen surfaces receive counts only, including when notification previews are allowed.
 private struct Circular: View {
-    let snapshot: PhoneSnapshot
-    let now: Date
+    let summary: ReportSummary
 
     var body: some View {
-        let waiting = snapshot.waiting(at: now)
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Image(systemName: waiting > 0 ? "hand.raised.fill" : "checkmark").font(.system(size: 12, weight: .bold))
-                Text(waiting > 0 ? "\(waiting)" : "\(snapshot.shown(at: now).filter { !$0.offline(at: now) }.count)")
+                Image(systemName: summary.waiting > 0 ? "hand.raised.fill" : "desktopcomputer")
+                    .font(.system(size: 12, weight: .bold))
+                Text("\(summary.waiting > 0 ? summary.waiting : summary.recent)")
                     .font(.dash(20, .heavy))
             }
         }
@@ -222,44 +222,35 @@ private struct Circular: View {
     }
 }
 
-/// Each Mac on a line: name, CPU, waiting.
 private struct Rectangular: View {
-    let snapshot: PhoneSnapshot
-    let now: Date
+    let summary: ReportSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            ForEach(snapshot.shown(at: now).prefix(3), id: \.id) { mac in
-                HStack(spacing: 4) {
-                    Text(mac.name).font(.dash(13, .semibold)).lineLimit(1)
-                    Spacer(minLength: 2)
-                    if mac.offline(at: now) {
-                        Text(Say.stale(mac, at: now)).font(.dash(12, .medium))
-                    } else {
-                        if let w = mac.agents?.waiting, w > 0 {
-                            Image(systemName: "hand.raised.fill").font(.system(size: 10))
-                            Text("\(w)").font(.dash(13, .heavy))
-                        }
-                        Text(Say.percent(mac.system?.cpu ?? 0)).font(.dash(13, .heavy))
-                    }
-                }
+        VStack(alignment: .leading, spacing: 2) {
+            Label(Words.t("%d recent reports", summary.recent), systemImage: "desktopcomputer")
+                .font(.dash(14, .heavy))
+            if summary.stale > 0 {
+                Label(Words.t("%d delayed reports", summary.stale), systemImage: "clock")
+            }
+            if summary.waiting > 0 || (summary.recent > 0 && summary.reportingActivity == summary.recent) {
+                Label(Words.t("%d waiting", summary.waiting), systemImage: "hand.raised.fill")
             }
         }
+        .font(.dash(13, .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
         .widgetAccentable()
     }
 }
 
 private struct Inline: View {
-    let snapshot: PhoneSnapshot
-    let now: Date
+    let summary: ReportSummary
 
     var body: some View {
-        let waiting = snapshot.waiting(at: now)
-        let online = snapshot.shown(at: now).filter { !$0.offline(at: now) }.count
-        if waiting > 0 {
-            Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
+        if summary.waiting > 0 {
+            Label(Words.t("%d waiting", summary.waiting), systemImage: "hand.raised.fill")
         } else {
-            Label(Words.t("%d online", online), systemImage: "desktopcomputer")
+            Label(Words.t("%d recent reports", summary.recent), systemImage: "desktopcomputer")
         }
     }
 }

@@ -554,8 +554,6 @@
 "done" = "done";
 "idle" = "idle";
 "MEM" = "MEM";
-"Open deskdash to choose the folder the Macs write to." = "Open deskdash to choose the folder the Macs write to.";
-"%d online" = "%d online";
 "Your Macs" = "Your Macs";
 "Your Macs' load, battery and the sessions that need you." = "Your Macs' load, battery and the sessions that need you.";
 "Bringing %d files down from iCloud…" = "Bringing %d files down from iCloud…";
@@ -663,3 +661,6 @@
 "Token totals by tool" = "Token totals by tool";
 "Built-in plan limits" = "Built-in plan limits";
 "Custom meter labels and values" = "Custom meter labels and values";
+"Open deskdash to check iCloud sync." = "Open deskdash to check iCloud sync.";
+"%d recent reports" = "%d recent reports";
+"%d delayed reports" = "%d delayed reports";

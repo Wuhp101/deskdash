@@ -203,6 +203,23 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         return result
     }
 
+    /// Request redraws just after each boundary, even if the next iCloud read is deferred.
+    /// Group transitions within the same second and keep the timeline bounded for large fleets.
+    static func phoneTimeline(_ visible: [RemoteStatus], from now: Date) -> [Date] {
+        var dates = Set((0...6).map { now + Double($0) * 300 })
+        for mac in visible where mac.plausible(at: now) {
+            for delay in [0.0, 600.0] {
+                let cutoff = mac.written + mac.offlineAfter + delay
+                guard cutoff >= now, cutoff < now + 1800 else { continue }
+                dates.insert(Date(timeIntervalSince1970: floor(cutoff.timeIntervalSince1970) + 1))
+            }
+        }
+        if dates.count > 32 {
+            return (0...30).map { now + Double($0) * 60 }
+        }
+        return dates.sorted()
+    }
+
     func offline(at now: Date) -> Bool { !plausible(at: now) || now.timeIntervalSince(written) > offlineAfter }
 
     /// Missing a file update cannot establish whether the machine is powered off.
@@ -628,4 +645,22 @@ enum ReportSignal: Equatable {
 extension WidgetFeed.System {
     var reportedMemory: Double? { memoryTotal > 0 ? memory : nil }
     var memorySignal: ReportSignal { reportedMemory == nil ? .unknown : .memory(pressure) }
+}
+
+/// Only aggregated signals reach accessory views. A missing activity field cannot confirm zero tasks.
+struct ReportSummary: Equatable, Sendable {
+    var recent = 0
+    var stale = 0
+    var waiting = 0
+    var reportingActivity = 0
+
+    init(_ visible: [RemoteStatus], at now: Date) {
+        for mac in visible {
+            guard !mac.offline(at: now) else { stale += 1; continue }
+            recent += 1
+            guard let count = mac.agents?.waiting, count >= 0 else { continue }
+            reportingActivity += 1
+            waiting += min(Int.max - waiting, count)
+        }
+    }
 }

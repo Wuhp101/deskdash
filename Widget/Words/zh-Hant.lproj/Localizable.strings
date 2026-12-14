@@ -557,8 +557,6 @@
 "done" = "完成";
 "idle" = "閒置";
 "MEM" = "記憶體";
-"Open deskdash to choose the folder the Macs write to." = "打開 deskdash，選擇 Mac 寫入的資料夾。";
-"%d online" = "%d 台在線";
 "Your Macs" = "我的 Mac";
 "Your Macs' load, battery and the sessions that need you." = "你的 Mac 的負載、電量，以及等你回覆的工作。";
 "Bringing %d files down from iCloud…" = "正在從 iCloud 下載 %d 個檔案…";
@@ -666,3 +664,6 @@
 "Token totals by tool" = "各工具的 Token 統計";
 "Built-in plan limits" = "內建方案額度";
 "Custom meter labels and values" = "自訂用量的名稱與數值";
+"Open deskdash to check iCloud sync." = "打開 deskdash 檢查 iCloud 同步狀態。";
+"%d recent reports" = "%d 台近期有回報";
+"%d delayed reports" = "%d 台回報延遲";

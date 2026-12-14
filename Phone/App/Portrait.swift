@@ -84,7 +84,7 @@ struct PortraitHeading: View {
                 if page == .overview {
                     HStack(spacing: 5) {
                         Circle().fill(online == 0 ? Ink.muted : Ink.mint).frame(width: 7, height: 7)
-                        Text(Words.t("%d online", online))
+                        Text(Words.t("%d recent reports", online))
                     }.foregroundStyle(Ink.muted)
                 } else if page == .agents {
                     Text(Words.t("[portrait] Sessions · %d", snapshot?.sessions(at: now).count ?? 0))

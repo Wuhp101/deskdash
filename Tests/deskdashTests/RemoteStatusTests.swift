@@ -465,3 +465,40 @@ final class RemoteStatusPresenceTests: XCTestCase {
         }
     }
 }
+
+final class ReportSummaryTests: XCTestCase {
+    func testPrivateSummary() {
+        var active = mac("a", "Sample workstation")
+        active.agents = .init(waiting: 3)
+        var delayed = mac("b", age: 86400)
+        delayed.agents = .init(waiting: 9)
+        let hiddenActivity = mac("c")
+        let rows: [([RemoteStatus], [Int])] = [
+            ([], [0, 0, 0, 0]), ([active], [1, 0, 3, 1]), ([hiddenActivity], [1, 0, 0, 0]),
+            ([delayed], [0, 1, 0, 0]), ([active, delayed, hiddenActivity], [2, 1, 3, 1])
+        ]
+        for (reports, expected) in rows {
+            let s = ReportSummary(reports, at: now)
+            XCTAssertEqual([s.recent, s.stale, s.waiting, s.reportingActivity], expected)
+        }
+    }
+}
+
+extension ReportSummaryTests {
+    func testPhoneTimelineAgesWithoutNetwork() {
+        for (age, interval, expiry) in [(10.0, 60.0, 290.0), (250, 300, 170), (300, 60, 0)] {
+            let report = mac("a", age: age, every: interval)
+            let dates = RemoteStatus.phoneTimeline([report, report], from: now)
+            XCTAssertEqual(dates, Array(Set(dates)).sorted())
+            XCTAssertEqual(dates.first, now)
+            XCTAssertEqual(dates.last, now + 1800)
+            XCTAssertTrue(dates.contains(now + expiry + 1))
+            XCTAssertTrue(dates.contains(now + expiry + 601))
+            XCTAssertFalse(report.offline(at: now + expiry))
+            XCTAssertTrue(report.reportDelayed(at: now + expiry + 1))
+            XCTAssertFalse(report.reportDelayed(at: now + expiry + 601))
+        }
+        let many = (0..<100).map { mac(String($0), age: Double($0)) }
+        XCTAssertLessThanOrEqual(RemoteStatus.phoneTimeline(many, from: now).count, 32)
+    }
+}

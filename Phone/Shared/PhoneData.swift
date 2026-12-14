@@ -39,7 +39,7 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
 
     /// Sessions waiting on the person, across the Macs that are online.
     func waiting(at now: Date) -> Int {
-        shown(at: now).filter { !offline($0, at: now) }.reduce(0) { $0 + ($1.agents?.waiting ?? 0) }
+        ReportSummary(shown(at: now), at: now).waiting
     }
 
     /// Every Mac's sessions, with its Mac's name, the ones waiting first, then working, done, idle; newest first.

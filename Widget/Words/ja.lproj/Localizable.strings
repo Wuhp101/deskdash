@@ -564,8 +564,6 @@
 "done" = "完了";
 "idle" = "待機";
 "MEM" = "メモリ";
-"Open deskdash to choose the folder the Macs write to." = "deskdash を開いて、Mac の書き込み先フォルダを選んでください。";
-"%d online" = "%d 台オンライン";
 "Your Macs" = "自分の Mac";
 "Your Macs' load, battery and the sessions that need you." = "Mac の負荷、バッテリー、あなたを待っているセッション。";
 "Bringing %d files down from iCloud…" = "iCloud から %d 個のファイルをダウンロード中…";
@@ -673,3 +671,6 @@
 "Token totals by tool" = "ツール別のトークン集計";
 "Built-in plan limits" = "内蔵のプラン利用枠";
 "Custom meter labels and values" = "カスタムメーターの名前と値";
+"Open deskdash to check iCloud sync." = "deskdash を開いて iCloud の同期状況を確認してください。";
+"%d recent reports" = "%d 台から最近の報告";
+"%d delayed reports" = "%d 台の報告が遅延";
