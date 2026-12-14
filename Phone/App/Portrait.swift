@@ -52,7 +52,8 @@ struct PortraitHeading: View {
         let online = snapshot.map { data in data.shown(at: now).filter { !data.offline($0, at: now) }.count } ?? 0
         let waiting: Int = {
             if case .mac(let id) = page {
-                return snapshot?.macs.first { $0.id == id }?.agents?.waiting ?? 0
+                guard let mac = snapshot?.macs.first(where: { $0.id == id }), !mac.offline(at: now) else { return 0 }
+                return mac.reportedActivity?.waiting ?? 0
             }
             return snapshot?.waiting(at: now) ?? 0
         }()
@@ -134,8 +135,8 @@ private struct PortraitDevice: View {
 
     var body: some View {
         let tone = offline ? Ink.muted : Ink.mint
-        let waiting = mac.agents?.waiting ?? 0
-        let working = mac.agents?.working ?? 0
+        let waiting = mac.reportedActivity?.waiting ?? 0
+        let working = mac.reportedActivity?.working ?? 0
         VStack(alignment: .leading, spacing: roomy ? 19 : 13) {
             HStack(spacing: 11) {
                 ReportMark(mac, at: now).icon(24).foregroundStyle(tone)

@@ -116,12 +116,36 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            waiting = (try? c.decodeIfPresent(Int.self, forKey: .waiting)) ?? 0
-            working = (try? c.decodeIfPresent(Int.self, forKey: .working)) ?? 0
-            other = (try? c.decodeIfPresent(Int.self, forKey: .other)) ?? 0
-            done = (try? c.decodeIfPresent(Int.self, forKey: .done)) ?? 0
-            idle = (try? c.decodeIfPresent(Int.self, forKey: .idle)) ?? 0
+            waiting = try c.decodeIfPresent(Int.self, forKey: .waiting) ?? 0
+            working = try c.decodeIfPresent(Int.self, forKey: .working) ?? 0
+            other = try c.decodeIfPresent(Int.self, forKey: .other) ?? 0
+            done = try c.decodeIfPresent(Int.self, forKey: .done) ?? 0
+            idle = try c.decodeIfPresent(Int.self, forKey: .idle) ?? 0
         }
+    }
+
+    /// Counts are the complete report. Older senders may only provide individual sessions.
+    var reportedActivity: Agents? {
+        if let agents {
+            var remaining = Int.max
+            for count in [agents.waiting, agents.working, agents.done, agents.idle, agents.other] {
+                guard count >= 0, count <= remaining else { return nil }
+                remaining -= count
+            }
+            return agents
+        }
+        guard let sessions, !sessions.isEmpty else { return nil }
+        var a = Agents()
+        for session in sessions {
+            switch session.state {
+            case "waiting": a.waiting += 1
+            case "working": a.working += 1
+            case "done": a.done += 1
+            case "idle": a.idle += 1
+            default: a.other += 1
+            }
+        }
+        return a
     }
 
     struct Tokens: Codable, Equatable, Sendable {
@@ -708,7 +732,7 @@ struct ReportSummary: Equatable, Sendable {
         for mac in visible {
             guard !mac.offline(at: now) else { stale += 1; continue }
             recent += 1
-            guard let count = mac.agents?.waiting, count >= 0 else { continue }
+            guard let count = mac.reportedActivity?.waiting, count >= 0 else { continue }
             reportingActivity += 1
             waiting += min(Int.max - waiting, count)
         }
@@ -774,14 +798,24 @@ struct ReportedWork {
     static func rows(_ visible: [RemoteStatus], at now: Date) -> [Self] {
         var rows: [Self] = []
         for mac in visible where !mac.offline(at: now) {
-            if let details = mac.sessions, !details.isEmpty {
-                rows += details.map {
-                    Self(mac: mac.name, state: $0.state, count: 1, detail: $0, reported: mac.written)
+            guard let a = mac.reportedActivity else { continue }
+            let details = Dictionary(grouping: mac.sessions ?? []) { session in
+                ["waiting", "working", "done", "idle"].contains(session.state) ? session.state : "unknown"
+            }
+            for (state, count) in [("waiting", a.waiting), ("working", a.working), ("done", a.done),
+                                   ("unknown", a.other), ("idle", a.idle)] where count > 0 {
+                let candidates = details[state] ?? []
+                // Never pick arbitrary titles when the details contradict the total.
+                var missing = count
+                if candidates.count <= count {
+                    for var session in candidates where session.since <= mac.written {
+                        if !WidgetFeed.Session.states.contains(session.state) { session.state = "unknown" }
+                        rows.append(Self(mac: mac.name, state: session.state, count: 1, detail: session, reported: mac.written))
+                        missing -= 1
+                    }
                 }
-            } else if let a = mac.agents {
-                for (state, count) in [("waiting", a.waiting), ("working", a.working), ("done", a.done),
-                                       ("unknown", a.other), ("idle", a.idle)] where count > 0 {
-                    rows.append(Self(mac: mac.name, state: state, count: count, detail: nil, reported: mac.written))
+                if missing > 0 {
+                    rows.append(Self(mac: mac.name, state: state, count: missing, detail: nil, reported: mac.written))
                 }
             }
         }
@@ -816,8 +850,8 @@ struct WaitingTracker {
         seen = seen.filter { now.timeIntervalSince($0.value.written) < RemoteStatus.forgetAfter }
         var increased = false
         for mac in visible where !mac.offline(at: now) {
-            let starts = mac.sessions?.filter { $0.state == "waiting" }.map(\.since)
-            guard let count = mac.agents?.waiting ?? starts?.count, count >= 0 else { continue }
+            let starts = mac.sessions?.filter { $0.state == "waiting" && $0.since <= mac.written }.map(\.since)
+            guard let count = mac.reportedActivity?.waiting, count >= 0 else { continue }
             let before = seen[mac.id]
             if let before, before.written >= mac.written { continue }
             let dates = starts.flatMap { $0.count == count ? Set($0) : nil }

@@ -760,3 +760,33 @@ extension ReportSummaryTests {
         XCTAssertNil(sample.currentTokens(at: now))
     }
 }
+
+extension ReportSummaryTests {
+    func testConsistentActivityEvidence() {
+        let cases: [(RemoteStatus.Agents?, [String], Int, Int, Int)] = [
+            (nil, ["waiting", "working"], 1, 2, 2),
+            (.init(waiting: 3, working: 2), ["waiting"], 3, 5, 1),
+            (.init(waiting: 1), ["waiting", "waiting"], 1, 1, 0),
+            (.init(working: 1), ["waiting"], 0, 1, 0),
+            (.init(waiting: -1), ["waiting"], 0, 0, 0),
+            (.init(waiting: Int.max, done: 1), [], 0, 0, 0),
+            (nil, ["unexpected", "failed"], 0, 2, 2),
+        ]
+        for (counts, states, waiting, total, named) in cases {
+            var sample = mac("a")
+            sample.agents = counts
+            sample.sessions = states.map {
+                .init(kind: "codex", name: "Sample", project: "", state: $0, since: now - 10)
+            }
+            let rows = ReportedWork.rows([sample], at: now)
+            XCTAssertEqual(ReportSummary([sample], at: now).waiting, waiting)
+            XCTAssertEqual(ReportedWork.total(rows.filter { $0.state == "waiting" }), waiting)
+            XCTAssertEqual(ReportedWork.total(rows), total)
+            XCTAssertEqual(rows.compactMap(\.detail).count, named)
+            XCTAssertFalse(rows.contains { $0.state == "unexpected" })
+            var tracker = WaitingTracker()
+            XCTAssertFalse(tracker.observe([], at: now))
+            XCTAssertEqual(tracker.observe([sample], at: now), waiting > 0)
+        }
+    }
+}

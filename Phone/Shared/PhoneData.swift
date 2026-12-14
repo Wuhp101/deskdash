@@ -31,7 +31,7 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
             .sorted { a, b in
                 let (ao, bo) = (offline(a, at: now), offline(b, at: now))
                 if ao != bo { return !ao }
-                let (aw, bw) = (a.agents?.waiting ?? 0, b.agents?.waiting ?? 0)
+                let (aw, bw) = (a.reportedActivity?.waiting ?? 0, b.reportedActivity?.waiting ?? 0)
                 if aw != bw { return aw > bw }
                 return a.name.localizedStandardCompare(b.name) == .orderedAscending
             }

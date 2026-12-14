@@ -71,7 +71,7 @@ struct DeviceReport: View {
                             if let battery = mac.battery {
                                 fact(Words.t("Battery"), value: (battery.onPower ? "⚡︎ " : "") + percent(battery.level))
                             }
-                            if let a = mac.agents, !mac.offline(at: now) {
+                            if let a = mac.reportedActivity, !mac.offline(at: now) {
                                 fact(Words.t("Agents"), value: Words.t("%d waiting", a.waiting) + " · " + Words.t("%d working", a.working))
                             }
                         }.monospacedDigit()

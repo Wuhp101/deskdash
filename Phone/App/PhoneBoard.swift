@@ -119,7 +119,7 @@ struct PhoneBoardPage: View {
             return "↓ " + Say.bytes(down) + "/s"
         case .tokens: return mac.currentTokens(at: now).flatMap { $0.today > 0 ? Say.tokens($0.today) : nil }
         case .agents:
-            guard let agents = mac.agents else { return nil }
+            guard let agents = mac.reportedActivity else { return nil }
             return Words.t("%d waiting", agents.waiting) + "\n" + Words.t("%d working", agents.working)
         case .models:
             let values = (mac.models ?? []).filter { $0.current(now) }.prefix(8)

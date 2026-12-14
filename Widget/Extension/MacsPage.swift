@@ -346,12 +346,12 @@ struct MacAgents: View {
     var seen = true
 
     var body: some View {
-        let a = mac.agents ?? .init()
+        let a = mac.reportedActivity ?? .init()
         HStack(spacing: compact ? 7 : 10) {
             if mac.offline(at: now) {
                 // Its last counts are not news: when it was heard from, where nothing else says so.
                 if seen, !compact { LastSeen(mac: mac, now: now, size: size) }
-            } else if mac.agents == nil {
+            } else if mac.reportedActivity == nil {
                 if !compact { Text(Words.t("Activity unavailable")).foregroundStyle(Palette.secondary) }
             } else if a.waiting == 0 && a.working == 0 {
                 if !compact {
@@ -434,8 +434,8 @@ struct RemoteWaiting: View {
     var size: CGFloat = 15
 
     static func macs(_ feed: WidgetFeed, at now: Date) -> [RemoteStatus] {
-        (feed.remotes ?? []).filter { !$0.offline(at: now) && ($0.agents?.waiting ?? 0) > 0 }
-            .sorted { ($0.agents?.waiting ?? 0, $1.name) > ($1.agents?.waiting ?? 0, $0.name) }
+        (feed.remotes ?? []).filter { !$0.offline(at: now) && ($0.reportedActivity?.waiting ?? 0) > 0 }
+            .sorted { ($0.reportedActivity?.waiting ?? 0, $1.name) > ($1.reportedActivity?.waiting ?? 0, $0.name) }
     }
 
     var body: some View {
@@ -447,7 +447,7 @@ struct RemoteWaiting: View {
                         RoundedRectangle(cornerRadius: 2).fill(Palette.waiting).frame(width: 4, height: size + 2)
                             .alignmentGuide(.firstTextBaseline) { $0.height * 0.8 }
                         Text(mac.name).font(.dash(size, .semibold)).foregroundStyle(Palette.text)
-                        Text("\(mac.agents?.waiting ?? 0)").font(.dash(size)).foregroundStyle(Palette.text)
+                        Text("\(mac.reportedActivity?.waiting ?? 0)").font(.dash(size)).foregroundStyle(Palette.text)
                         Text(Words.t("need you")).font(.dash(size * 0.8, .heavy)).foregroundStyle(Palette.waiting)
                     }
                     .lineLimit(1)

@@ -436,7 +436,7 @@ enum ShareReport {
                 if let t = s.temperature { parts.append("\(Int(t.rounded()))°C") }
                 parts.append("memory \(Int((s.memory * 100).rounded()))%")
             }
-            if let a = mac.agents { parts.append("agents: \(a.waiting) need you, \(a.working) working") }
+            if let a = mac.reportedActivity { parts.append("agents: \(a.waiting) need you, \(a.working) working") }
             if let t = mac.tokens { parts.append("tokens today \(Fmt.tokens(t.today))") }
             if let m = mac.meters?.all, !m.isEmpty { parts.append("\(m.count) meter\(m.count == 1 ? "" : "s")") }
             if !shown.contains(mac.id) { parts.append("left out of the widgets (over 30 days)") }

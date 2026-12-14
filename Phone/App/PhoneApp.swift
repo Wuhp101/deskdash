@@ -231,7 +231,7 @@ final class PhoneModel: ObservableObject {
     /// comes or goes, or a session starts or stops waiting, and at most once a minute otherwise.
     private var lastWidgetReload = Date.distantPast
     private func reloadWidgets(_ s: PhoneSnapshot) {
-        let presence = s.shown(at: now).map { "\($0.id) \(s.offline($0, at: now)) \($0.agents?.waiting ?? 0)" }
+        let presence = s.shown(at: now).map { "\($0.id) \(s.offline($0, at: now)) \($0.reportedActivity?.waiting ?? 0)" }
         if presence != lastWidgetPresence || now.timeIntervalSince(lastWidgetReload) > 60 {
             lastWidgetPresence = presence
             lastWidgetReload = now
@@ -608,7 +608,7 @@ struct MacPage: View {
                 let used = disk.total > 0 ? 1 - disk.free / disk.total : 0
                 fact("internaldrive", Words.t("%@ free", Say.bytes(disk.free)), Tint.load(used))
             }
-            if let a = mac.agents {
+            if let a = mac.reportedActivity {
                 fact("gearshape.2.fill", Words.t("%d working", a.working), a.working > 0 ? Tint.working : Tint.secondary)
                 if a.waiting > 0 { fact("hand.raised.fill", Words.t("%d waiting", a.waiting), Tint.waiting) }
             }
@@ -985,7 +985,7 @@ struct MacList: View {
                     Text(SettingsView.ago(mac.written, now: now)).font(.dash(11)).foregroundStyle(Ink.muted)
                 }
             }
-            if let w = mac.agents?.waiting, w > 0, !offline { WaitingBadge(count: w) }
+            if let w = mac.reportedActivity?.waiting, w > 0, !offline { WaitingBadge(count: w) }
             Spacer(minLength: 6)
             if offline {
                 Text("\(Say.stale(mac, at: now)) · \(Say.ago(mac.written, now: now))").font(.dash(15, .medium))

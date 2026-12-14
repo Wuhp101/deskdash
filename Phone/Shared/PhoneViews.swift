@@ -165,7 +165,7 @@ struct MacCard: View {
             HStack {
                 MacTitle(mac: mac, now: now, size: 17 * s)
                 Spacer(minLength: 4)
-                if let waiting = mac.agents?.waiting, waiting > 0, !offline {
+                if let waiting = mac.reportedActivity?.waiting, waiting > 0, !offline {
                     WaitingBadge(count: waiting, size: 13 * s)
                 }
             }
@@ -210,7 +210,7 @@ struct MacCard: View {
                 chip(b.onPower && b.level >= 0.995 ? nil : Say.percent(b.level), b.onPower ? "battery.100.bolt" : "battery.50")
                     .foregroundStyle(b.level < 0.2 && !b.onPower ? Tint.down : Tint.secondary)
             }
-            if let working = mac.agents?.working, working > 0 {
+            if let working = mac.reportedActivity?.working, working > 0 {
                 chip("\(working)", "gearshape.2.fill").foregroundStyle(Tint.working)
             }
         }

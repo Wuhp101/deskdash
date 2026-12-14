@@ -94,7 +94,7 @@ private struct Small: View {
                 Text("\(waiting)").font(.dash(54, .heavy)).foregroundStyle(Tint.waiting)
                 Text(Words.t("need you")).font(.dash(15, .heavy)).foregroundStyle(Tint.waiting)
                 Spacer(minLength: 0)
-                ForEach(macs.filter { !$0.offline(at: now) && ($0.agents?.waiting ?? 0) > 0 }.prefix(2), id: \.id) { mac in
+                ForEach(macs.filter { !$0.offline(at: now) && ($0.reportedActivity?.waiting ?? 0) > 0 }.prefix(2), id: \.id) { mac in
                     MacTitle(mac: mac, now: now, size: 13)
                 }
             } else if let mac = macs.first {
@@ -140,7 +140,7 @@ private struct Column: View {
                 Spacer(minLength: 0)
                 row("CPU", s.cpu, ReportSignal.load(s.cpu).tint)
                 row(Words.t("MEM"), s.reportedMemory, s.memorySignal.tint)
-                if let waiting = mac.agents?.waiting, waiting > 0 {
+                if let waiting = mac.reportedActivity?.waiting, waiting > 0 {
                     Text(Words.t("%d waiting", waiting)).font(.dash(12, .heavy)).foregroundStyle(Tint.waiting).lineLimit(1)
                 } else if let b = mac.battery {
                     Label(Say.percent(b.level), systemImage: b.onPower ? "battery.100.bolt" : "battery.50")
