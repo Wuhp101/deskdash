@@ -229,6 +229,31 @@ extension PhoneSettingsTests {
         XCTAssertEqual(reset.editing(by: "Phone") { $0.seconds = 15 }, reset)
     }
 
+    func testSettingsWaitForCurrentCloudCopy() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = PhoneSettings.url(in: folder)
+        let placeholder = url.deletingLastPathComponent().appendingPathComponent("." + url.lastPathComponent + ".icloud")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let base = PhoneSettings()
+        let local = base.editing(by: "Mac") { $0.turns = false }
+        let remote = base.editing(by: "Phone") { $0.hidden = ["studio"] }
+        try Data().write(to: placeholder)
+        XCTAssertThrowsError(try local.write(to: folder))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        try FileManager.default.moveItem(at: placeholder, to: folder.appendingPathComponent("resolved"))
+        try base.write(to: folder)
+        let before = try Data(contentsOf: url)
+        for state in [URLUbiquitousItemDownloadingStatus.downloaded, .notDownloaded] {
+            XCTAssertThrowsError(try local.write(to: folder, status: { _, _ in state }))
+            XCTAssertEqual(try Data(contentsOf: url), before)
+        }
+        try remote.write(to: folder)
+        let saved = try local.write(to: folder, status: { _, _ in .current })
+        XCTAssertFalse(saved.turns)
+        XCTAssertEqual(saved.hidden, ["studio"])
+        XCTAssertEqual(PhoneSettings.read(from: folder), saved)
+    }
+
     func testQueuedWritesMergeRegardlessOfDeliveryOrder() throws {
         var base = PhoneSettings()
         base.changed = Date(timeIntervalSince1970: 1_800_000_000)

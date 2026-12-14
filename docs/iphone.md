@@ -138,6 +138,10 @@ card only after a valid reading falls on the safe side of the threshold. Missing
 keeps the card visible. Disabling the threshold also shows the card. These options sync per
 card independently of order and participate in board undo.
 
+When the shared settings file is a placeholder or iCloud reports a pending download,
+the writer requests the current copy and defers the save. On retry it reads the file
+again under write coordination before merging.
+
 When devices edit the board offline, each card kind has its own inclusion revision.
 Reordering cards on one device cannot undo another device's addition or removal.
 The newest order applies to the cards still present. Concurrent additions missing from

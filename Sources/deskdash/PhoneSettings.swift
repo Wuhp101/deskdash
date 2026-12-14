@@ -144,7 +144,9 @@ struct PhoneSettings: Codable, Equatable, Sendable {
     /// Run on a background queue. Read again under the write coordination so an earlier queued
     /// edit cannot replace a later one. Preserve malformed or unavailable files for recovery.
     @discardableResult
-    func write(to folder: URL) throws -> Self {
+    func write(to folder: URL, status: RemoteFolder.DownloadStatus = { _, values in
+        values?.ubiquitousItemDownloadingStatus
+    }) throws -> Self {
         let url = Self.url(in: folder)
         let fm = FileManager.default
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -153,6 +155,22 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         var outcome: Result<Self, Error>?
         NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: [], error: &coordination) { at in
             outcome = Result {
+                // A readable local copy may still predate a remote edit. Check inside
+                // coordination, even if the caller already waited for iCloud.
+                var probe = at
+                probe.removeAllCachedResourceValues()
+                let placeholder = at.deletingLastPathComponent().appendingPathComponent("." + at.lastPathComponent + ".icloud")
+                if fm.fileExists(atPath: placeholder.path) {
+                    try? fm.startDownloadingUbiquitousItem(at: at)
+                    throw CocoaError(.fileReadUnknown)
+                }
+                if fm.fileExists(atPath: at.path) {
+                    let values = try probe.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
+                    if let state = status(probe, values), state != .current {
+                        try? fm.startDownloadingUbiquitousItem(at: at)
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                }
                 let (encoder, decoder) = Self.coder()
                 let current: Self?
                 do {
