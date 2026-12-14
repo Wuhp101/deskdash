@@ -61,9 +61,19 @@ enum DeskDash {
                 setvbuf(stdout, nil, _IOLBF, 0)  // a line at a time, even into a pipe
                 let loaded = ConfigStore(path: options.configPath).load()
                 if let error = loaded.error { fputs("\(error)\n", stderr) }
+                if options.auditDay != nil {
+                    guard loaded.error == nil else { exit(1) }
+                    if let path = options.configPath,
+                       !FileManager.default.fileExists(atPath: (path as NSString).expandingTildeInPath) {
+                        fputs("No audit performed. The specified configuration is missing.\n", stderr)
+                        exit(1)
+                    }
+                }
                 let cfg = (loaded.config ?? Config()).tokens
                 _ = Task {
-                    if options.watch {
+                    if let day = options.auditDay {
+                        print(await TokenScanner.audit(cfg, day: day))
+                    } else if options.watch {
                         await TokensService.watch(cfg)
                     } else {
                         print(await TokensService.report(cfg))
@@ -153,6 +163,7 @@ struct Options: Sendable {
     var noAgents = false
     var save = false
     var watch = false
+    var auditDay: Int?
     var tryVirtual = false
     var outDir = "snapshots"
     /// `meters --dir`: a meters folder other than ~/.local/state/deskdash/meters/, to try files out.
@@ -190,10 +201,10 @@ struct Options: Sendable {
           changing the main display, to check that this macOS supports display.virtualMain.
       deskdash music [--config FILE]
           Print what Music and Spotify on this Mac announce, as they announce it, and each cover found.
-      deskdash tokens [--config FILE] [--watch]
+      deskdash tokens [--config FILE] [--watch | --audit-day YYYY-MM-DD]
           Print the tokens Claude Code and Codex used on this Mac, each day, as the tokens page counts them. --watch
           prints today's count instead, each time it changes (checked every 10 s, as the page does while it shows);
-          Control-C stops.
+          Control-C stops. --audit-day compares retained counts with readable logs for one local day.
       deskdash limits [--config FILE]
           Print the 5-hour and weekly limits of Claude Code's and Codex's plans as the limits page reads them: how
           much is left, when each resets, and when it runs out at the pace so far.
@@ -270,7 +281,12 @@ struct Options: Sendable {
             case "--demo": o.demo = true
             case "--no-agents" where o.command == .snapshot: o.noAgents = true
             case "--save" where o.command == .config: o.save = true
-            case "--watch" where o.command == .tokens: o.watch = true
+            case "--watch" where o.command == .tokens && o.auditDay == nil: o.watch = true
+            case "--audit-day" where o.command == .tokens && !o.watch && o.auditDay == nil:
+                guard let key = rest.popFirst(), let day = LocalDay.day(key: key) else {
+                    throw OptionError("--audit-day needs a valid YYYY-MM-DD date")
+                }
+                o.auditDay = day
             case "--dir" where o.command == .meters:
                 guard let v = rest.popFirst() else { throw OptionError("--dir needs a directory") }
                 o.metersDir = v

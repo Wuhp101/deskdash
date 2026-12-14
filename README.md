@@ -249,7 +249,16 @@ deskdash reads the logs the agents already keep, and only the token counts in th
 - **Days** are this Mac's calendar days.
 - **History**: Claude Code deletes transcripts after 30 days (`cleanupPeriodDays` in its settings), so deskdash keeps each day's totals in `~/.local/state/deskdash/tokens.json`. All time, and the heatmap, start with whatever logs are on the Mac when you first run it, and fill in from there.
 - **Cost**: the first read of the logs takes a fraction of a second (450 MB, three months of heavy use, in half a second). After that deskdash reads only what was added: every 10 s while the tokens page shows, and every 5 minutes otherwise. Between those 5-minute passes it looks only at new sessions and ones written in the last day, about 1 ms even with thousands of logs, so a session resumed after a longer break is counted within 5 minutes.
-- The formats are the agents' own and undocumented. If an update changes them, the count stops growing rather than going wrong. `deskdash tokens --watch` prints today's count each time it grows.
+- Agent log formats can change. Incomplete, duplicated or unsupported records may affect counts. `deskdash tokens --watch` prints today's count each time it grows.
+
+Use `deskdash tokens --audit-day 2026-02-03` to compare one local calendar day. The report
+lists each tool's new input, cache reads, output and total from readable logs, retained history
+and the merged view. A signed difference subtracts history from logs. Missing evidence is
+marked unavailable. Rotated logs, a disabled source or an older overcount can each make the
+history larger. A positive difference can reflect a pending history save. This command leaves
+history unchanged. Before comparing with provider reports, match the time zone, account set
+and tool scope. The local report can include multiple accounts and excludes activity on other
+machines. It cannot verify billing or account-wide usage.
 
 In `config.json`, `tokens.claude`, `tokens.codex`, `tokens.gemini` and `tokens.muse` point elsewhere (`""` leaves an agent out), and `tokens.history` moves the history file.
 

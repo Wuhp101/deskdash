@@ -188,3 +188,41 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testAuditArguments() throws {
+        let option = try Options.parse(["tokens", "--audit-day", "2024-02-29"])
+        XCTAssertEqual(option.auditDay, LocalDay.day(key: "2024-02-29"))
+        for args in [["tokens", "--audit-day"], ["tokens", "--audit-day", "2023-02-29"],
+                     ["tokens", "--watch", "--audit-day", "2024-02-29"],
+                     ["tokens", "--audit-day", "2024-02-29", "--watch"],
+                     ["limits", "--audit-day", "2024-02-29"]] {
+            XCTAssertThrowsError(try Options.parse(args))
+        }
+    }
+
+    func testReadOnlyAudit() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let archive = root.appendingPathComponent("archived_sessions")
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        let time = "2026-02-03T04:00:00Z"
+        let day = LocalDay.of(Date(timeIntervalSince1970: Double(try XCTUnwrap(LocalDay.seconds(iso: time)))))
+        let key = LocalDay.key(day)
+        let file = root.appendingPathComponent("history.json")
+        let saved = #"{"days":{"\#(key)":{"codex":{"input":8,"cached":8,"output":10},"claude":{"input":3}}}}"#
+        try saved.write(to: file, atomically: true, encoding: .utf8)
+        let row = #"{"timestamp":"\#(time)","type":"token_usage_record","payload":{"response_id":"private-example","usage":{"input_tokens":10,"cached_input_tokens":7,"output_tokens":4,"reasoning_output_tokens":2}}}"#
+        try (row + "\n").write(to: archive.appendingPathComponent("rollout-demo.jsonl"), atomically: true, encoding: .utf8)
+        let cfg = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: file.path)
+        let report = await TokenScanner.audit(cfg, day: day)
+        for line in ["codex  logs  3  7  4  14", "codex  history  8  8  10  26", "codex  merged  8  8  10  26",
+                     "codex  logs-minus-history  -5  -1  -6  -12", "claude  logs  unavailable"] {
+            XCTAssertTrue(report.contains(line), line)
+        }
+        XCTAssertFalse(report.contains(root.path))
+        XCTAssertFalse(report.contains("private-example"))
+        let none = await TokenScanner.audit(cfg, day: day + 1)
+        XCTAssertTrue(none.contains("No usage evidence"))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), saved)
+    }
+}

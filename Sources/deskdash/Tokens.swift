@@ -363,6 +363,43 @@ actor TokenScanner {
         return TokenHistory(days: merged)
     }
 
+    /// Compare the same local day before merging in historical maxima. Never rewrite history,
+    /// emit paths or transcript content, or equate absent evidence with measured zero.
+    static func audit(_ config: Config.Tokens, day: Int) async -> String {
+        var logsOnly = config
+        logsOnly.history = ""
+        let observed = await TokenScanner(logsOnly).refresh(save: false).on(day)
+        var retained = DayTokens()
+        var lines = ["Local day \(LocalDay.key(day)) (\(TimeZone.current.identifier))",
+                     "source  evidence  new-input  cache-read  output  total"]
+        if !config.history.isEmpty {
+            let saved = load(Paths.resolve(config.history))
+            if saved.damaged { lines.append("History incomplete. Check the original file.") }
+            if let counts = saved.days[day] { retained = counts }
+        }
+        let displayed = DayTokens.fuller(retained, observed)
+        for agent in TokenAgent.allCases {
+            let key = agent.rawValue
+            let a = observed.agents[key]
+            let b = retained.agents[key]
+            guard a != nil || b != nil else { continue }
+            for (label, count) in [("logs", a), ("history", b), ("merged", displayed.agents[key])] {
+                if let count {
+                    lines.append("\(key)  \(label)  \(count.input)  \(count.cached)  \(count.output)  \(count.total)")
+                } else {
+                    lines.append("\(key)  \(label)  unavailable")
+                }
+            }
+            if let a, let b, a != b {
+                lines.append("\(key)  logs-minus-history  \(a.input - b.input)  \(a.cached - b.cached)  "
+                             + "\(a.output - b.output)  \(a.total - b.total)")
+            }
+        }
+        if observed.agents.isEmpty { lines.append("No usage evidence in readable logs.") }
+        lines.append("Local records only. Compare the same accounts and time window before interpreting differences.")
+        return lines.joined(separator: "\n")
+    }
+
     // MARK: finding the logs
 
     /// The logs to read, and every log seen. A thorough pass, every 5 minutes, lists every folder and looks at every
