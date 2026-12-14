@@ -430,3 +430,38 @@ extension UpdatesTests {
         }
     }
 }
+
+extension UpdatesTests {
+    func testChannelTargetMatchesUpdaterAndRejectsLinkedIndexes() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let folder = UpdateReceipt.channel(home: root.path)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let index = folder.appendingPathComponent("latest.json")
+        XCTAssertNil(UpdateReceipt.target(home: root.path))
+        let hash = String(repeating: "a", count: 64)
+        let good = #"{"build":20261212073000,"sha256":"\#(hash)"}"#
+        for (input, valid) in [(good, true), ("{}", false),
+                               (good.replacingOccurrences(of: "20261212073000", with: "0"), false),
+                               (good.replacingOccurrences(of: hash, with: hash.uppercased()), false),
+                               (good.replacingOccurrences(of: hash, with: "abc"), false),
+                               (good + String(repeating: " ", count: 4096 - good.utf8.count), false)] {
+            let data = Data(input.utf8)
+            try data.write(to: index, options: .atomic)
+            let observed = UpdateReceipt.target(home: root.path)
+            XCTAssertEqual(observed, valid ? 20261212073000 : nil)
+            XCTAssertEqual(observed, (try? Release.parse(data)).map { Int64($0.build) })
+        }
+        let outside = root.appendingPathComponent("outside")
+        try Data(good.utf8).write(to: index, options: .atomic)
+        try fm.moveItem(at: index, to: outside)
+        try fm.createSymbolicLink(at: index, withDestinationURL: outside)
+        XCTAssertNil(UpdateReceipt.target(home: root.path))
+        let other = root.appendingPathComponent("other")
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data(good.utf8).write(to: other.appendingPathComponent("latest.json"))
+        try fm.moveItem(at: folder, to: root.appendingPathComponent("original"))
+        try fm.createSymbolicLink(at: folder, withDestinationURL: other)
+        XCTAssertNil(UpdateReceipt.target(home: root.path))
+    }
+}

@@ -9,6 +9,7 @@ import SwiftUI
 /// The folder as last read: the other Macs, this Mac's own file, what is still coming from iCloud, what cannot be read.
 final class MacsFinder: ObservableObject {
     @Published var scan = RemoteFolder.Scan()
+    @Published var targetBuild: Int64?
     @Published var receipts: [String: UpdateReceipt] = [:]
     @Published var own: RemoteStatus?
     @Published var error: String?
@@ -24,7 +25,7 @@ final class MacsFinder: ObservableObject {
         let token = UUID()
         request = token
         if folderFor != folder {
-            (scan, own, receipts, read) = (RemoteFolder.Scan(), nil, [:], nil)
+            (scan, own, receipts, targetBuild, read) = (RemoteFolder.Scan(), nil, [:], nil, nil)
         }
         folderFor = folder
         guard !folder.isEmpty else {
@@ -33,14 +34,14 @@ final class MacsFinder: ObservableObject {
             return
         }
         DispatchQueue.global(qos: .utility).async {
-            let (scan, own, updates) = Self.look(folder, ownID: RemoteFolder.ownID())
+            let (scan, own, updates, target) = Self.look(folder, ownID: RemoteFolder.ownID())
             DispatchQueue.main.async {
                 guard self.request == token, self.folderFor == folder else { return }
                 self.request = nil
                 let now = Date()
                 var fresh = scan
                 fresh.macs = scan.reconciled(with: self.scan.macs, at: now)
-                (self.scan, self.own, self.receipts, self.read) = (fresh, own, updates, now)
+                (self.scan, self.own, self.receipts, self.targetBuild, self.read) = (fresh, own, updates, target, now)
             }
         }
     }
@@ -49,11 +50,11 @@ final class MacsFinder: ObservableObject {
     func loadNow(_ folder: String) {
         request = nil
         folderFor = folder
-        (scan, own, receipts) = Self.look(folder, ownID: ownID)
+        (scan, own, receipts, targetBuild) = Self.look(folder, ownID: ownID)
         read = Date()
     }
 
-    private static func look(_ folder: String, ownID: String?) -> (RemoteFolder.Scan, RemoteStatus?, [String: UpdateReceipt]) {
+    private static func look(_ folder: String, ownID: String?) -> (RemoteFolder.Scan, RemoteStatus?, [String: UpdateReceipt], Int64?) {
         let url = URL(fileURLWithPath: RemoteFolder.expand(folder), isDirectory: true)
         let scan = RemoteFolder.scan(url, ownID: ownID)
         let own = ownID.flatMap { id -> RemoteStatus? in
@@ -67,7 +68,7 @@ final class MacsFinder: ObservableObject {
         for id in scan.macs.map(\.id) + [ownID].compactMap({ $0 }) {
             updates[id] = UpdateReceipt.read(home: WidgetFeed.home, id: id)
         }
-        return (scan, own, updates)
+        return (scan, own, updates, UpdateReceipt.target(home: WidgetFeed.home))
     }
 }
 
@@ -161,6 +162,10 @@ struct MacsTab: View {
         } else if finder.read != nil, !scan.listed {
             Note(t("The folder cannot be read: it is not there, or macOS has not let this app read it yet."))
         } else {
+            if let target = finder.targetBuild {
+                LabeledContent(Words.t("Private channel build"), value: String(target))
+                    .monospacedDigit()
+            }
             if let own = finder.own {
                 row(own, now: now, label: t("This Mac") + " · " + own.name)
             }
@@ -197,10 +202,20 @@ struct MacsTab: View {
                 Text(Self.buildText(mac.build))
                     .font(.caption)
                     .foregroundStyle(behind ? warning : Color.secondary)
+                if let target = finder.targetBuild, !offline {
+                    if let release = mac.build?.release, release > 0 {
+                        Text(release == target ? Words.t("Matches channel build") : Words.t("Different build · %@", String(release)))
+                            .font(.caption).foregroundStyle(release == target ? Color.secondary : warning)
+                    } else {
+                        Text(Words.t("Running version unconfirmed")).font(.caption).foregroundStyle(warning)
+                    }
+                }
                 if let receipt = finder.receipts[mac.id] {
                     Text(Self.updateText(receipt, mac: mac, now: now))
                         .font(.caption)
                         .foregroundStyle(mac.confirms(receipt, at: now) ? Color.secondary : warning)
+                } else if finder.targetBuild != nil {
+                    Text(Words.t("No update receipt")).font(.caption).foregroundStyle(.secondary)
                 }
             }
         } label: {

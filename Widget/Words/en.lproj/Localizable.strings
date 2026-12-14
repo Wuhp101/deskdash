@@ -809,3 +809,8 @@
 "Scan in progress" = "Scan in progress";
 "Usage unverified" = "Usage unverified";
 "Not in report" = "Not in report";
+"Private channel build" = "Private channel build";
+"Matches channel build" = "Matches channel build";
+"Different build · %@" = "Different build · %@";
+"Running version unconfirmed" = "Running version unconfirmed";
+"No update receipt" = "No update receipt";

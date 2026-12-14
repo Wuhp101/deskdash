@@ -819,3 +819,8 @@
 "Scan in progress" = "スキャン中";
 "Usage unverified" = "使用量は未確認です";
 "Not in report" = "報告に含まれていません";
+"Private channel build" = "非公開チャネルのビルド";
+"Matches channel build" = "チャネルと一致";
+"Different build · %@" = "異なるビルド · %@";
+"Running version unconfirmed" = "実行中のバージョンは未確認";
+"No update receipt" = "更新レシートなし";

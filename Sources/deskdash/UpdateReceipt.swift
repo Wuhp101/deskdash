@@ -42,17 +42,43 @@ struct UpdateReceipt: Codable, Equatable, Sendable {
         return body(dir)
     }
 
+    private static func readRegular(_ dir: Int32, _ name: String) -> Data? {
+        let fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 4096,
+              let data = try? handle.read(upToCount: 4097), data.count <= 4096,
+              data.count == info.st_size else { return nil }
+        return data
+    }
+
+    /// Display only. The updater independently verifies the downloaded image and publisher.
+    static func target(home: String) -> Int64? {
+        struct Index: Decodable { let build: Int64; let sha256: String }
+        let folder = channel(home: home)
+        let dir = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard dir >= 0 else { return nil }
+        defer { close(dir) }
+        let url = folder.appendingPathComponent("latest.json")
+        var info = stat()
+        guard fstatat(dir, "latest.json", &info, AT_SYMLINK_NOFOLLOW) == 0,
+              info.st_mode & S_IFMT == S_IFREG,
+              let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
+              values.ubiquitousItemDownloadingStatus.map({ $0 == .current }) ?? true,
+              let data = readRegular(dir, "latest.json"), data.count < 4096,
+              let index = try? JSONDecoder().decode(Index.self, from: data),
+              (1...99_999_999_999_999).contains(index.build), index.sha256.utf8.count == 64,
+              index.sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
+        else { return nil }
+        return index.build
+    }
+
     static func read(home: String, id: String, now: Date = Date()) -> Self? {
         guard let name = file(home: home, id: id)?.lastPathComponent else { return nil }
         return withFolder(home: home, create: false) { dir in
-            let fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-            guard fd >= 0 else { return nil }
-            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-            defer { try? handle.close() }
-            var info = stat()
-            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 4096,
-                  let data = try? handle.read(upToCount: 4097), data.count <= 4096,
-                  data.count == info.st_size,
+            guard let data = readRegular(dir, name),
                   let receipt = try? JSONDecoder().decode(Self.self, from: data), receipt.valid(at: now) else { return nil }
             return receipt
         }

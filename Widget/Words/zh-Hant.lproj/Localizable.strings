@@ -812,3 +812,8 @@
 "Scan in progress" = "掃描中";
 "Usage unverified" = "用量尚未核實";
 "Not in report" = "回報未提供";
+"Private channel build" = "私人通道版本";
+"Matches channel build" = "與通道版本相符";
+"Different build · %@" = "版本不同 · %@";
+"Running version unconfirmed" = "執行版本尚未確認";
+"No update receipt" = "尚無更新收據";
