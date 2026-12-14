@@ -123,7 +123,10 @@ final class WidgetFeeder {
         let loaded = store.load()
         if let error = loaded.error { log(error) }
         guard let config = loaded.config, config != dash.config else { return }
+        let previous = dash.config
         dash.config = config
+        if previous.agents != config.agents { agents.reconfigure(from: previous.agents) }
+        share.configurationChanged(from: previous)
         apply()
         log("config reloaded")
     }

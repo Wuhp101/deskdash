@@ -186,10 +186,19 @@ runs. Removing or pausing the source stops checks. Each Mac has its own list of 
   [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) requires
   metrics and reports the requests_processing gauge from /metrics. Requests may include preprocessing.
 - Custom JSON sources expose /deskdash/status and return e.g. `{"timestamp":1700000000,"generating":2}`.
-  Supply the Unix time in seconds of the actual measurement and an integer count of current generations.
-  Future timestamps and observations more than 90 seconds old are rejected. Polling can miss short jobs.
+  Supply the Unix time in seconds of the actual measurement and at least one integer count.
+  Use `available` for available models, `loaded` for loaded models, `processing` for active requests
+  and `generating` for active generations. Omit unknown counts. Zero means an observed zero.
+  The monitor rejects future timestamps, samples older than 90 seconds and conflicting or older
+  observations while a more recent sample is current. Polling can miss short jobs.
 - Source settings stay on the Mac. Only provider type, sample time and counts can leave the Mac,
   and only if both source sharing and activity sharing are enabled for a configured report destination.
   Model identifiers and raw responses are discarded. The local widget feed includes port, source ID,
   last valid counts and error category. Failed checks cannot refresh an old sample or share it as new.
   These counts never contribute to agent totals, token totals or billing.
+- Each count has its own sharing switch. Existing JSON sources that previously shared generation
+  counts do not start sharing the new fields. After a field edit, older releases receive the
+  legacy switch as off. When a shared local source is active, the Mac checks for report changes
+  every minute even in power-saving mode. iCloud delivery can take longer. Pausing a source or
+  revoking an individual field triggers a new report on the next eligible check. Disabling all
+  publishing stops writes and does not erase previously delivered files.

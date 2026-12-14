@@ -87,3 +87,117 @@ final class LocalToolsTests: XCTestCase {
         XCTAssertNil(shared())
     }
 }
+
+extension LocalToolsTests {
+    func testPartialAndInvalidCustomSamples() throws {
+        let tool = LocalTool(.custom)
+        for (json, expected) in [
+            (#"{"timestamp":999,"available":3,"loaded":0}"#, true),
+            (#"{"timestamp":999,"processing":0}"#, true),
+            (#"{"timestamp":999,"processing":1,"generating":0}"#, true),
+            (#"{"timestamp":999,"available":1,"loaded":2}"#, false),
+            (#"{"timestamp":999,"processing":-1,"generating":1}"#, false),
+            (#"{"timestamp":999,"loaded":1000001}"#, false),
+            (#"{"timestamp":999,"processing":1.5}"#, false),
+            (#"{"timestamp":999}"#, false)
+        ] {
+            let sample = try? tool.parse(Data(json.utf8), now: now)
+            XCTAssertEqual(sample != nil, expected, json)
+            if !json.contains("generating") { XCTAssertNil(sample?.generating) }
+        }
+    }
+
+    func testConsentIsPerCountAndCompatibleWithOlderTools() throws {
+        var tool = LocalTool(.custom)
+        tool.enabled = true
+        tool.share = true
+        let raw = #"{"timestamp":999,"available":3,"loaded":2,"processing":1,"generating":0}"#
+        let sample = try tool.parse(Data(raw.utf8), now: now)
+        let reading = LocalTool.Reading(id: tool.id, provider: tool.provider, port: tool.port, sample: sample)
+        let initial = tool.probeConfiguration
+        let old = try XCTUnwrap(LocalTool.shared([tool], [reading], at: now)?.first)
+        XCTAssertEqual(old, ModelSample(provider: .custom, sampled: now - 1, generating: 0))
+        for mask in 0..<16 {
+            for (i, field) in LocalTool.Count.allCases.enumerated() {
+                tool[sharing: field] = mask & (1 << i) != 0
+            }
+            let restored = try JSONDecoder().decode(LocalTool.self, from: JSONEncoder().encode(tool))
+            XCTAssertFalse(restored.share)
+            XCTAssertEqual(initial, restored.probeConfiguration)
+            let row = LocalTool.shared([restored], [reading], at: now)?.first
+            XCTAssertEqual(row == nil, mask == 0)
+            XCTAssertEqual(row?.available, mask & 1 == 0 ? nil : 3)
+            XCTAssertEqual(row?.loaded, mask & 2 == 0 ? nil : 2)
+            XCTAssertEqual(row?.processing, mask & 4 == 0 ? nil : 1)
+            XCTAssertEqual(row?.generating, mask & 8 == 0 ? nil : 0)
+        }
+        var missing = reading
+        missing.sample = ModelSample(provider: .custom, sampled: now, loaded: 1)
+        tool.sharedCounts = ["processing"]
+        XCTAssertNil(LocalTool.shared([tool], [missing], at: now))
+        missing.sample = ModelSample(provider: .llama, sampled: now, processing: 1)
+        XCTAssertNil(LocalTool.shared([tool], [missing], at: now))
+    }
+
+    func testLivePublicationOnlyWithActiveConsent() {
+        for (enabled, share, activity, interval) in [
+            (true, true, true, 60.0), (false, true, true, 300.0),
+            (true, false, true, 300.0), (true, true, false, 300.0)
+        ] {
+            var tool = LocalTool(.studio)
+            tool.enabled = enabled
+            tool[sharing: .loaded] = share
+            var config = Config()
+            config.share.activity = activity
+            config.agents.localTools = [tool]
+            XCTAssertEqual(PublicationSchedule.interval(slow: true, config: config), interval)
+            XCTAssertEqual(PublicationSchedule.interval(slow: false, config: config), 60)
+            config.share.publish = false
+            XCTAssertEqual(PublicationSchedule.interval(slow: true, config: config), 300)
+        }
+    }
+}
+
+extension LocalToolsTests {
+    func testCustomSourceReplaysRespectSourceTime() throws {
+        let source = LocalTool(.custom)
+        let previous = ModelSample(provider: .custom, sampled: now - 5, generating: 2)
+        for (stamp, count, accepted) in [(994, 2, false), (994, 0, false), (995, 1, false),
+                                          (995, 2, true), (996, 0, true), (1001, 1, false)] {
+            let raw = #"{"timestamp":\#(stamp),"generating":\#(count)}"#
+            let sample = try? source.parse(Data(raw.utf8), now: now, previous: previous)
+            XCTAssertEqual(sample != nil, accepted, raw)
+            if accepted { XCTAssertEqual(sample?.sampled, Date(timeIntervalSince1970: Double(stamp))) }
+        }
+        let future = ModelSample(provider: .custom, sampled: now + 300, generating: 1)
+        let current = try source.parse(Data(#"{"timestamp":999,"generating":0}"#.utf8), now: now, previous: future)
+        XCTAssertEqual(current.generating, 0)
+    }
+}
+
+extension LocalToolsTests {
+    func testReportingChangesBypassTheSlowInterval() {
+        var tool = LocalTool(.studio)
+        tool.enabled = true
+        tool[sharing: .loaded] = true
+        var base = Config()
+        base.agents.localTools = [tool]
+        let edits: [(Bool, (inout Config) -> Void)] = [
+            (false, { $0.agents.localTools[0].alias = "Sample" }),
+            (false, { $0.agents.localTools.append(LocalTool(.custom)) }),
+            (true, { $0.agents.localTools[0].enabled = false }),
+            (true, { $0.agents.localTools[0][sharing: .loaded] = false }),
+            (true, { $0.agents.localTools.removeAll() }),
+            (true, { $0.share.activity = false }),
+            (true, { $0.tokens.codex = "" }),
+            (true, { $0.limits.claudeAccount = 2 }),
+            (true, { $0.share.sessionNames = true })
+        ]
+        for (expected, edit) in edits {
+            var next = base
+            edit(&next)
+            XCTAssertEqual(PublicationSchedule.needsRefresh(from: base, to: next), expected)
+            XCTAssertEqual(PublicationSchedule.needsRefresh(from: next, to: base), expected)
+        }
+    }
+}

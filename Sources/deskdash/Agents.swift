@@ -127,8 +127,17 @@ final class AgentsService {
         }
     }
 
+    func reconfigure(from previous: Config.Agents) {
+        let current = dash.config.agents
+        if previous.claude != current.claude || previous.codex != current.codex ||
+           previous.otherHooks != current.otherHooks || previous.stateDir != current.stateDir {
+            scan(alerts: false)
+        }
+        monitorTools()
+    }
+
     private func monitorTools() {
-        let sources = dash.config.agents.localTools.prefix(8).filter(\.enabled)
+        let sources = dash.config.agents.localTools.prefix(8).filter(\.enabled).map(\.probeConfiguration)
         guard sources != tools else { return }
         tools = sources
         probing?.cancel()

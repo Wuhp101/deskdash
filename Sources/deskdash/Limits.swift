@@ -220,9 +220,10 @@ final class LimitsService {
     }
 
     func tick() {
-        guard let reader, !reading, Date().timeIntervalSince(readAt) >= 5 else { return }
+        let now = Date()
+        guard let reader, !reading, now < readAt || now.timeIntervalSince(readAt) >= 5 else { return }
         reading = true
-        readAt = Date()
+        readAt = now
         Task(priority: .utility) {
             let found = await reader.read()
             reading = false

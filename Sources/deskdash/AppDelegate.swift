@@ -135,7 +135,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             if let error = loaded.error { log(error) }
         }
         guard let config = loaded.config, config != dash.config else { return }
+        let previous = dash.config
         dash.config = config
+        if previous.agents != config.agents { agents.reconfigure(from: previous.agents) }
+        share.configurationChanged(from: previous)
         applyConfig()
         log("config reloaded")
     }
@@ -417,7 +420,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// Applies a change from Settings at once; writes config.json once the edits pause.
     private func commitSettings(_ config: Config) {
         guard config != dash.config else { return }
+        let previous = dash.config
         dash.config = config
+        if previous.agents != config.agents { agents.reconfigure(from: previous.agents) }
+        share.configurationChanged(from: previous)
         applyConfig()
         saveTask?.cancel()
         saveTask = Task { [store] in

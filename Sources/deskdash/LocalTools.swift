@@ -50,6 +50,47 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
     var alias = ""
     var enabled = false
     var share = false
+    // Keep the legacy all-or-nothing switch off after a field edit, including on downgrade.
+    var sharedCounts: [String]?
+
+    enum Count: String, CaseIterable {
+        case available, loaded, processing, generating
+    }
+
+    var capabilities: [Count] {
+        switch provider {
+        case .ollama: [.loaded]
+        case .studio: [.available, .loaded]
+        case .llama: [.processing]
+        case .custom: Count.allCases
+        }
+    }
+
+    subscript(sharing field: Count) -> Bool {
+        get {
+            guard capabilities.contains(field) else { return false }
+            if let sharedCounts { return sharedCounts.contains(field.rawValue) }
+            return share && (provider != .custom || field == .generating)
+        }
+        set {
+            guard capabilities.contains(field) else { return }
+            sharedCounts = capabilities.filter { $0 == field ? newValue : self[sharing: $0] }.map(\.rawValue)
+            share = false
+        }
+    }
+
+    var publishesCounts: Bool {
+        enabled && url != nil && capabilities.contains { self[sharing: $0] }
+    }
+
+    /// Renaming a source or changing its sharing rules must not cause another request.
+    var probeConfiguration: Self {
+        var result = self
+        result.alias = ""
+        result.share = false
+        result.sharedCounts = nil
+        return result
+    }
 
     init(_ provider: ModelProvider) {
         self.provider = provider
@@ -87,15 +128,21 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
 
     static func shared(_ sources: [Self], _ readings: [Reading], at now: Date) -> [ModelSample]? {
         let samples = sources.prefix(8).compactMap { source -> ModelSample? in
-            guard source.enabled, source.share,
+            guard source.publishesCounts,
                   let reading = readings.first(where: { $0.matches(source) }),
-                  reading.failure == nil, let sample = reading.sample, sample.current(now) else { return nil }
+                  reading.failure == nil, var sample = reading.sample,
+                  sample.provider == source.provider, sample.current(now) else { return nil }
+            if !source[sharing: .available] { sample.available = nil }
+            if !source[sharing: .loaded] { sample.loaded = nil }
+            if !source[sharing: .processing] { sample.processing = nil }
+            if !source[sharing: .generating] { sample.generating = nil }
+            guard [sample.available, sample.loaded, sample.processing, sample.generating].contains(where: { $0 != nil }) else { return nil }
             return sample
         }
         return samples.isEmpty ? nil : samples
     }
 
-    func parse(_ data: Data, now: Date) throws -> ModelSample {
+    func parse(_ data: Data, now: Date, previous: ModelSample? = nil) throws -> ModelSample {
         guard data.count <= 524288 else { throw Failure.invalid }
         let decoder = JSONDecoder()
         switch provider {
@@ -130,13 +177,19 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
         case .custom:
             struct Payload: Decodable {
                 let timestamp: Double
-                let generating: Int
+                let available, loaded, processing, generating: Int?
             }
             let result = try decoder.decode(Payload.self, from: data)
-            guard (0...1_000_000).contains(result.generating) else { throw Failure.invalid }
+            let counts = [result.available, result.loaded, result.processing, result.generating].compactMap { $0 }
+            guard !counts.isEmpty, counts.allSatisfy({ (0...1_000_000).contains($0) }) else { throw Failure.invalid }
+            if let available = result.available, let loaded = result.loaded, loaded > available { throw Failure.invalid }
             let sample = ModelSample(provider: provider, sampled: Date(timeIntervalSince1970: result.timestamp),
-                                     generating: result.generating)
+                                     available: result.available, loaded: result.loaded,
+                                     processing: result.processing, generating: result.generating)
             guard sample.current(now) else { throw Failure.expired }
+            // The source clock is authoritative. A repeated observation cannot change its values.
+            if let previous, previous.provider == provider, previous.current(now),
+               sample.sampled <= previous.sampled, sample != previous { throw Failure.expired }
             return sample
         }
     }
@@ -162,7 +215,7 @@ struct LocalTool: Codable, Identifiable, Equatable, Sendable {
                 guard data.count < 524288 else { throw Failure.invalid }
                 data.append(byte)
             }
-            do { result.sample = try parse(data, now: Date()) }
+            do { result.sample = try parse(data, now: Date(), previous: result.sample) }
             catch let error as Failure { throw error }
             catch { throw Failure.invalid }
         } catch let error as Failure { result.failure = error }

@@ -64,6 +64,26 @@ struct PublicationSchedule {
         return (0..<5).contains(now.timeIntervalSince(started)) ? .waiting : .omit
     }
 
+    static func interval(slow: Bool, config: Config) -> TimeInterval {
+        let live = config.share.publish && config.share.activity &&
+            config.agents.localTools.prefix(8).contains(where: \.publishesCounts)
+        return slow && !live ? 300 : 60
+    }
+
+    static func needsRefresh(from old: Config, to current: Config) -> Bool {
+        if old.share != current.share || old.limits != current.limits || old.tokens != current.tokens { return true }
+        func reporting(_ agents: Config.Agents) -> Config.Agents {
+            var copy = agents
+            copy.localTools = agents.localTools.prefix(8).filter(\.publishesCounts).map { tool in
+                var clean = tool
+                clean.alias = ""
+                return clean
+            }
+            return copy
+        }
+        return reporting(old.agents) != reporting(current.agents)
+    }
+
     private var checked: Date?
     private var retry = false
 
@@ -113,7 +133,7 @@ enum ShareDiagnostics {
 
 /// Writes this Mac's `RemoteStatus` into `share.folder`: atomically, only when something changed (or when the last
 /// write is three minutes old, so the others do not take this Mac for offline), and at most once a minute, or once in
-/// five minutes while `slow` (on battery, or nobody looking: the feeder keeps publishing then, since a Mac nobody looks
+/// five minutes while `slow` without shared live model counts (on battery, or nobody looking: the feeder keeps publishing then, since a Mac nobody looks
 /// at is the one watched from afar). Off while `share.folder` is "" or `share.publish` is false. It never creates the
 /// shared folder: a folder that is not there is logged once, and tried again each time. It also writes into the deskdash
 /// iPhone app's own iCloud folder whenever this Mac has it (`RemoteFolder.phoneFolder`), `share.folder` or not, so an
@@ -128,7 +148,7 @@ final class SharePublisher {
     private var lastFolders = [URL]()
     private var reported: String?
     private let started = Date()
-    /// On battery, or nobody looking: every 5 minutes instead of every minute.
+    /// Prefer five minutes on battery or when away unless sharing short-lived model samples.
     var slow = false
     /// A laptop's battery, from WidgetFeeder.
     var battery: WidgetFeed.Battery?
@@ -139,7 +159,11 @@ final class SharePublisher {
         self.dash = dash
     }
 
-    var every: TimeInterval { slow ? 300 : 60 }
+    var every: TimeInterval { PublicationSchedule.interval(slow: slow, config: dash.config) }
+
+    func configurationChanged(from old: Config) {
+        if PublicationSchedule.needsRefresh(from: old, to: dash.config) { resume() }
+    }
     /// Whether there is somewhere to write: `share.folder`, or the iPhone app's folder (a directory listing: not every second).
     var enabled: Bool { dash.config.share.publish && !targets(phone: RemoteFolder.phoneFolder).isEmpty }
 

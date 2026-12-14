@@ -707,11 +707,9 @@
 "Test connection" = "接続テスト";
 "Remove source" = "ソースを削除";
 "Last sample %@" = "前回の取得 %@";
-"Share provider, counts and sample time" = "ツール名、件数、取得時刻を共有";
 "Reports loaded models only" = "読み込み済みのモデル数のみ";
 "Reports available and loaded models" = "利用可能なモデル数と読み込み済みのモデル数";
 "Reports requests in progress when metrics are enabled" = "メトリクス有効時に処理中のリクエスト数を取得";
-"Expects generating and timestamp (Unix seconds)" = "generating と timestamp（Unix 秒）が必要です";
 
 /* Board editing */
 "Undo board edit" = "編集を取り消す";
@@ -762,3 +760,9 @@
 "Full width" = "横幅いっぱい";
 "Hide when within limits" = "しきい値に達するまで非表示";
 "All hidden cards are within limits" = "すべてのカードがしきい値の範囲内です";
+"Shared counts include provider and sample time" = "共有する件数にはツールの種類と取得時刻を含みます";
+"Requires a Unix timestamp and at least one count" = "Unix タイムスタンプと少なくとも1つの件数が必要です";
+"Share available model count" = "使用可能なモデル数を共有";
+"Share loaded model count" = "読み込み済みのモデル数を共有";
+"Share active request count" = "処理中のリクエスト数を共有";
+"Share generation count" = "生成中のタスク数を共有";

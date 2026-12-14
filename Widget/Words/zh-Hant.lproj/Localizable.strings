@@ -700,11 +700,9 @@
 "Test connection" = "測試連線";
 "Remove source" = "移除來源";
 "Last sample %@" = "上次取樣 %@";
-"Share provider, counts and sample time" = "分享工具名稱、數量與取樣時間";
 "Reports loaded models only" = "只回報已載入的模型數";
 "Reports available and loaded models" = "回報可用和已載入的模型數";
 "Reports requests in progress when metrics are enabled" = "啟用 metrics 後可取得處理中的請求數";
-"Expects generating and timestamp (Unix seconds)" = "需要 generating 和 timestamp（Unix 秒數）";
 
 /* Board editing */
 "Undo board edit" = "復原編輯";
@@ -755,3 +753,9 @@
 "Full width" = "佔滿整列";
 "Hide when within limits" = "未達提醒門檻時隱藏";
 "All hidden cards are within limits" = "所有卡片都未達提醒門檻";
+"Shared counts include provider and sample time" = "分享數量時會附上工具類型和取樣時間";
+"Requires a Unix timestamp and at least one count" = "需要 Unix 時間戳記與至少一項數量";
+"Share available model count" = "分享可用模型數";
+"Share loaded model count" = "分享已載入模型數";
+"Share active request count" = "分享處理中的請求數";
+"Share generation count" = "分享正在生成的工作數";

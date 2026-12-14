@@ -697,11 +697,9 @@
 "Test connection" = "Test connection";
 "Remove source" = "Remove source";
 "Last sample %@" = "Last sample %@";
-"Share provider, counts and sample time" = "Share provider, counts and sample time";
 "Reports loaded models only" = "Reports loaded models only";
 "Reports available and loaded models" = "Reports available and loaded models";
 "Reports requests in progress when metrics are enabled" = "Reports requests in progress when metrics are enabled";
-"Expects generating and timestamp (Unix seconds)" = "Expects generating and timestamp (Unix seconds)";
 
 /* Board editing */
 "Undo board edit" = "Undo board edit";
@@ -752,3 +750,9 @@
 "Full width" = "Full width";
 "Hide when within limits" = "Hide when within limits";
 "All hidden cards are within limits" = "All hidden cards are within limits";
+"Shared counts include provider and sample time" = "Shared counts include provider and sample time";
+"Requires a Unix timestamp and at least one count" = "Requires a Unix timestamp and at least one count";
+"Share available model count" = "Share available model count";
+"Share loaded model count" = "Share loaded model count";
+"Share active request count" = "Share active request count";
+"Share generation count" = "Share generation count";

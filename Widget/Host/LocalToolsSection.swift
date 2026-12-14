@@ -58,11 +58,12 @@ private final class ProbeState: ObservableObject {
         result = nil
     }
 
-    func check(_ source: LocalTool) {
+    func check(_ source: LocalTool, previous: LocalTool.Reading?) {
+        let baseline = result ?? previous
         reset()
         busy = true
         task = Task {
-            let reading = await source.probe()
+            let reading = await source.probe(previous: baseline)
             guard !Task.isCancelled else { return }
             result = reading
             busy = false
@@ -89,7 +90,7 @@ private struct LocalToolRow: View {
             Text(verbatim: "127.0.0.1:\(source.port)\(source.provider.path)").font(.caption.monospaced())
             Text(source.provider.capability).font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button(Words.t("Test connection")) { probe.check(source) }
+                Button(Words.t("Test connection")) { probe.check(source, previous: reading) }
                     .disabled(probe.busy || source.url == nil)
                 if probe.busy { ProgressView().controlSize(.small) }
                 Spacer()
@@ -109,7 +110,10 @@ private struct LocalToolRow: View {
                     }
                 }
             }
-            Toggle(Words.t("Share provider, counts and sample time"), isOn: $source.share)
+            Text(Words.t("Shared counts include provider and sample time")).font(.caption).foregroundStyle(.secondary)
+            ForEach(source.capabilities, id: \.self) { field in
+                Toggle(field.title, isOn: $source[sharing: field])
+            }
         }
         .onChange(of: source) { _, _ in probe.reset() }
         .onChange(of: reading) { _, _ in if !probe.busy { probe.reset() } }
@@ -124,7 +128,18 @@ private extension ModelProvider {
         case .ollama: Words.t("Reports loaded models only")
         case .studio: Words.t("Reports available and loaded models")
         case .llama: Words.t("Reports requests in progress when metrics are enabled")
-        case .custom: Words.t("Expects generating and timestamp (Unix seconds)")
+        case .custom: Words.t("Requires a Unix timestamp and at least one count")
+        }
+    }
+}
+
+private extension LocalTool.Count {
+    var title: String {
+        switch self {
+        case .available: Words.t("Share available model count")
+        case .loaded: Words.t("Share loaded model count")
+        case .processing: Words.t("Share active request count")
+        case .generating: Words.t("Share generation count")
         }
     }
 }
