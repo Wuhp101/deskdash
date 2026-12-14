@@ -617,7 +617,7 @@ enum RemoteFolder {
                 copied.append(mac.id)
             } catch {
                 prepareForRetry(url)
-                NSLog("deskdash: relay write failed (\((error as NSError).domain) \((error as NSError).code)); retrying next pass")
+                NSLog("deskdash: relay write failed code=\((error as NSError).code); retrying next pass")
             }
         }
         return copied

@@ -598,3 +598,48 @@ extension ReportSummaryTests {
         }
     }
 }
+
+extension RemoteFolderTests {
+    func testAutomaticDiagnosticsExcludeNamesPathsAndErrorText() {
+        let pass = RemoteFolder.Scan(macs: [mac("private-id", "private-name")],
+                                     downloading: ["private-download"], problems: ["private-file": "private-path"],
+                                     listed: true)
+        XCTAssertEqual(ShareDiagnostics.scan(pass), "share: reports=1 pending=1 errors=1")
+        XCTAssertEqual(ShareDiagnostics.scan(.init()), "share: folder unavailable")
+        let failure = NSError(domain: "private-domain", code: 77, userInfo: [NSLocalizedDescriptionKey: "private-cause"])
+        for (phone, expected) in [(true, "phone"), (false, "shared")] {
+            XCTAssertEqual(ShareDiagnostics.failedWrite(failure, phone: phone), "share: \(expected) write failed code=77")
+        }
+    }
+}
+
+extension RemoteFolderTests {
+    @MainActor
+    func testFolderSwitchDropsPreviousAndInFlightRead() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let a = root.appendingPathComponent("one")
+        let b = root.appendingPathComponent("two")
+        for (folder, id) in [(a, "first"), (b, "second")] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let report = RemoteStatus(id: id, name: "Example", written: Date())
+            try report.encodedReport(delivery: .direct).write(to: folder.appendingPathComponent(id + ".json"))
+        }
+        let dash = Dashboard(config: Config())
+        let reader = ShareReader(dash: dash, ownID: { _ in "own" })
+        dash.config.share.folder = a.path
+        await withCheckedContinuation { done in reader.refresh { done.resume() } }
+        XCTAssertEqual(reader.macs.map(\.id), ["first"])
+        var published: [[String]] = []
+        reader.changed = { published.append($0.map(\.id)) }
+        await withCheckedContinuation { done in
+            reader.refresh { done.resume() }
+            // The scan finishes on this actor after the folder choice changes.
+            dash.config.share.folder = b.path
+        }
+        XCTAssertEqual(published, [[], ["second"]])
+        dash.config.share.folder = root.appendingPathComponent("not-yet-downloaded").path
+        await withCheckedContinuation { done in reader.refresh { done.resume() } }
+        XCTAssertTrue(reader.macs.isEmpty)
+    }
+}

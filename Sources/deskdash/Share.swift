@@ -89,6 +89,20 @@ extension Config.Share {
     }
 }
 
+/// Background diagnostics never interpolate file paths, device labels or error descriptions.
+/// The explicit local troubleshooting command can still identify the affected status file.
+enum ShareDiagnostics {
+    static func scan(_ pass: RemoteFolder.Scan) -> String {
+        guard pass.listed else { return "share: folder unavailable" }
+        return "share: reports=\(pass.macs.count) pending=\(pass.downloading.count) errors=\(pass.problems.count)"
+    }
+
+    static func failedWrite(_ error: Error, phone: Bool) -> String {
+        let target = phone ? "phone" : "shared"
+        return "share: \(target) write failed code=\((error as NSError).code)"
+    }
+}
+
 /// Writes this Mac's `RemoteStatus` into `share.folder`: atomically, only when something changed (or when the last
 /// write is three minutes old, so the others do not take this Mac for offline), and at most once a minute, or once in
 /// five minutes while `slow` (on battery, or nobody looking: the feeder keeps publishing then, since a Mac nobody looks
@@ -182,7 +196,7 @@ final class SharePublisher {
         for folder in folders {
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir), isDir.boolValue else {
-                problem = "share: \(folder.path) is not there: not publishing there (create it, or choose another in deskdash Widgets → Macs)"
+                problem = "share: publication folder unavailable"
                 continue
             }
             let url = folder.appendingPathComponent(RemoteFolder.fileName(status.id))
@@ -192,8 +206,7 @@ final class SharePublisher {
                 wrote = true
             } catch {
                 RemoteFolder.prepareForRetry(url)
-                let failure = error as NSError
-                problem = "share: could not write \(url.path): \(failure.localizedDescription) (\(failure.domain) \(failure.code))"
+                problem = ShareDiagnostics.failedWrite(error, phone: folder.standardizedFileURL == phone?.standardizedFileURL)
             }
         }
         if wrote && problem == nil {
@@ -205,7 +218,7 @@ final class SharePublisher {
             schedule.record(at: now, retry: true)
             once(problem)
         } else {
-            if reported != nil { log("share: publishing to \(folders.map(\.path).joined(separator: ", ")) again") }
+            if reported != nil { log("share: publishing resumed targets=\(folders.count)") }
             reported = nil
         }
     }
@@ -272,21 +285,21 @@ final class ShareReader {
     private var reading = false
     private var readAt = Date.distantPast
     private var folderFor = ""
-    private var reported: [String: String] = [:]
-    private var unlisted: String?
+    private var lastDiagnostic: String?
     private var unlistedSince: Date?
-    private var waiting: [String] = []
-    private var seen: [String]?
     /// Called on the main actor after each pass.
     var changed: (([RemoteStatus]) -> Void)?
 
-    init(dash: Dashboard) {
+    private let ownID: (Bool) -> String
+
+    init(dash: Dashboard, ownID: @escaping (Bool) -> String = MachineID.current) {
         self.dash = dash
+        self.ownID = ownID
     }
 
     /// Called once a second; reads every minute.
     func tick(_ now: Date = Date()) {
-        guard !reading, now.timeIntervalSince(readAt) >= 60 || folderFor != dash.config.share.folder else { return }
+        guard !reading, now < readAt || now.timeIntervalSince(readAt) >= 60 || folderFor != dash.config.share.folder else { return }
         refresh()
     }
 
@@ -297,7 +310,12 @@ final class ShareReader {
         let setting = dash.config.share.folder
         let folder = RemoteFolder.shared(setting)  // the iPhone app's folder while the setting is ""
         readAt = Date()
-        folderFor = setting
+        if folderFor != setting {
+            folderFor = setting
+            lastDiagnostic = nil
+            unlistedSince = nil
+            if !macs.isEmpty { macs = []; changed?(macs) }
+        }
         guard !folder.isEmpty else {
             if !macs.isEmpty { macs = []; changed?(macs) }
             then?()
@@ -305,19 +323,22 @@ final class ShareReader {
         }
         reading = true
         let url = URL(fileURLWithPath: RemoteFolder.expand(folder), isDirectory: true)
-        let own = MachineID.current(create: dash.config.share.publish)
+        let own = ownID(dash.config.share.publish)
         Task {
             let scan = await Task.detached(priority: .utility) { RemoteFolder.scan(url, ownID: own) }.value
             reading = false
-            guard folderFor == setting else { return }  // the setting changed while it read
+            guard dash.config.share.folder == setting else {
+                refresh(then: then)
+                return
+            }
             let now = Date()
             unlistedSince = scan.listed ? nil : unlistedSince ?? now
-            note(scan, url)
-            let next = Self.merge(macs, scan, unlistedFor: unlistedSince.map { now.timeIntervalSince($0) } ?? 0)
-            if seen != next.map(\.id) {
-                seen = next.map(\.id)
-                log(next.isEmpty ? "share: no other Mac's status to show" : "share: showing \(next.map(\.name).joined(separator: ", "))")
+            let diagnostic = ShareDiagnostics.scan(scan)
+            if lastDiagnostic != diagnostic {
+                log(diagnostic)
+                lastDiagnostic = diagnostic
             }
+            let next = Self.merge(macs, scan, unlistedFor: unlistedSince.map { now.timeIntervalSince($0) } ?? 0)
             if next != macs {
                 macs = next
                 changed?(macs)
@@ -346,24 +367,6 @@ final class ShareReader {
             next.append(kept)
         }
         return next.sorted { $0.id < $1.id }
-    }
-
-    private func note(_ scan: RemoteFolder.Scan, _ url: URL) {
-        if !scan.listed {
-            let message = "share: cannot list \(url.path) (not there, or macOS has not let deskdash read it yet)"
-            if unlisted != message { log(message) }
-            unlisted = message
-            return
-        }
-        unlisted = nil
-        for (file, problem) in scan.problems where reported[file] != problem {
-            log("share: \(file): \(problem)")
-        }
-        reported = scan.problems
-        for file in scan.downloading where !waiting.contains(file) {
-            log("share: \(file): only in iCloud so far; asked for it")
-        }
-        waiting = scan.downloading
     }
 }
 

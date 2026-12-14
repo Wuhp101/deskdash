@@ -105,7 +105,9 @@ Everything here is read, not changed, unless it says "writes".
   `WidgetFeeder.battery`).
 - **Writes** what the widgets show to `~/.local/state/deskdash/widgets/`: `feed.json`, and `cover.jpg` and
   `photo.jpg` scaled down (`Sources/deskdash/WidgetExporter.swift`). Its log goes to
-  `~/Library/Logs/deskdash-widgets.log`.
+  `~/Library/Logs/deskdash-widgets.log`. Background sharing records availability, aggregate counts and
+  numeric write error codes. The separate `deskdash share` command can show local names, paths and errors
+  for troubleshooting. Review its output before sharing it.
 
 **The settings app** (`Widget/Host/`):
 
