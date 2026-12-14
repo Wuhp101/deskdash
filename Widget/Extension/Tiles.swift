@@ -555,9 +555,8 @@ struct AgentsSummaryTile: View {
     let shape: TileShape
 
     var body: some View {
-        let counts = ["waiting", "working", "done"].map { s in (s, sessions.filter { $0.state == s }.count) }
-        let active = counts.filter { $0.1 > 0 }
-        if active.isEmpty {
+        let counts = WidgetFeed.Session.summary(sessions)
+        if counts.isEmpty {
             let idle = sessions.filter { $0.state == "idle" }.count
             TileQuiet(title: Words.t("AGENTS"),
                       message: idle > 0 ? Words.t("%@ idle", idle) : Words.t("[tile] No sessions"),
@@ -566,7 +565,7 @@ struct AgentsSummaryTile: View {
             Group {
                 switch shape {
                 case .unit:
-                    let (state, n) = active[0]
+                    let (state, n) = counts[0]
                     VStack(alignment: .leading, spacing: 0) {
                         TileCaption(Words.t("AGENTS"))
                         Spacer(minLength: 0)
@@ -585,7 +584,7 @@ struct AgentsSummaryTile: View {
                     }
                     .frame(maxHeight: .infinity)
                 default:
-                    let top = sessions.filter { $0.state == active[0].0 }.max { $0.since < $1.since }
+                    let top = sessions.filter { $0.state == counts[0].0 }.max { $0.since < $1.since }
                     VStack(alignment: .leading, spacing: 6) {
                         TileCaption(Words.t("AGENTS"), size: 10)
                         ForEach(counts, id: \.0) { state, n in
@@ -614,7 +613,8 @@ struct AgentsSummaryTile: View {
         switch state {
         case "waiting": Words.t("YOU")
         case "working": Words.t("WORK")
-        default: Words.t("DONE")
+        case "done": Words.t("DONE")
+        default: Words.state(state)
         }
     }
 }

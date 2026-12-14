@@ -21,6 +21,18 @@ Relayed reports keep the originating Mac's categories. Both paths strip process 
 session details, local meter paths and receiver timestamps. Turning off `share.publish` also stops
 this Mac from relaying. Older copies can remain on receivers.
 
+## Reading activity counts
+
+With activity sharing on, current Macs include counts for failed, interrupted and cancelled work
+and for replies that ended without evidence of task completion. These counts work with session names
+off. The breakdown is part of the older “other” count. Adding both would double-count those sessions.
+A missing breakdown leaves unnamed work in that group unknown. Empty activity objects do not establish
+that the Mac has zero tasks.
+
+Compact desktop summaries prioritize waiting, failure and interruption. When more than three active
+states are present, the third group combines the remaining counts under “Other”. The list shows each
+state separately. A reply ending by itself never moves a task into “Done”.
+
 ## Reading usage totals
 
 Status publication and token scans run separately. New senders include the scan time.

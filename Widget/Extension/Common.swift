@@ -131,6 +131,7 @@ extension Words {
         case "interrupted": Words.t("[agent] Interrupted")
         case "replyEnded": Words.t("[agent] Reply ended")
         case "unknown": Words.t("[agent] Unknown")
+        case "other": Words.t("[agent] Other")
         case "idle": t("IDLE")
         default: Words.t("[agent] Unknown")
         }
@@ -166,6 +167,7 @@ enum Palette {
         case "working": working
         case "done": up
         case "failed", "interrupted": down
+        case "replyEnded", "cancelled", "unknown", "other": secondary
         default: idle
         }
     }

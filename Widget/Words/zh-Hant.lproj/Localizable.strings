@@ -646,6 +646,7 @@
 "[agent] Cancelled" = "已取消";
 "[agent] Interrupted" = "已中斷";
 "[agent] Reply ended" = "回覆結束";
+"[agent] Other" = "其他";
 "[agent] Unknown" = "未知";
 "%@ account %d" = "%@ 帳號 %d";
 "Use the same number on Macs that share a plan. Choose a different number for a separate account." = "共用額度的 Mac 請設成同一個編號。不同帳號請使用不同編號。";

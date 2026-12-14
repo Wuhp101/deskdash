@@ -183,6 +183,25 @@ struct WidgetFeed: Codable, Equatable, Sendable {
 
         static let states = ["waiting", "failed", "interrupted", "working", "done", "replyEnded", "cancelled", "unknown", "idle"]
 
+        /// Compact summaries have room for three groups. Preserve every active
+        /// session in the count, including states introduced by newer senders.
+        static func summary(_ sessions: [Session]) -> [(String, Int)] {
+            var counts = [String: Int]()
+            for session in sessions where session.state != "idle" {
+                let state = states.contains(session.state) ? session.state : "unknown"
+                counts[state, default: 0] += 1
+            }
+            var rows: [(String, Int)] = []
+            for state in states {
+                if let count = counts[state] { rows.append((state, count)) }
+            }
+            if rows.count > 3 {
+                let rest = rows.dropFirst(2).reduce(0) { $0 + $1.1 }
+                return Array(rows.prefix(2)) + [("other", rest)]
+            }
+            return rows
+        }
+
         static func comesFirst(_ a: Session, _ b: Session) -> Bool {
             func rank(_ state: String) -> Int { states.firstIndex(of: state) ?? states.count - 2 }
             let first = rank(a.state), second = rank(b.state)

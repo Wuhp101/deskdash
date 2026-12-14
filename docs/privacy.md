@@ -163,7 +163,8 @@ The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, 
 - CPU, GPU, temperature, memory, swap, network and disk rates, the load, volume sizes and free space,
   and the last 10 minutes of CPU, memory, temperature and disk rates. **Not** the busiest processes' names;
 - the battery's level and state, on a laptop;
-- how many agent sessions need you, are working, are done and are idle. Their names and projects only with
+- session counts by state, including waiting, working, done, idle, failure, interruption, cancellation,
+  ended replies and unknown states. Their names and projects only with
   `share.sessionNames` (off by default: a session's title can say what you are working on);
 - tokens counted today and in the last 7 days, by agent, plus both period start times and the time of the usage scan.
   These can reveal the local UTC offset. Only the built-in tool keys (claude, codex, gemini, muse)

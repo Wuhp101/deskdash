@@ -23,6 +23,7 @@ enum Tint {
         case "working": working
         case "done": up
         case "failed", "interrupted": down
+        case "replyEnded", "cancelled", "unknown", "other": secondary
         default: idle
         }
     }

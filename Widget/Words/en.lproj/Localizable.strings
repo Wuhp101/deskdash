@@ -643,6 +643,7 @@
 "[agent] Cancelled" = "Cancelled";
 "[agent] Interrupted" = "Interrupted";
 "[agent] Reply ended" = "Reply ended";
+"[agent] Other" = "Other";
 "[agent] Unknown" = "Unknown";
 "%@ account %d" = "%@ account %d";
 "Use the same number on Macs that share a plan. Choose a different number for a separate account." = "Use the same number on Macs that share a plan. Choose a different number for a separate account.";

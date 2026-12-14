@@ -270,15 +270,7 @@ final class SharePublisher {
         let cfg = dash.config.share
         let system = cfg.systemMetrics ? WidgetExporter.system(dash) : nil
         var counts = RemoteStatus.Agents()
-        for s in dash.sessions {
-            switch s.state {
-            case .waiting: counts.waiting += 1
-            case .working: counts.working += 1
-            case .done: counts.done += 1
-            case .idle: counts.idle += 1
-            case .failed, .cancelled, .interrupted, .replyEnded, .unknown: counts.other += 1
-            }
-        }
+        for s in dash.sessions { counts.record("\(s.state)") }
         let sources = dash.config.agents
         let monitored = sources.claude || (!sources.stateDir.isEmpty && (sources.codex || sources.otherHooks))
         let sessions: [WidgetFeed.Session]? = monitored && cfg.activity && cfg.sessionNames ? dash.sessions.map {

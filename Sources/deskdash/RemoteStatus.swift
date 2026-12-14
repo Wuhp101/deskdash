@@ -111,12 +111,62 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         var other = 0
         var idle = 0
 
+        // Older readers still count these sessions once in "other". Fixed keys keep
+        // session names, custom labels and identifiers out of anonymous summaries.
+        struct Outcomes: Codable, Equatable, Sendable {
+            var failed = 0
+            var interrupted = 0
+            var cancelled = 0
+            var replyEnded = 0
+        }
+        var outcomes: Outcomes?
+
+        mutating func record(_ state: String) {
+            switch state {
+            case "waiting": waiting += 1
+            case "working": working += 1
+            case "done": done += 1
+            case "idle": idle += 1
+            default:
+                other += 1
+                var values = outcomes ?? Outcomes()
+                switch state {
+                case "failed": values.failed += 1
+                case "interrupted": values.interrupted += 1
+                case "cancelled": values.cancelled += 1
+                case "replyEnded": values.replyEnded += 1
+                default: return
+                }
+                outcomes = values
+            }
+        }
+
+        var counts: [(String, Int)] {
+            let basic = [("waiting", waiting), ("working", working), ("done", done), ("idle", idle)]
+            guard let outcomes else { return basic + [("unknown", other)] }
+            let detail = [("failed", outcomes.failed), ("interrupted", outcomes.interrupted),
+                          ("cancelled", outcomes.cancelled), ("replyEnded", outcomes.replyEnded)]
+            var remaining = other
+            for (_, value) in detail {
+                guard value >= 0, value <= remaining else { return basic + [("unknown", other)] }
+                remaining -= value
+            }
+            return basic + detail + [("unknown", remaining)]
+        }
+
         init(waiting: Int = 0, working: Int = 0, done: Int = 0, idle: Int = 0) {
             (self.waiting, self.working, self.done, self.idle) = (waiting, working, done, idle)
         }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            guard !c.allKeys.isEmpty, try c.allKeys.contains(where: { key in
+                if key == .outcomes { return false }
+                return try !c.decodeNil(forKey: key)
+            }) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Missing activity counts"))
+            }
+            outcomes = try? c.decodeIfPresent(Outcomes.self, forKey: .outcomes)
             waiting = try c.decodeIfPresent(Int.self, forKey: .waiting) ?? 0
             working = try c.decodeIfPresent(Int.self, forKey: .working) ?? 0
             other = try c.decodeIfPresent(Int.self, forKey: .other) ?? 0
@@ -138,13 +188,8 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         guard let sessions, !sessions.isEmpty else { return nil }
         var a = Agents()
         for session in sessions {
-            switch session.state {
-            case "waiting": a.waiting += 1
-            case "working": a.working += 1
-            case "done": a.done += 1
-            case "idle": a.idle += 1
-            default: a.other += 1
-            }
+            guard session.since <= written else { return nil }
+            a.record(session.state)
         }
         return a
     }
@@ -927,11 +972,12 @@ struct ReportedWork {
         var rows: [Self] = []
         for mac in visible where !mac.offline(at: now) {
             guard let a = mac.reportedActivity else { continue }
+            let counts = a.counts
+            let keys = Set(counts.map { $0.0 })
             let details = Dictionary(grouping: mac.sessions ?? []) { session in
-                ["waiting", "working", "done", "idle"].contains(session.state) ? session.state : "unknown"
+                keys.contains(session.state) ? session.state : "unknown"
             }
-            for (state, count) in [("waiting", a.waiting), ("working", a.working), ("done", a.done),
-                                   ("unknown", a.other), ("idle", a.idle)] where count > 0 {
+            for (state, count) in counts where count > 0 {
                 let candidates = details[state] ?? []
                 // Never pick arbitrary titles when the details contradict the total.
                 var missing = count

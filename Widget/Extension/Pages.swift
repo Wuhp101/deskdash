@@ -171,15 +171,12 @@ struct Glance: View {
     }
 }
 
-/// The agents in a line: how many need you, work, or are done.
+/// Active session counts in the same priority order as the detail list.
 struct AgentsLine: View {
     let sessions: [WidgetFeed.Session]
 
     var body: some View {
-        let counts = ["waiting", "working", "done"].compactMap { state -> (String, Int)? in
-            let n = sessions.filter { $0.state == state }.count
-            return n > 0 ? (state, n) : nil
-        }
+        let counts = WidgetFeed.Session.summary(sessions)
         if !counts.isEmpty {
             HStack(spacing: 18) {
                 ForEach(counts, id: \.0) { state, n in
@@ -187,6 +184,7 @@ struct AgentsLine: View {
                         RoundedRectangle(cornerRadius: 2).fill(Palette.state(state)).frame(width: 4, height: 18)
                         Text("\(n)").font(.dash(18)).foregroundStyle(Palette.text)
                         Text(Words.state(state)).font(.dash(13, .heavy)).foregroundStyle(Palette.state(state))
+                            .lineLimit(1).minimumScaleFactor(0.75)
                     }
                 }
             }

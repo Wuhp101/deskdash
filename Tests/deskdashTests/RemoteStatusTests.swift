@@ -835,3 +835,64 @@ extension ReportSummaryTests {
         }
     }
 }
+
+extension ReportSummaryTests {
+    func testAnonymousWorkOutcomesSurviveRelay() throws {
+        let states = ["failed", "failed", "interrupted", "replyEnded", "cancelled", "unknown", "waiting", "done"]
+        var counts = RemoteStatus.Agents()
+        for state in states { counts.record(state) }
+        XCTAssertEqual(counts.other, 6)
+        var sample = mac("example")
+        sample.agents = counts
+        for delivery in [RemoteStatus.PhoneDelivery.direct, .relayed] {
+            let data = try sample.encodedReport(delivery: delivery)
+            let decoded = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: data)
+            XCTAssertNil(decoded.sessions)
+            let rows = ReportedWork.rows([decoded], at: now)
+            XCTAssertTrue(rows.allSatisfy { $0.detail == nil })
+            XCTAssertEqual(ReportedWork.total(rows), states.count)
+            for state in Set(states) {
+                XCTAssertEqual(rows.first { $0.state == state }?.count, states.filter { $0 == state }.count)
+            }
+        }
+        for value in [nil, -1, Int.max] as [Int?] {
+            sample.agents?.outcomes = value.map { .init(failed: $0) }
+            let rows = ReportedWork.rows([sample], at: now)
+            XCTAssertEqual(rows.first { $0.state == "unknown" }?.count, 6)
+            XCTAssertEqual(ReportedWork.total(rows), states.count)
+        }
+    }
+
+    func testCompactSessionGroups() {
+        for (states, expected, totals) in [
+            (["failed", "idle"], ["failed"], [1]),
+            (["replyEnded", "cancelled"], ["replyEnded", "cancelled"], [1, 1]),
+            (["future", "interrupted", "failed"], ["failed", "interrupted", "unknown"], [1, 1, 1]),
+            (["waiting", "failed", "working", "done", "waiting", "interrupted"], ["waiting", "failed", "other"], [2, 1, 3]),
+            (["idle"], [], [])
+        ] {
+            let sessions = states.map { WidgetFeed.Session(kind: "example", name: "", project: "", state: $0, since: now) }
+            let groups = WidgetFeed.Session.summary(sessions)
+            XCTAssertEqual(groups.map { $0.0 }, expected)
+            XCTAssertEqual(groups.map { $0.1 }, totals)
+        }
+    }
+
+    func testAbsentActivityCannotConfirmZeroOrRepeatAnAlert() throws {
+        let payloads = ["{}", #"{"waiting":null}"#, #"{"unrecognized":1}"#, #"{"outcomes":{}}"#]
+        for payload in payloads {
+            let raw = #"{"id":"example","name":"Example","written":\#(Int(now.timeIntervalSince1970 * 1000)),"agents":\#(payload)}"#
+            let sample = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: Data(raw.utf8))
+            XCTAssertNil(sample.reportedActivity)
+            XCTAssertEqual(ReportSummary([sample], at: now).reportingActivity, 0)
+            var tracker = WaitingTracker()
+            var active = sample
+            active.written = now - 1
+            active.agents = .init(waiting: 1)
+            XCTAssertFalse(tracker.observe([active], at: now))
+            XCTAssertFalse(tracker.observe([sample], at: now))
+            active.written = now + 1
+            XCTAssertFalse(tracker.observe([active], at: now + 1))
+        }
+    }
+}

@@ -14,6 +14,7 @@ enum Ink {
         case "waiting": amber
         case "working": sky
         case "done": mint
+        case "failed", "interrupted": Tint.down
         default: muted
         }
     }
