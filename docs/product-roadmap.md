@@ -22,3 +22,23 @@ The release goal spans all nine items. P0 is the starting point. Track implement
 ## P3 — Reach and release
 
 9. **More devices and production readiness.** Validate iPad and Apple Watch support, compatibility, accessibility, privacy disclosures, recovery and distribution. Record internal testing, owner submission and public availability independently. App review submission and certificate changes remain with the owner.
+
+## Acceptance record
+
+Keep all nine rows open until their remaining checks have evidence. A simulator run covers only the tested layout and inputs. A release requires separate evidence from the distribution channel and installed devices.
+
+| Item | Implemented or exercised locally | Remaining acceptance work |
+| --- | --- | --- |
+| 1 | Replay tests for streams, partial writes, duplicate events, archive recovery and calendar boundaries. Read-only usage audit. | Reconcile against opt-in provider totals for matching accounts, scopes and dates. Check state transitions against observed jobs. |
+| 2 | Source age, clock skew, delayed reads, wake and relay tests. | Compare three independent writers with phone receipts during sleep, reconnect and loss of the relay. |
+| 3 | Data selection, bounded file reads, redaction and isolated probe tests. | Verify recipients and fields on installed builds with consent off and on, including locked screens. |
+| 4 | Enrollment retries, signed update checks and recovery logic. | Exercise first install, migration, pause, rollback and two successive private releases on the fleet. |
+| 5 | Source controls, local probes and selective aggregate sharing. | Verify capabilities, revocation and stale samples against supported local and custom providers. |
+| 6 | Shared typography, report symbols and two-orientation previews. | Check VoiceOver, larger text, contrast and actual StandBy on hardware. |
+| 7 | Board editor, duplication, conditional cards, thresholds, layout overrides and undo. | Check disconnected simultaneous edits, reset and persistence after upgrade across devices. |
+| 8 | Seven presets, foreground crossings, redacted notifications and route tests. | Verify system delivery, deep links, lock-screen previews and energy use on devices. |
+| 9 | iPad layout previews and a standalone watchOS simulator overview. | Complete paired Watch delivery, test on hardware, verify distribution and disclosures, then record owner review and availability. |
+
+### Watch preview
+
+Run `sh scripts/preview-watch.sh` to build a simulator-only app in `.build/watch-preview/Overview.app`. Install it on a watchOS simulator with `xcrun simctl install <UDID> .build/watch-preview/Overview.app` and launch `example.deskdash.watchpreview`. The sample contains three fictional reports. The overview recalculates age each minute using the same thresholds as the Mac and phone. The proposed payload includes only report dates and optional reporting intervals. It omits names, IDs, tasks and measurements. This preview has no phone transport or production target.

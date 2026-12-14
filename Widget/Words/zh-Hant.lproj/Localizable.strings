@@ -786,3 +786,4 @@
 "Dismiss alert" = "關閉提醒";
 "No matching alerts in recent reports" = "近期回報中沒有符合的提醒";
 "Incomplete scan. Unread logs: %d. Totals may be partial." = "掃描未完成。還有 %d 份紀錄無法讀取，用量可能不完整。";
+"No recent report" = "近期無回報";

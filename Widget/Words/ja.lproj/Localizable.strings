@@ -793,3 +793,4 @@
 "Dismiss alert" = "通知を閉じる";
 "No matching alerts in recent reports" = "最近のレポートに該当する通知はありません";
 "Incomplete scan. Unread logs: %d. Totals may be partial." = "スキャンが完了していません。読み取れないログが %d 件あり、合計が不完全な可能性があります。";
+"No recent report" = "最近の報告なし";
