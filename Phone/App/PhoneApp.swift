@@ -559,6 +559,16 @@ struct DisplayView: View {
 
 // MARK: pages
 
+extension PhoneSnapshot {
+    func activityNotice(at now: Date) -> String? {
+        switch ReportSummary(shown(at: now), at: now).activityCoverage {
+        case .unavailable: return Words.t("Activity unavailable")
+        case .partial: return Words.t("Partial activity")
+        case .complete: return nil
+        }
+    }
+}
+
 struct AgentsPage: View {
     let snapshot: PhoneSnapshot
     let now: Date
@@ -566,8 +576,12 @@ struct AgentsPage: View {
 
     var body: some View {
         let sessions = snapshot.work(at: now)
-        let rows = short ? 3 : 4
+        let notice = snapshot.activityNotice(at: now)
+        let rows = (short ? 3 : 4) - (notice == nil ? 0 : 1)
         VStack(spacing: 0) {
+            if let notice {
+                Text(notice).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
+            }
             ForEach(Array(sessions.prefix(rows).enumerated()), id: \.offset) { i, item in
                 if i > 0 { Rectangle().fill(Tint.faint).frame(height: 1) }
                 HStack(spacing: 14) {

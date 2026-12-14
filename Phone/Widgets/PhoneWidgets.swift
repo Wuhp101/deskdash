@@ -233,7 +233,7 @@ private struct Rectangular: View {
             if summary.stale > 0 {
                 Label(Words.t("%d delayed reports", summary.stale), systemImage: "clock")
             }
-            if summary.waiting > 0 || (summary.recent > 0 && summary.reportingActivity == summary.recent) {
+            if summary.waiting > 0 || summary.activityCoverage == .complete {
                 Label(Words.t("%d waiting", summary.waiting), systemImage: "hand.raised.fill")
             }
         }

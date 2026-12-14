@@ -912,6 +912,14 @@ struct ReportSummary: Equatable, Sendable {
     var waiting = 0
     var reportingActivity = 0
 
+    enum ActivityCoverage { case unavailable, partial, complete }
+
+    /// Include stale visible Macs when deciding if a fleet total is known.
+    var activityCoverage: ActivityCoverage {
+        guard reportingActivity > 0 else { return .unavailable }
+        return stale == 0 && reportingActivity == recent ? .complete : .partial
+    }
+
     init(_ visible: [RemoteStatus], at now: Date) {
         for mac in visible {
             guard !mac.offline(at: now) else { stale += 1; continue }

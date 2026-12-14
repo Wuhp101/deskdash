@@ -467,6 +467,21 @@ final class RemoteStatusPresenceTests: XCTestCase {
 }
 
 final class ReportSummaryTests: XCTestCase {
+    func testActivityCoverage() {
+        var idle = mac("a")
+        idle.agents = .init()
+        let absent = mac("b")
+        var old = mac("c", age: 86400)
+        old.agents = .init(waiting: 1)
+        let rows: [([RemoteStatus], ReportSummary.ActivityCoverage)] = [
+            ([], .unavailable), ([old], .unavailable), ([absent], .unavailable),
+            ([idle], .complete), ([idle, absent], .partial), ([idle, old], .partial)
+        ]
+        for (reports, expected) in rows {
+            XCTAssertEqual(ReportSummary(reports, at: now).activityCoverage, expected)
+        }
+    }
+
     func testPrivateSummary() {
         var active = mac("a", "Sample workstation")
         active.agents = .init(waiting: 3)

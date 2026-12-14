@@ -94,7 +94,8 @@ struct PortraitHeading: View {
                             Text(Words.t("%d recent reports", online))
                         }.foregroundStyle(Ink.muted)
                     } else if page == .agents {
-                        Text(Words.t("[portrait] Sessions · %d", ReportedWork.total(snapshot?.work(at: now) ?? [])))
+                        Text(snapshot?.activityNotice(at: now)
+                             ?? Words.t("[portrait] Sessions · %d", ReportedWork.total(snapshot?.work(at: now) ?? [])))
                             .foregroundStyle(Ink.muted)
                     }
                 }
