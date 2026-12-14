@@ -452,3 +452,73 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testCumulativeCacheCorrections() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = root.appendingPathComponent("archived_sessions")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("rollout-stream.jsonl")
+        let history = root.appendingPathComponent("history.json")
+        let cfg = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: history.path)
+        let now = Calendar.current.startOfDay(for: Date()) + 3600
+        let day = LocalDay.of(now)
+        let formatter = ISO8601DateFormatter()
+        let scanner = TokenScanner(cfg)
+        let cases: [(Int, Int?, Int, TokenCount)] = [
+            (100, 80, 30, .init(input: 20, cached: 80, output: 30)),
+            (110, 60, 34, .init(input: 50, cached: 60, output: 34)),
+            (110, 90, 34, .init(input: 20, cached: 90, output: 34)),
+            (110, 90, 34, .init(input: 20, cached: 90, output: 34)),
+            (115, nil, 35, .init(input: 25, cached: 90, output: 35)),
+            (120, 100, 36, .init(input: 20, cached: 100, output: 36)),
+            (0, 0, 0, .init(input: 20, cached: 100, output: 36)),
+            (10, 9, 4, .init(input: 21, cached: 109, output: 40)),
+            (10, 2, 4, .init(input: 28, cached: 102, output: 40))
+        ]
+        var text = ""
+        for (index, row) in cases.enumerated() {
+            let stamp = formatter.string(from: now + Double(index))
+            let cache = row.1.map { "\"cached_input_tokens\":\($0)," } ?? ""
+            text += #"{"timestamp":"\#(stamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\#(row.0),\#(cache)"output_tokens":\#(row.2)}}}}"# + "\n"
+            try text.write(to: file, atomically: true, encoding: .utf8)
+            let clock = now + Double(index * 610)
+            let refreshed = await scanner.refresh(now: clock, save: true)
+            XCTAssertEqual(refreshed.on(day)[.codex], row.3, "update \(index)")
+            XCTAssertTrue(refreshed.verified(at: clock))
+            let replay = await TokenScanner(cfg).refresh(now: clock, save: false)
+            XCTAssertEqual(replay.observedToday?[.codex], row.3, "replay \(index)")
+            XCTAssertTrue(replay.verified(at: clock))
+        }
+    }
+}
+
+extension UsageReplayTests {
+    func testCodexSplitDoesNotBorrowAcrossDaysOrRollouts() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = root.appendingPathComponent("archived_sessions")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let config = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: "")
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let today = LocalDay.of(midnight)
+        let formatter = ISO8601DateFormatter()
+        func row(_ second: Double, _ input: Int, _ cached: Int) -> String {
+            let stamp = formatter.string(from: midnight + second)
+            return #"{"timestamp":"\#(stamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\#(input),"cached_input_tokens":\#(cached),"output_tokens":1}}}}"# + "\n"
+        }
+        try row(2, 30, 10).write(to: dir.appendingPathComponent("rollout-other.jsonl"), atomically: true, encoding: .utf8)
+        let mixed = dir.appendingPathComponent("rollout-mixed.jsonl")
+        let rows: [(Int, Int, TokenCount)] = [
+            (110, 60, .init(input: 30, cached: 10, output: 1)),
+            (110, 105, .init(input: 20, cached: 20, output: 1)),
+            (110, 88, .init(input: 22, cached: 18, output: 1))
+        ]
+        for (input, cached, expected) in rows {
+            try (row(-1, 100, 80) + row(1, 110, 85) + row(2, input, cached))
+                .write(to: mixed, atomically: true, encoding: .utf8)
+            let result = await TokenScanner(config).refresh(now: midnight + 3600, save: false)
+            XCTAssertEqual(result.on(today - 1)[.codex], TokenCount(input: 20, cached: 80, output: 1))
+            XCTAssertEqual(result.on(today)[.codex], expected)
+        }
+    }
+}

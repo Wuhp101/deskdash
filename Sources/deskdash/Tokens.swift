@@ -45,7 +45,12 @@ struct DayTokens: Codable, Equatable, Sendable {
     /// The larger count of each agent. Logs only ever grow until they are deleted, so the larger one is the more
     /// complete.
     static func fuller(_ a: DayTokens, _ b: DayTokens) -> DayTokens {
-        DayTokens(agents: a.agents.merging(b.agents) { $0.total >= $1.total ? $0 : $1 })
+        var merged = a.agents.merging(b.agents) { $0.total >= $1.total ? $0 : $1 }
+        // A corrected cache split changes neither gross input nor output. Prefer the
+        // current rollout in that tie, including after restarting with old history.
+        if let old = a.agents["codex"], let live = b.agents["codex"],
+           old.total == live.total, old.output == live.output { merged["codex"] = live }
+        return DayTokens(agents: merged)
     }
 
     init(from decoder: Decoder) throws {
@@ -311,6 +316,8 @@ actor TokenScanner {
         var offset = 0  // bytes read, up to the end of the last whole line; a Gemini session's size when last read
         var compressedSize: Int?  // offset always refers to uncompressed bytes
         var codexTotal = TokenCount()
+        var codexDay: Int?
+        var codexDayStart = TokenCount()  // cumulative baseline before this day's first event
         var provisional: [Int: TokenCount] = [:]  // cumulative fallback already counted in earlier chunks
         var codexTime = Int.min
         var codexRecords = false  // this rollout has token_usage_records, which count instead
@@ -946,9 +953,27 @@ actor TokenScanner {
             let output = total.output - before.output
             guard total.total == 0 || (gross >= 0 && output >= 0) else { return }
             place.codexTime = time
-            place.codexTotal = total
-            guard gross > 0 || output > 0 else { return }
-            let cached = min(gross, max(0, total.cached - before.cached))
+            if total.total == 0 {
+                place.codexTotal = TokenCount()
+                place.codexDay = nil
+                return
+            }
+            let date = day(of: time)
+            if place.codexDay != date {
+                place.codexDay = date
+                place.codexDayStart = before
+            }
+            // Reclassify earlier input in this day's current segment, never another
+            // rollout, a previous calendar day or a segment before an explicit reset.
+            // A missing cache field doesn't establish that previous reads were zero.
+            let base = place.codexDayStart
+            let dayInput = total.input + total.cached - base.input - base.cached
+            let reported = payload.info?.total_token_usage?.cached_input_tokens ?? before.cached
+            let credited = base.cached + min(dayInput, max(0, reported - base.cached))
+            let cached = credited - before.cached
+            place.codexTotal = TokenCount(input: total.input + total.cached - credited,
+                                          cached: credited, output: total.output)
+            guard gross > 0 || output > 0 || cached != 0 else { return }
             totals.append((TokenCount(input: gross - cached, cached: cached, output: output), time))
         }
     }
