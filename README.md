@@ -196,6 +196,11 @@ The color comes from macOS's thermal pressure, not the degrees. On that M6 under
   Then start `codex` and run `/hooks` to review and trust it. Codex will not run a new hook until you do. `--remove` takes it out again.
 
 Sessions whose process is gone are dropped, even without a `SessionEnd`.
+A `Stop` ends a reply. Only explicit task completion following work triggers the
+completion alert. Failure and interruption have separate states. When reports for
+one session disagree at the same update time, deskdash shows an unknown state
+until newer evidence arrives. A delayed heartbeat describing an earlier transition
+does not trigger a new alert.
 
 ## How plan limits work
 

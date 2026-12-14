@@ -73,23 +73,34 @@ struct SessionTracker {
     mutating func observe(_ records: [AgentSession], now: Date) -> (sessions: [AgentSession], waiting: Bool, finished: Bool) {
         previous = previous.filter { now.timeIntervalSince($0.value.observed) < 86400 }
         let valid = records.filter { $0.evidenceTime <= now + 60 && $0.since <= $0.evidenceTime }
+        func conflict(_ record: AgentSession, since: Date) -> AgentSession {
+            AgentSession(id: record.id, kind: record.kind, name: "", project: "", state: .unknown,
+                         since: max(since, record.since), detail: nil, updatedAt: record.evidenceTime)
+        }
         let latest = Dictionary(valid.map { ($0.id, $0) }, uniquingKeysWith: { a, b in
             if a.evidenceTime != b.evidenceTime { return a.evidenceTime > b.evidenceTime ? a : b }
-            if a.since != b.since { return a.since > b.since ? a : b }
-            // Equal timestamps with contradictory states are not evidence of success or a new wait.
-            guard a.state == b.state else {
-                return AgentSession(id: a.id, kind: a.kind, name: "", project: "", state: .unknown,
-                                    since: a.since, detail: nil, updatedAt: a.evidenceTime)
-            }
-            return a
+            // A different start time cannot break a tie between contradictory reports.
+            guard a.state == b.state else { return conflict(a, since: b.since) }
+            return a.since >= b.since ? a : b
         })
         var waiting = false, finished = false
         var sessions = [AgentSession]()
-        for s in latest.values {
+        for var s in latest.values {
             let before = previous[s.id]
-            if let before, s.evidenceTime < before.evidence, before.evidence <= now { continue }
+            if let before {
+                if s.evidenceTime < before.evidence && before.evidence <= now + 60 { continue }
+                if s.evidenceTime == before.evidence {
+                    // The same record can age out without a new event. Otherwise
+                    // disagreement remains unknown until a newer observation.
+                    if s.state != before.state && !(s.state == .idle && before.state != .unknown && s.since == before.since) {
+                        s = conflict(s, since: before.since)
+                    }
+                }
+            }
             sessions.append(s)
-            if baselined {
+            // A later heartbeat can describe a state that started before our
+            // previous observation. It cannot establish a new transition.
+            if baselined && (before.map { s.evidenceTime > $0.evidence && s.since >= $0.evidence } ?? true) {
                 if s.state == .waiting && (before?.state != .waiting || before?.since != s.since) { waiting = true }
                 if s.state == .done && before?.state == .working { finished = true }
             }

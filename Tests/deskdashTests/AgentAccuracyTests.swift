@@ -189,3 +189,106 @@ extension AgentAccuracyTests {
         try check(false, 0)
     }
 }
+
+extension AgentAccuracyTests {
+    func testContradictoryEventsAcrossPolls() {
+        func sample(_ state: AgentSession.State, since: Double, update: Double) -> AgentSession {
+            AgentSession(id: "sample", kind: .codex, name: "Example", project: "", state: state,
+                         since: now + since, detail: "sample", updatedAt: now + update)
+        }
+        let working = sample(.working, since: -5, update: 0)
+        for state in [AgentSession.State.done, .waiting, .failed, .interrupted] {
+            for start in [-5.0, -2.0] {
+                let tied = sample(state, since: start, update: 0)
+                for batch in [[working, tied], [tied, working], [tied]] {
+                    var tracker = SessionTracker()
+                    _ = tracker.observe([working], now: now)
+                    for rows in [batch, [tied], [working], [tied]] {
+                        let result = tracker.observe(rows, now: now + 1)
+                        XCTAssertEqual(result.sessions.first?.state, .unknown)
+                        XCTAssertNil(result.sessions.first?.detail)
+                        XCTAssertFalse(result.finished)
+                        XCTAssertFalse(result.waiting)
+                    }
+                    let fresh = sample(.waiting, since: 2, update: 2)
+                    XCTAssertTrue(tracker.observe([fresh], now: now + 2).waiting)
+                    XCTAssertFalse(tracker.observe([fresh], now: now + 3).waiting)
+                }
+            }
+        }
+        for state in [AgentSession.State.waiting, .done] {
+            var tracker = SessionTracker()
+            _ = tracker.observe([working], now: now)
+            let delayed = sample(state, since: -10, update: 1)
+            let result = tracker.observe([delayed], now: now + 1)
+            XCTAssertFalse(result.finished)
+            XCTAssertFalse(result.waiting)
+        }
+        for (initial, expired) in [(AgentSession.State.done, AgentSession.State.idle), (.waiting, .unknown)] {
+            var tracker = SessionTracker()
+            _ = tracker.observe([sample(initial, since: -5, update: 0)], now: now)
+            let result = tracker.observe([sample(expired, since: -5, update: 0)], now: now + 1000)
+            XCTAssertEqual(result.sessions.first?.state, expired)
+        }
+    }
+}
+
+extension AgentAccuracyTests {
+    @MainActor
+    func testHookToTrackerWithSyntheticEvents() throws {
+        let fm = FileManager.default
+        guard fm.isExecutableFile(atPath: "/usr/bin/jq") else { throw XCTSkip("Requires system jq") }
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("hooks/agent-status.sh")
+        var cfg = Config.Agents()
+        cfg.stateDir = root.path
+        cfg.claude = false
+        cfg.otherHooks = true
+        var registries = AgentsService.Registries()
+        var tracker = SessionTracker()
+        let cases: [(String, String, AgentSession.State?, Bool, Bool)] = [
+            ("SessionStart", "", .idle, false, false),
+            ("UserPromptSubmit", "", .working, false, false),
+            ("PreToolUse", "request_user_input", .waiting, true, false),
+            ("PermissionRequest", "", .waiting, false, false),
+            ("PostToolUse", "", .working, false, false),
+            ("Stop", "", .replyEnded, false, false),
+            ("UserPromptSubmit", "", .working, false, false),
+            ("StopFailure", "", .failed, false, false),
+            ("UserPromptSubmit", "", .working, false, false),
+            ("Interrupt", "", .interrupted, false, false),
+            ("UserPromptSubmit", "", .working, false, false),
+            ("TaskCompleted", "", .done, false, true),
+            ("TaskCompleted", "", .done, false, false),
+            ("SessionEnd", "", nil, false, false)
+        ]
+        for (event, tool, state, waiting, finished) in cases {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/bin/sh")
+            task.arguments = [script.path, "example-agent"]
+            task.environment = ["PATH": "/usr/bin:/bin", "HOME": root.path, "DESKDASH_STATE_DIR": root.path]
+            let input = Pipe()
+            task.standardInput = input
+            try task.run()
+            let data = try JSONEncoder().encode(["session_id": "sample", "hook_event_name": event,
+                                                "tool_name": tool, "prompt": "fictional-sensitive-input"])
+            try input.fileHandleForWriting.write(contentsOf: data)
+            try input.fileHandleForWriting.close()
+            task.waitUntilExit()
+            XCTAssertEqual(task.terminationStatus, 0)
+            let time = Date()
+            let scan = registries.read(cfg, home: root.path, now: time)
+            XCTAssertTrue(scan.complete)
+            let result = tracker.observe(scan.sessions, now: time)
+            XCTAssertEqual(result.sessions.first?.state, state, event)
+            XCTAssertEqual(result.waiting, waiting, event)
+            XCTAssertEqual(result.finished, finished, event)
+            if state != nil {
+                let record = try Data(contentsOf: root.appendingPathComponent("example-agent-sample.json"))
+                XCTAssertFalse(String(decoding: record, as: UTF8.self).contains("fictional-sensitive-input"))
+            }
+        }
+    }
+}
