@@ -386,6 +386,15 @@ struct PhoneSeen: Codable, Equatable, Sendable {
         var stale = 0
         var pending = 0
         var problems = 0
+        // Aggregate only. An absent revision cannot establish a mismatch.
+        var matchingDirect: Int?
+        var unversionedDirect: Int?
+    }
+
+    private static func revision(_ value: String?) -> String? {
+        guard let value, (7...40).contains(value.utf8.count),
+              value.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+        return value
     }
 
     /// Only files actually read from the primary folder. A local cache or second folder
@@ -394,13 +403,23 @@ struct PhoneSeen: Codable, Equatable, Sendable {
                         build: String?, version: String?) -> Self? {
         guard scan.listed else { return nil }
         var counts = Counts()
+        let reader = revision(build)
+        var matching = 0, missing = 0
         for mac in scan.macs {
             if mac.offline(at: now) { counts.stale += 1; continue }
             switch mac.phoneDelivery {
-            case .direct: counts.direct += 1
+            case .direct:
+                counts.direct += 1
+                if let revision = revision(mac.build?.commit) {
+                    if revision == reader { matching += 1 }
+                } else { missing += 1 }
             case .relayed: counts.relayed += 1
             case nil: counts.unknown += 1
             }
+        }
+        if reader != nil && counts.direct > 0 {
+            counts.matchingDirect = matching
+            counts.unversionedDirect = missing
         }
         counts.pending = scan.pendingFiles(after: pending).count
         counts.problems = scan.problems.count

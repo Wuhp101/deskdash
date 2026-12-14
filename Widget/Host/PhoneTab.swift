@@ -338,6 +338,13 @@ struct PhoneReceiptView: View {
                 LabeledContent(Words.t("Recent reports at last read")) {
                     Text(Words.t("%d direct · %d relayed", c.direct, c.relayed))
                 }
+                if let matches = c.matchingDirect, let missing = c.unversionedDirect,
+                   c.direct > 0, c.direct <= seen.macs, (0...c.direct).contains(missing),
+                   (0...(c.direct - missing)).contains(matches) {
+                    LabeledContent(Words.t("Direct reports vs %@", reader.rawValue)) {
+                        Text(Words.t("%d same · %d different · %d unknown", matches, c.direct - missing - matches, missing))
+                    }
+                }
                 if c.unknown > 0 || c.stale > 0 {
                     Text(Words.t("%d routes unknown · %d delayed", c.unknown, c.stale)).foregroundStyle(.secondary)
                 }

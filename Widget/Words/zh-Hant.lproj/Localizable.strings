@@ -680,6 +680,8 @@
 "Alert when remaining plan usage falls below" = "方案剩餘額度低於此比例時提醒";
 "Check the iPhone clock" = "請檢查 iPhone 時間";
 "iPhone build" = "iPhone 組建版本";
+"Direct reports vs %@" = "直傳版本與 %@ 比對";
+"%d same · %d different · %d unknown" = "%d 台相同 · %d 台不同 · %d 台未知";
 "Recent reports at last read" = "上次讀取時的近期回報";
 "%d direct · %d relayed" = "%d 台直接回報 · %d 台代轉";
 "%d routes unknown · %d delayed" = "%d 台來源不明 · %d 台回報延遲";

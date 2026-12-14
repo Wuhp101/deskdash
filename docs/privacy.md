@@ -163,7 +163,7 @@ The iPhone, iPad and Mac also share layout settings in `settings/phone.json`.
 The hidden list contains the IDs of hidden Macs. Each visibility edit also records a revision keyed by a
 SHA-256 digest of the ID. This persists after showing the Mac again to reject stale edits. Anyone who
 knows an ID can match its digest. The iPhone records its read time,
-build and aggregate device, delivery, delay, download and error counts in `settings/phone-seen.json`.
+build and aggregate device, delivery, revision match, delay, download and error counts in `settings/phone-seen.json`.
 The iPad writes the same fields to `settings/pad-seen.json`. No unique mobile hardware identifier is added.
 The receipt contains no device identifiers, names, paths or error descriptions. The last 300 diagnostic lines in `.deskdash-iphone.log`
 can include app or widget read times, access results, counts and error codes. Older versions could include

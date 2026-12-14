@@ -677,10 +677,12 @@
 "Alert when remaining plan usage falls below" = "Alert when remaining plan usage falls below";
 "Check the iPhone clock" = "Check the iPhone clock";
 "iPhone build" = "iPhone build";
+"Direct reports vs %@" = "Direct reports vs %@";
+"%d same · %d different · %d unknown" = "%d same · %d different · %d unknown";
 "Recent reports at last read" = "Recent reports at last read";
 "%d direct · %d relayed" = "%d direct · %d relayed";
 "%d routes unknown · %d delayed" = "%d routes unknown · %d delayed";
-"%d downloads pending · %d read errors" = "%d downloads pending · %d read errors";
+"%d downloads pending · %d read errors" = "Pending downloads: %d · Read errors: %d";
 
 /* Local model sources */
 "%d available models" = "Available models: %d";

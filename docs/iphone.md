@@ -117,6 +117,13 @@ local cached reports and secondary folders. The phone records its first observat
 each report. A readable file that iCloud says is being replaced counts as pending. If it finishes
 downloading before the scan reads it, the receipt counts the report once and clears the pending
 entry. Repeated reads preserve the original observation time for the same source timestamp.
+For recent direct reports only, the reader compares the exact stamped Git revision
+with its own and returns counts for matching and missing revisions. The Mac derives
+the differing count from the remaining direct reports. Different revisions can be
+compatible, and matching revisions alone do not establish successful updates. No
+individual Mac revision is copied into the receipt. Readers without a revision
+omit the comparison. Check the Mac update receipts separately.
+
 A read receipt does not confirm installation
 on a particular phone or that a user opened a page. Old readers include fewer fields.
 During continuous use each process writes about every five minutes, or after a minute

@@ -276,7 +276,7 @@ extension PhoneFolderTests {
         }
         let receipt = try XCTUnwrap(report())
         XCTAssertEqual(receipt.macs, 4)
-        XCTAssertEqual(receipt.counts, .init(direct: 1, relayed: 1, unknown: 1, stale: 1, pending: 2, problems: 1))
+        XCTAssertEqual(receipt.counts, .init(direct: 1, relayed: 1, unknown: 1, stale: 1, pending: 2, problems: 1, matchingDirect: 0, unversionedDirect: 1))
         let (encoder, decoder) = PhoneSettings.coder()
         let data = try encoder.encode(receipt)
         let text = String(decoding: data, as: UTF8.self)
@@ -395,5 +395,38 @@ extension PhoneFolderTests {
                 XCTAssertEqual(try Data(contentsOf: to), ["fresh", "same"].contains(change) ? direct : initial, change)
             }
         }
+    }
+}
+
+extension PhoneFolderTests {
+    func testReaderRevisionCountsOnlyCurrentDirectReports() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var scan = RemoteFolder.Scan()
+        scan.listed = true
+        let rows: [(RemoteStatus.PhoneDelivery?, String?, Double)] = [
+            (.direct, "abc1234", 5), (.direct, "abc1235", 5), (.direct, nil, 5),
+            (.direct, "invalid", 5), (.relayed, "abc1234", 5), (nil, "abc1234", 5), (.direct, "abc1234", 3600)
+        ]
+        for (i, row) in rows.enumerated() {
+            var mac = RemoteStatus(id: "sample-\(i)", name: "Example", written: now - row.2)
+            mac.phoneDelivery = row.0
+            mac.build = row.1.map { .init(commit: $0, date: now) }
+            scan.macs.append(mac)
+        }
+        func receipt(_ build: String?) throws -> PhoneSeen {
+            try XCTUnwrap(PhoneSeen.receipt(scan: scan, pending: [], at: now, build: build, version: nil))
+        }
+        for reader in [nil, "", "invalid", "12345"] {
+            XCTAssertNil(try receipt(reader).counts?.matchingDirect)
+        }
+        let first = try receipt("abc1234")
+        XCTAssertEqual(first.counts?.matchingDirect, 1)
+        XCTAssertEqual(first.counts?.unversionedDirect, 2)
+        let data = try PhoneSettings.coder().0.encode(first)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("abc1235"))
+        scan.macs[1].build?.commit = "abc1234"
+        let next = try receipt("abc1234")
+        XCTAssertEqual(next.counts?.matchingDirect, 2)
+        XCTAssertTrue(next.shouldReplace(first, at: now + 60))
     }
 }
