@@ -1037,17 +1037,22 @@ struct WaitingTracker {
         let starts: Set<Date>?
     }
     private var seen: [String: Sample] = [:]
+    // A report can advance the source clock even when its activity is private
+    // or unavailable. Keep the last measured count separate for deduplication.
+    private var latestReport: [String: Date] = [:]
     private var started = false
     private(set) var triggeredIDs: Set<String> = []
 
     mutating func observe(_ visible: [RemoteStatus], at now: Date) -> Bool {
         seen = seen.filter { now.timeIntervalSince($0.value.written) < RemoteStatus.forgetAfter }
+        latestReport = latestReport.filter { now.timeIntervalSince($0.value) < RemoteStatus.forgetAfter }
         triggeredIDs.removeAll()
         for mac in visible where !mac.offline(at: now) {
+            if let latest = latestReport[mac.id], latest >= mac.written { continue }
+            latestReport[mac.id] = mac.written
             let starts = mac.sessions?.filter { $0.state == "waiting" && $0.since <= mac.written }.map(\.since)
             guard let count = mac.reportedActivity?.waiting, count >= 0 else { continue }
             let before = seen[mac.id]
-            if let before, before.written >= mac.written { continue }
             let dates = starts.flatMap { $0.count == count ? Set($0) : nil }
             if started && count > 0 {
                 if count > (before?.count ?? 0) { triggeredIDs.insert(mac.id) }

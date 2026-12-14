@@ -73,12 +73,12 @@ extension PhoneSettings {
 struct BoardAlertTracker {
     private struct Observation {
         var limit: Int
-        var written: Date
         var active: Bool
         var day: Date?
     }
 
     private var source: String?
+    private var latestReport: Date?
     private var previous: [ReportCard: Observation] = [:]
 
     mutating func observe(_ macs: [RemoteStatus], settings: PhoneSettings, at now: Date) -> [ReportCard] {
@@ -86,15 +86,22 @@ struct BoardAlertTracker {
         let enabled = settings.boardCards.filter { settings[limit: $0] > 0 }
         previous = previous.filter { enabled.contains($0.key) && settings[limit: $0.key] == $0.value.limit }
         guard let mac = settings.boardMac(in: macs, at: now) else { return [] }
+        guard !mac.offline(at: now) else { return [] }
+        let repeated = source == mac.id && latestReport == mac.written
         if source != mac.id {
             previous.removeAll()
             source = mac.id
+        } else if let latestReport, mac.written < latestReport {
+            return []
         }
+        // Even a report without the selected measurements supersedes older
+        // snapshots. Retain each card’s last measured state across the gap.
+        latestReport = mac.written
         var fired: [ReportCard] = []
         for card in enabled {
             let limit = settings[limit: card]
             let old = previous[card]
-            if let old, mac.written <= old.written { continue }
+            if repeated && old != nil { continue }
             guard let value = card.measured(mac, at: now) else { continue }
             let day = card == .tokens ? mac.tokens?.dayStart : nil
             let exceeded = card.exceeds(value, limit: limit)
@@ -104,7 +111,7 @@ struct BoardAlertTracker {
             // within the same day never triggers a second daily alert.
             let retained = old?.active == true && !newDay && (card == .tokens ||
                 (card == .battery ? value < Double(limit + 3) : value > Double(limit - 3)))
-            previous[card] = Observation(limit: limit, written: mac.written, active: exceeded || retained, day: day)
+            previous[card] = Observation(limit: limit, active: exceeded || retained, day: day)
         }
         return fired
     }

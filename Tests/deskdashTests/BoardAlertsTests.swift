@@ -38,6 +38,35 @@ final class BoardAlertsTests: XCTestCase {
         XCTAssertEqual(tracker.observe([sample(414, 0.3)], settings: settings, at: start + 414), [])
     }
 
+    func testDelayedReportsAcrossMissingFields() {
+        var settings = PhoneSettings()
+        settings.waitingAlerts = true
+        settings.boardEnabled = true
+        settings.boardCards = [.battery]
+        settings[limit: .battery] = 20
+        for initial in [true, false] {
+            var tracker = PhoneAttentionTracker()
+            // A newer report with withheld fields supersedes delayed readings
+            // without proving either a new crossing or a recovery.
+            let rows: [(Int, Bool?, Bool)] = [
+                (0, initial, false), (3, nil, false), (1, !initial, false),
+                (2, !initial, false), (3, !initial, false), (4, initial, false), (5, false, false),
+                (6, nil, false), (7, true, true), (8, true, false)
+            ]
+            for (stamp, state, fire) in rows {
+                var mac = RemoteStatus(id: "lab", name: "Lab", written: start + Double(stamp))
+                if let state {
+                    mac.agents = .init(waiting: state ? 1 : 0)
+                    mac.battery = .init(level: state ? 0.1 : 0.6, charging: false,
+                                        onPower: false, minutesLeft: nil, lowPower: false)
+                }
+                let alerts = tracker.observe([mac], meters: [], settings: settings, at: start + 10)
+                XCTAssertEqual(alerts.waiting.contains(mac.id), fire, "waiting at \(stamp)")
+                XCTAssertEqual(alerts.board[mac.id]?[.battery] != nil, fire, "battery at \(stamp)")
+            }
+        }
+    }
+
     func testDailyUsageNeedsVerifiedWindow() {
         var settings = PhoneSettings()
         settings.boardEnabled = true
