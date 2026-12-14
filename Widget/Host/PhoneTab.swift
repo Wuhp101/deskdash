@@ -13,10 +13,13 @@ final class PhoneSettingsStore: ObservableObject {
     @Published var read: Date?
     @Published var error: String?
     private var folder: URL?
+    private var pendingRead: UUID?
     private let writes = DispatchQueue(label: "deskdash.mac.phone-settings", qos: .utility)
 
     /// Reads `path` off the main thread (iCloud may make a read wait while it brings a file down).
-    func load(_ path: String) {
+    func load(_ path: String, periodic: Bool = false) {
+        if periodic && pendingRead != nil { return }
+        pendingRead = nil
         guard !path.isEmpty else {
             padSeen = nil
             settings = PhoneSettings()
@@ -31,15 +34,24 @@ final class PhoneSettingsStore: ObservableObject {
             (seen, macs, read, error) = (nil, [], nil, nil)
         }
         folder = url
+        let token = UUID()
+        pendingRead = token
         DispatchQueue.global(qos: .utility).async {
             let settings = PhoneSettings.read(from: url)
             let seen = PhoneSeen.read(from: url)
             let pad = PhoneSeen.read(from: url, reader: .pad)
             let scan = RemoteFolder.scan(url, ownID: nil)
             DispatchQueue.main.async {
-                guard self.folder == url else { return }
-                // Kept when newer: a change made here a moment ago may not be back from the folder yet.
-                self.settings = PhoneSettings.newer(self.settings, settings) ?? PhoneSettings()
+                guard self.folder == url, self.pendingRead == token else { return }
+                self.pendingRead = nil
+                // Reconcile an offline edit that iCloud replaced after a successful local save.
+                // Never create a file from defaults or a missing/unreadable remote copy.
+                if let settings {
+                    let local = self.settings
+                    let merged = local == PhoneSettings() ? settings : PhoneSettings.newer(local, settings) ?? settings
+                    self.settings = merged
+                    if merged != settings { self.save(merged, to: url) }
+                }
                 self.padSeen = pad
                 (self.seen, self.macs, self.read) = (seen, scan.macs, Date())
             }
@@ -51,6 +63,10 @@ final class PhoneSettingsStore: ObservableObject {
         guard let folder else { return }
         let s = settings.editing(by: name, edit)
         settings = s
+        save(s, to: folder)
+    }
+
+    private func save(_ s: PhoneSettings, to folder: URL) {
         writes.async {
             do {
                 let saved = try s.write(to: folder)
@@ -110,6 +126,13 @@ struct PhoneTab: View {
         .formStyle(.grouped)
         .onAppear { store.load(folder) }
         .onChange(of: folder) { _, new in store.load(new) }
+        .task(id: folder) {
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                guard !Task.isCancelled else { return }
+                store.load(folder, periodic: true)
+            }
+        }
     }
 
     private var status: some View {

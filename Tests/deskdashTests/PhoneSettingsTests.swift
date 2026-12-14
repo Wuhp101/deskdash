@@ -163,6 +163,47 @@ final class PhoneSettingsTests: XCTestCase {
 }
 
 extension PhoneSettingsTests {
+    func testIndependentVisibilityAcrossOfflineDevices() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let base = PhoneSettings().editing(by: "Mac", at: now) { $0.hidden = ["a", "b"] }
+        let phone = base.editing(by: "Phone", at: now + 1) { $0.hidden = ["b", "c"] }
+        let tablet = base.editing(by: "Tablet", at: now + 1) { $0.hidden = ["a", "d"] }
+        let mac = base.editing(by: "Mac", at: now + 2) { $0.hidden.append("e") }
+        let restored = phone.editing(by: "Phone", at: now + 3) { $0.hidden.removeAll { $0 == "c" } }
+        for order in [[phone, tablet, mac], [mac, tablet, phone], [tablet, mac, phone]] {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            for item in order { try item.write(to: folder) }
+            let merged = try XCTUnwrap(PhoneSettings.read(from: folder))
+            XCTAssertEqual(merged.hidden, ["c", "d", "e"])
+            XCTAssertEqual(merged, PhoneSettings.newer(merged, base))
+            XCTAssertEqual(merged, PhoneSettings.newer(mac, PhoneSettings.newer(tablet, phone)))
+            try restored.write(to: folder)
+            for old in order { try old.write(to: folder) }
+            XCTAssertEqual(PhoneSettings.read(from: folder)?.hidden, ["d", "e"])
+        }
+    }
+
+    func testLegacyVisibilityBaselineAndRestoration() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var old = PhoneSettings()
+        old.hidden = ["example-a"]
+        old.changed = now
+        let phone = old.editing(by: "Phone", at: now + 2) { $0.hidden = [] }
+        let mac = old.editing(by: "Mac", at: now + 3) { $0.hidden.append("example-b") }
+        let restored = try XCTUnwrap(PhoneSettings.newer(phone, mac))
+        XCTAssertEqual(restored.hidden, ["example-b"])
+        let payload = try PhoneSettings.coder().0.encode(restored)
+        XCTAssertFalse(String(decoding: payload, as: UTF8.self).contains("example-a"))
+        for (offset, expected) in [(1.0, ["example-b", "example-c"]), (4.0, ["example-c"])] {
+            old.changed = now + offset
+            old.hidden = ["example-c"]
+            let merged = try XCTUnwrap(PhoneSettings.newer(old, restored))
+            XCTAssertEqual(merged.hidden, expected)
+            XCTAssertEqual(merged, PhoneSettings.newer(restored, old))
+            XCTAssertEqual(merged, PhoneSettings.newer(merged, phone))
+        }
+    }
+
     func testConcurrentFieldsAndClockResolution() throws {
         let base = PhoneSettings()
         let now = Date(timeIntervalSince1970: 1_800_000_000.123)

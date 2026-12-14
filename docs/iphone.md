@@ -141,6 +141,19 @@ Waiting counts in the heading refer to all visible Macs. The card counts refer o
 Mac. Tap a device card for its report. A legacy client can still update the old fields. A current
 client that retains the board revisions will merge them back on its next sync.
 
+### Visibility after reconnecting
+
+The hidden list syncs one Mac at a time. For example, hiding a laptop on the phone and a desktop on
+the tablet while offline keeps both hidden once their settings merge. Showing the laptop again leaves
+the desktop hidden. A delayed copy of an earlier hide cannot reverse that change. For simultaneous
+changes to the same Mac, clients use the revision time and then a random edit identifier to agree.
+Older clients that write only the whole list can still replace multiple choices in one edit.
+
+While the iPhone settings tab is open on Mac, it checks the folder each minute. If a different copy
+arrives, it merges the two versions and writes the result under file coordination. It skips missing
+or unreadable settings during this check. This requires at least one current client to retain each
+edit until it can merge. It cannot recover changes lost from all copies.
+
 ## Token coverage
 
 The totals describe recent reports. If a Mac stops reporting, its counts leave the total

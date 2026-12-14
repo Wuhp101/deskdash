@@ -30,12 +30,12 @@ Keep all nine rows open until their remaining checks have evidence. A simulator 
 | Item | Implemented or exercised locally | Remaining acceptance work |
 | --- | --- | --- |
 | 1 | Replay tests for streams, partial writes, duplicate events, archive recovery, unreadable folders and calendar boundaries. Read-only usage audit and [daily provider comparison](../README.md#compare-daily-usage-with-a-provider-report) with synthetic exports. | Reconcile against opt-in provider totals for matching accounts, scopes and dates. Check state transitions against observed jobs. |
-| 2 | Source age, clock skew, delayed reads, wake and relay tests. | Compare three independent writers with phone receipts during sleep, reconnect and loss of the relay. |
+| 2 | Source age, clock skew, delayed reads, wake, relay and offline per-Mac visibility merge tests. | Compare three independent writers with phone receipts during sleep, reconnect and loss of the relay. |
 | 3 | Data selection, bounded file reads, redaction and isolated probe tests. | Verify recipients and fields on installed builds with consent off and on, including locked screens. |
 | 4 | Enrollment retries, signed update checks, recovery and fresh running-build comparisons against bounded receipts. | Exercise first install, migration, pause, rollback and two successive private releases on the fleet. |
 | 5 | Source controls, local probes and selective aggregate sharing. | Verify capabilities, revocation and stale samples against supported local and custom providers. |
 | 6 | Shared typography, report symbols and two-orientation previews. | Check VoiceOver, larger text, contrast and actual StandBy on hardware. |
-| 7 | Board editor, duplication, conditional cards, thresholds, layout overrides and undo. | Check disconnected simultaneous edits, reset and persistence after upgrade across devices. |
+| 7 | Board editor, duplication, conditional cards, thresholds, layout overrides and undo. Synthetic Mac reconnect with independent portrait and landscape edits. | Check disconnected simultaneous edits, reset and persistence after upgrade across devices. |
 | 8 | Seven presets, foreground crossings, redacted notifications and route tests. | Verify system delivery, deep links, lock-screen previews and energy use on devices. |
 | 9 | iPad layouts, paired iPhone and Watch simulator delivery, hidden-device clearing and restoration, unsigned three-target archive. | Test on hardware, verify distribution and disclosures, then record owner review and availability. |
 

@@ -1,9 +1,10 @@
 import Foundation
+import CryptoKit
 
 // What the iPhone app shows (docs/iphone.md), kept beside the Macs' status files in the shared folder, as
 // settings/phone.json, so deskdash Widgets on a Mac (Other Macs › iPhone) and the iPhone change the same settings. The
 // newer change wins per field. Older writers provide only a single time for all fields. A folder, not a .json at the
-// folder's top, because RemoteFolder takes every one of those for a Mac's status. Foundation only: compiled into the
+// folder's top, because RemoteFolder takes every one of those for a Mac's status. Compiled into the
 // package, the Mac's widgets app and the iPhone app.
 
 struct PhoneSettings: Codable, Equatable, Sendable {
@@ -203,7 +204,36 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         merge("turns", \.turns)
         merge("keepAwake", \.keepAwake)
         merge("sound", \.sound)
+        // Older readers still use the aggregate clock. An older writer replacing the
+        // list establishes a baseline for every ID, including those it made visible.
         merge("hidden", \.hidden)
+        let leftBase = original.revisions?["visibilityBase"] ?? original.revisions?["hidden"] ?? original.fallback
+        let rightBase = other.revisions?["visibilityBase"] ?? other.revisions?["hidden"] ?? other.fallback
+        let baseline = edit == nil ? max(leftBase, rightBase) : rightBase
+        stamps["visibilityBase"] = baseline
+        let leftHidden = Set(original.hidden), rightHidden = Set(other.hidden)
+        // Keep a revision for a restored Mac without retaining its raw ID in the
+        // revision map. Delayed copies must not undo an explicit restoration.
+        func visibilityKey(_ id: String) -> String {
+            "visibility." + Data(SHA256.hash(data: Data(id.utf8))).base64EncodedString()
+        }
+        for replica in [original, other] {
+            for (key, stamp) in replica.revisions ?? [:] where key.hasPrefix("visibility.") && stamp > baseline {
+                stamps[key] = max(stamps[key] ?? baseline, stamp)
+            }
+        }
+        if let edit {
+            for id in leftHidden.symmetricDifference(rightHidden) { stamps[visibilityKey(id)] = edit }
+            result.hidden = leftHidden.sorted()
+        } else {
+            result.hidden = leftHidden.union(rightHidden).filter { id in
+                let key = visibilityKey(id)
+                let left = max(original.revisions?[key] ?? leftBase, leftBase)
+                let right = max(other.revisions?[key] ?? rightBase, rightBase)
+                if left == right { return true } // conflicting evidence at the same instant: hide
+                return left > right ? leftHidden.contains(id) : rightHidden.contains(id)
+            }.sorted()
+        }
         merge("language", \.language)
         merge("night", \.night)
         merge("waitingAlerts", \.waitingAlerts, legacy: false)
