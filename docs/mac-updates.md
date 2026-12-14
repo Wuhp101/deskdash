@@ -8,6 +8,16 @@ Publish once from the development Mac. Private releases with an embedded updater
 2. With committed changes on a clean `desktop-widget`, double-click [Publish Updates.command](../scripts/Publish%20Updates.command). Review the revision and type `PUBLISH` to authorize this release. No Git push is involved. The owner can run `scripts/release-widget.sh --check` separately to check signing prerequisites.
 3. Wait for “Published”. The script builds universal apps, signs and notarizes them, staples their tickets and signs and notarizes the disk image. It verifies the publisher and copies the image before replacing `iCloud Drive/deskdash Updates/latest.json`. A local copy there can still be waiting to upload. Keep the publisher clock correct and serialize releases.
 
+The publisher records the current index build and digest before signing. Under local
+file coordination it checks both again before copying and before promotion. A changed
+or pending index, an existing image at the destination or a failed digest check stops
+publication. A failed copy can leave a hidden partial file. Only the named image in
+the index is used by the updater. Coordination cannot serialize disconnected publishers
+on different Macs. Keep one designated release Mac.
+
+Run `sh scripts/test-fleet-publisher.sh` to exercise successive releases and competing
+processes in a temporary folder with synthetic data, without signing or uploading.
+
 ## Automatic enrollment
 
 The private image carries a signed updater inside both apps. A running dock service or widget feeder starts that helper in the background. It checks the enclosing app, service and version, then installs the per-user update job. An already enrolled Mac adopts a newer helper only after the active update has finished. Pausing removes the job but leaves the local helper in place. That combination suppresses automatic enrollment until the owner explicitly enables it again.

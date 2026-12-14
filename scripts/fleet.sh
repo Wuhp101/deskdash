@@ -7,19 +7,16 @@ prepare_fleet() {
   [ -d "$cloud" ] || { echo "iCloud Drive unavailable."; exit 1; }
   channel="$cloud/deskdash Updates"
   build=$(date +%Y%m%d%H%M%S)
-  if [ -e "$channel/latest.json" ]; then
-    previous=$(plutil -extract build raw "$channel/latest.json")
-    [ "$build" -gt "$previous" ] || { echo "Check the publisher clock."; exit 1; }
-  elif [ -e "$channel/.latest.json.icloud" ]; then
-    echo "Download latest.json from iCloud first."; exit 1
-  fi
+  mkdir -p .build
+  release_root=$(mktemp -d .build/fleet.XXXXXXXX)
+  publisher="$release_root/publisher"
+  xcrun swiftc -parse-as-library Updater/Channel.swift scripts/FleetPublisher.swift -o "$publisher"
+  baseline=$("$publisher" "$channel" "$build")
   echo "Release $build from $revision. Sign both apps and their updater, send to Apple for notarization,"
   echo "then publish to private iCloud Drive for automatic installation on enrolled Macs."
   printf 'Type PUBLISH to continue: '
   read -r answer
   [ "$answer" = PUBLISH ] || exit 1
-  mkdir -p .build
-  release_root=$(mktemp -d .build/fleet.XXXXXXXX)
 }
 
 notarize() {
@@ -84,12 +81,6 @@ publish_fleet() {
     echo "Checkout changed during release. Nothing published."; exit 1
   }
   digest=$(shasum -a 256 "$work/$image" | cut -d ' ' -f 1)
-  mkdir -p "$channel"
-  [ ! -e "$channel/$image" ] || exit 1
-  cp "$work/$image" "$channel/.$image.partial"
-  cmp "$work/$image" "$channel/.$image.partial"
-  mv "$channel/.$image.partial" "$channel/$image"
-  printf '{"build":%s,"sha256":"%s"}\n' "$build" "$digest" > "$channel/.$build.partial"
-  mv "$channel/.$build.partial" "$channel/latest.json"
+  "$publisher" "$channel" "$build" "$baseline" "$work/$image" "$digest"
   echo "Published $image. On a new Mac open the disk image and double-click deskdash Updates."
 }
