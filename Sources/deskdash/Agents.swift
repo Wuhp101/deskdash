@@ -163,10 +163,15 @@ final class AgentsService {
     private func monitorTools(restart: Bool = false) {
         let sources = dash.config.agents.localTools.prefix(8).filter(\.enabled).map(\.probeConfiguration)
         guard restart || sources != tools else { return }
+        // An unrelated source edit must not erase the freshness baseline of an
+        // unchanged endpoint. Revocation, port changes and wake still reset it.
+        let previousSources = tools
         tools = sources
         probing?.cancel()
         probing = nil
-        dash.toolReadings = []
+        dash.toolReadings = restart ? [] : dash.toolReadings.filter { reading in
+            previousSources.contains(where: reading.matches) && sources.contains(where: reading.matches)
+        }
         guard !sources.isEmpty else { return }
         probing = Task { [weak self, dash, probe] in
             while !Task.isCancelled {

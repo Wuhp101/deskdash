@@ -413,6 +413,14 @@ private actor SuspendedModelProbe {
                                  sample: ModelSample(provider: source.provider, sampled: Date(), loaded: count))
     }
 
+    func waitForProbe(_ n: Int) async throws {
+        for _ in 0..<200 {
+            if calls >= n { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        _ = try XCTUnwrap(pending[n], "Missing probe \(n)")
+    }
+
     func finish(_ index: Int, count: Int) { pending.removeValue(forKey: index)?.resume(returning: count) }
 }
 
@@ -427,21 +435,14 @@ extension LocalToolsTests {
         let dashboard = Dashboard(config: cfg)
         let gate = SuspendedModelProbe()
         let service = AgentsService(dash: dashboard) { await gate.run($0, $1) }
-        func waitForProbe(_ n: Int) async throws {
-            for _ in 0..<200 {
-                if await gate.calls >= n { return }
-                try await Task.sleep(for: .milliseconds(5))
-            }
-            XCTFail("Missing probe \(n)")
-        }
         service.reconfigure(from: cfg.agents)
-        try await waitForProbe(1)
+        try await gate.waitForProbe(1)
         let old = try XCTUnwrap(service.probing)
         dashboard.toolReadings = [.init(id: source.id, provider: source.provider, port: source.port,
                                         sample: ModelSample(provider: source.provider, sampled: Date(), loaded: 4))]
         service.resumeTools()
         XCTAssertTrue(dashboard.toolReadings.isEmpty)
-        try await waitForProbe(2)
+        try await gate.waitForProbe(2)
         await gate.finish(2, count: 1)
         for _ in 0..<200 where dashboard.toolReadings.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         await gate.finish(1, count: 5)
@@ -450,7 +451,7 @@ extension LocalToolsTests {
         XCTAssertFalse(inherited)
         XCTAssertEqual(LocalTool.shared([source], dashboard.toolReadings, at: Date())?.first?.loaded, 1)
         service.resumeTools()
-        try await waitForProbe(3)
+        try await gate.waitForProbe(3)
         let active = try XCTUnwrap(service.probing)
         dashboard.config.agents.localTools = []
         service.reconfigure(from: cfg.agents)
@@ -493,5 +494,53 @@ extension LocalToolsTests {
             source[sharing: field] = false
             XCTAssertNil(LocalTool.shared([source], [reading], at: clock))
         }
+    }
+}
+
+extension LocalToolsTests {
+    @MainActor
+    func testUnchangedProbeKeepsItsTimestampAcrossOtherSourceChanges() async throws {
+        var retained = LocalTool(.custom)
+        retained.enabled = true
+        retained[sharing: .generating] = true
+        var removed = LocalTool(.ollama)
+        removed.enabled = true
+        var cfg = Config()
+        cfg.agents.localTools = [retained, removed]
+        let dashboard = Dashboard(config: cfg)
+        let sample = ModelSample(provider: .custom, sampled: now, generating: 1)
+        let retainedReading = LocalTool.Reading(id: retained.id, provider: .custom, port: retained.port, sample: sample)
+        let gate = SuspendedModelProbe()
+        let service = AgentsService(dash: dashboard) { await gate.run($0, $1) }
+        service.reconfigure(from: cfg.agents)
+        try await gate.waitForProbe(2)
+        let old = try XCTUnwrap(service.probing)
+        dashboard.toolReadings = [retainedReading, .init(id: removed.id, provider: .ollama, port: removed.port)]
+        dashboard.config.agents.localTools = [retained]
+        service.reconfigure(from: cfg.agents)
+        XCTAssertEqual(dashboard.toolReadings, [retainedReading])
+        try await gate.waitForProbe(3)
+        let inherited = await gate.inheritedSample
+        XCTAssertTrue(inherited)
+        let late = Data(#"{"timestamp":999,"generating":0}"#.utf8)
+        XCTAssertThrowsError(try retained.parse(late, now: now + 1, previous: dashboard.toolReadings.first?.sample))
+        await gate.finish(2, count: 7)
+        await gate.finish(1, count: 3)
+        await old.value
+        XCTAssertEqual(dashboard.toolReadings, [retainedReading])
+        let active = try XCTUnwrap(service.probing)
+        retained.port += 1
+        dashboard.config.agents.localTools = [retained]
+        service.reconfigure(from: cfg.agents)
+        XCTAssertTrue(dashboard.toolReadings.isEmpty)
+        try await gate.waitForProbe(4)
+        let changed = try XCTUnwrap(service.probing)
+        dashboard.config.agents.localTools = []
+        service.reconfigure(from: cfg.agents)
+        await gate.finish(3, count: 1)
+        await gate.finish(4, count: 1)
+        await active.value
+        await changed.value
+        XCTAssertTrue(dashboard.toolReadings.isEmpty)
     }
 }
