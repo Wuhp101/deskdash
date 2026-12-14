@@ -47,9 +47,10 @@ final class PhoneSettingsStore: ObservableObject {
             let draft = Self.writes.sync { target?.read() }
             let remote = PhoneSettings.read(from: url)
             let settings = PhoneSettings.newer(remote, draft)
-            let seen = PhoneSeen.read(from: url)
-            let pad = PhoneSeen.read(from: url, reader: .pad)
+            let (seen, phonePending) = PhoneSeen.inspect(from: url, reader: .phone)
+            let (pad, padPending) = PhoneSeen.inspect(from: url, reader: .pad)
             let scan = RemoteFolder.scan(url, ownID: nil)
+            let downloads = scan.downloading.count + [phonePending, padPending].filter { $0 }.count
             DispatchQueue.main.async {
                 guard self.folder == url, self.pendingRead == token else { return }
                 self.pendingRead = nil
@@ -71,8 +72,8 @@ final class PhoneSettingsStore: ObservableObject {
                 let now = Date()
                 if !scan.listed {
                     self.scanNote = Words.t("The folder cannot be read: it is not there, or macOS has not let this app read it yet.")
-                } else if !scan.downloading.isEmpty || !scan.problems.isEmpty {
-                    self.scanNote = Words.t("%d downloads pending · %d read errors", scan.downloading.count, scan.problems.count)
+                } else if downloads > 0 || !scan.problems.isEmpty {
+                    self.scanNote = Words.t("%d downloads pending · %d read errors", downloads, scan.problems.count)
                 } else {
                     self.scanNote = nil
                 }

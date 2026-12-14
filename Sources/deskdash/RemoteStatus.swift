@@ -719,7 +719,7 @@ enum RemoteFolder {
 
     static func coder() -> JSONDecoder { RemoteStatus.coder().1 }
 
-    private static func requestDownload(_ url: URL, placeholder: URL?) {
+    static func requestDownload(_ url: URL, placeholder: URL?) {
         do {
             try FileManager.default.startDownloadingUbiquitousItem(at: url)
         } catch {

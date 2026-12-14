@@ -20,6 +20,38 @@ final class PhoneFolderTests: XCTestCase {
         }
     }
 
+    func testReceiptDownloadRecovery() throws {
+        for reader in PhoneSeen.Reader.allCases {
+            for mode in ["current", "downloaded", "notDownloaded", "changedDuringRead", "placeholder", "missing", "link"] {
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                let file = PhoneSeen.url(in: folder, reader: reader)
+                let marker = file.deletingLastPathComponent().appendingPathComponent("." + file.lastPathComponent + ".icloud")
+                let receipt = PhoneSeen(read: Date(timeIntervalSince1970: 1800000000), macs: 2)
+                if mode != "missing" { try receipt.write(to: folder, reader: reader) }
+                if mode == "placeholder" { try Data().write(to: marker) }
+                if mode == "link" { try FileManager.default.createSymbolicLink(at: marker, withDestinationURL: file) }
+                var checks = 0
+                var requests = 0
+                let result = PhoneSeen.inspect(from: folder, reader: reader, request: { url, placeholder in
+                    requests += 1
+                    XCTAssertEqual(url, file)
+                    XCTAssertEqual(placeholder, mode == "placeholder" ? marker : nil)
+                }, status: { _, _ in
+                    checks += 1
+                    if mode == "notDownloaded" { return .notDownloaded }
+                    if mode == "downloaded" || (mode == "changedDuringRead" && checks > 1) { return .downloaded }
+                    return .current
+                })
+                let pending = ["downloaded", "notDownloaded", "changedDuringRead", "placeholder"].contains(mode)
+                XCTAssertEqual(result.pending, pending, mode)
+                XCTAssertEqual(requests, pending ? 1 : 0, mode)
+                XCTAssertEqual(result.receipt, mode == "current" ? receipt : nil, mode)
+                if mode == "placeholder" { try FileManager.default.moveItem(at: marker, to: folder.appendingPathComponent("resolved")) }
+                if pending { XCTAssertEqual(PhoneSeen.read(from: folder, reader: reader), receipt, mode) }
+            }
+        }
+    }
+
     func testPublicationRecovery() {
         let t = Date(timeIntervalSince1970: 1_800_000_000)
         for (failed, resumed, seconds, expected) in [

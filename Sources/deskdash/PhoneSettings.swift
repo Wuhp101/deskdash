@@ -440,15 +440,42 @@ struct PhoneSeen: Codable, Equatable, Sendable {
     }
 
     static func read(from folder: URL, reader: Reader = .phone) -> PhoneSeen? {
+        inspect(from: folder, reader: reader, request: nil).receipt
+    }
+
+    /// Only the settings tab requests a pending receipt. The fleet diagnostic stays passive.
+    static func inspect(from folder: URL, reader: Reader,
+                        request: ((URL, URL?) -> Void)? = RemoteFolder.requestDownload,
+                        status: RemoteFolder.DownloadStatus = { _, values in values?.ubiquitousItemDownloadingStatus })
+        -> (receipt: PhoneSeen?, pending: Bool) {
         let file = url(in: folder, reader: reader)
         let placeholder = file.deletingLastPathComponent().appendingPathComponent("." + file.lastPathComponent + ".icloud")
-        guard !FileManager.default.fileExists(atPath: placeholder.path),
-              FileManager.default.fileExists(atPath: file.path),
-              (try? RemoteFolder.validateFile(file)) != nil,
-              let values = try? file.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
-              values.ubiquitousItemDownloadingStatus.map({ $0 == .current }) ?? true,
-              let data = try? RemoteFolder.contents(file, wait: 5) else { return nil }
-        return try? PhoneSettings.coder().1.decode(PhoneSeen.self, from: data)
+        var pending = false
+        func ready() throws -> Bool {
+            try RemoteFolder.validateFile(file)
+            try RemoteFolder.validateFile(placeholder)
+            if FileManager.default.fileExists(atPath: placeholder.path) {
+                pending = true
+                request?(file, placeholder)
+                return false
+            }
+            guard FileManager.default.fileExists(atPath: file.path) else { return false }
+            var probe = file
+            probe.removeAllCachedResourceValues()
+            let values = try probe.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
+            if let state = status(probe, values), state != .current {
+                pending = true
+                request?(file, nil)
+                return false
+            }
+            return true
+        }
+        do {
+            guard try ready() else { return (nil, pending) }
+            let data = try RemoteFolder.contents(file, wait: 5)
+            guard try ready() else { return (nil, pending) }
+            return (try PhoneSettings.coder().1.decode(PhoneSeen.self, from: data), false)
+        } catch { return (nil, false) }
     }
 
     func write(to folder: URL, reader: Reader = .phone) throws {
