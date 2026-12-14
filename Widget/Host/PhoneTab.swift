@@ -14,14 +14,16 @@ final class PhoneSettingsStore: ObservableObject {
     @Published var read: Date?
     @Published var error: String?
     private var folder: URL?
+    private var destination: PhoneSettingsDraft?
     private var pendingRead: UUID?
-    private let writes = DispatchQueue(label: "deskdash.mac.phone-settings", qos: .utility)
+    private static let writes = DispatchQueue(label: "deskdash.mac.phone-settings", qos: .utility)
 
     /// Reads `path` off the main thread (iCloud may make a read wait while it brings a file down).
     func load(_ path: String, periodic: Bool = false) {
         if periodic && pendingRead != nil { return }
         pendingRead = nil
         guard !path.isEmpty else {
+            destination = nil
             scanNote = nil
             padSeen = nil
             settings = PhoneSettings()
@@ -31,6 +33,7 @@ final class PhoneSettingsStore: ObservableObject {
         }
         let url = URL(fileURLWithPath: RemoteFolder.expand(path), isDirectory: true)
         if folder != url {
+            destination = nil
             scanNote = nil
             padSeen = nil
             settings = PhoneSettings()
@@ -40,20 +43,29 @@ final class PhoneSettingsStore: ObservableObject {
         let token = UUID()
         pendingRead = token
         DispatchQueue.global(qos: .utility).async {
-            let settings = PhoneSettings.read(from: url)
+            let target = PhoneSettingsDraft(folder: url, state: WidgetFeed.directory)
+            let draft = Self.writes.sync { target?.read() }
+            let remote = PhoneSettings.read(from: url)
+            let settings = PhoneSettings.newer(remote, draft)
             let seen = PhoneSeen.read(from: url)
             let pad = PhoneSeen.read(from: url, reader: .pad)
             let scan = RemoteFolder.scan(url, ownID: nil)
             DispatchQueue.main.async {
                 guard self.folder == url, self.pendingRead == token else { return }
                 self.pendingRead = nil
+                if self.destination != nil && self.destination != target {
+                    self.settings = PhoneSettings()
+                    self.macs = []
+                    self.error = nil
+                }
+                self.destination = target
                 // Reconcile an offline edit that iCloud replaced after a successful local save.
-                // Never create a file from defaults or a missing/unreadable remote copy.
+                // Only a pending edit can justify a retry without a readable remote copy.
                 if let settings {
                     let local = self.settings
                     let merged = local == PhoneSettings() ? settings : PhoneSettings.newer(local, settings) ?? settings
                     self.settings = merged
-                    if merged != settings { self.save(merged, to: url) }
+                    if draft != nil || merged != remote { self.save(merged, to: url) }
                 }
                 self.padSeen = pad
                 let now = Date()
@@ -78,18 +90,20 @@ final class PhoneSettingsStore: ObservableObject {
     }
 
     private func save(_ s: PhoneSettings, to folder: URL) {
-        writes.async {
+        let target = destination
+        Self.writes.async {
             do {
-                let saved = try s.write(to: folder)
+                let draft = target ?? PhoneSettingsDraft(folder: folder, state: WidgetFeed.directory)
+                let saved = try draft?.save(s) ?? s.write(to: folder)
                 DispatchQueue.main.async {
-                    guard self.folder == folder else { return }
+                    guard self.folder == folder, target == nil || self.destination == target else { return }
                     self.settings = PhoneSettings.newer(self.settings, saved) ?? saved
                     self.error = nil
                 }
             } catch {
                 let message = error.localizedDescription
                 DispatchQueue.main.async {
-                    guard self.folder == folder else { return }
+                    guard self.folder == folder, target == nil || self.destination == target else { return }
                     self.error = t("Could not write the iPhone's settings into the folder: %@", message)
                 }
             }

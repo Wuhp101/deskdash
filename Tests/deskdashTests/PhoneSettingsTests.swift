@@ -465,3 +465,44 @@ extension PhoneSettingsTests {
         XCTAssertEqual(try decoder.decode(PhoneSettings.self, from: encoder.encode(moved)), moved)
     }
 }
+
+#if os(macOS)
+extension PhoneSettingsTests {
+    func testMacDraftRecoveryIsBoundToOriginalDirectory() throws {
+        let fm = FileManager.default
+        for placeholder in [true, false] {
+            let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let folder = root.appendingPathComponent("cloud")
+            let url = PhoneSettings.url(in: folder)
+            let directory = url.deletingLastPathComponent()
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+            let blocked = placeholder ? directory.appendingPathComponent(".phone.json.icloud") : url
+            let bad = Data("{".utf8)
+            try bad.write(to: blocked)
+            let draft = try XCTUnwrap(PhoneSettingsDraft(folder: folder, state: root))
+            let a = PhoneSettings().editing(by: "A") { $0.turns = false }
+            let b = PhoneSettings().editing(by: "B") { $0.sound = true }
+            XCTAssertThrowsError(try draft.save(a))
+            XCTAssertThrowsError(try draft.save(b))
+            XCTAssertEqual(try Data(contentsOf: blocked), bad)
+            let moved = root.appendingPathComponent("original")
+            try fm.moveItem(at: folder, to: moved)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            XCTAssertNil(PhoneSettingsDraft(folder: folder, state: root)?.read())
+            XCTAssertNil(PhoneSettingsDraft(folder: moved, state: root)?.read())
+            XCTAssertThrowsError(try draft.save(a))
+            XCTAssertFalse(fm.fileExists(atPath: url.path))
+            try fm.moveItem(at: folder, to: root.appendingPathComponent("replacement"))
+            try fm.moveItem(at: moved, to: folder)
+            try fm.moveItem(at: blocked, to: root.appendingPathComponent("prior"))
+            try PhoneSettings().editing(by: "C") { $0.hidden = ["sample"] }.write(to: folder)
+            let restored = try XCTUnwrap(PhoneSettingsDraft(folder: folder, state: root))
+            let result = try restored.save(XCTUnwrap(restored.read()))
+            XCTAssertTrue(result.sound)
+            XCTAssertFalse(result.turns)
+            XCTAssertEqual(result.hidden, ["sample"])
+            XCTAssertNil(draft.read())
+        }
+    }
+}
+#endif

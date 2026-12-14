@@ -140,7 +140,10 @@ card independently of order and participate in board undo.
 
 When the shared settings file is a placeholder or iCloud reports a pending download,
 the writer requests the current copy and defers the save. On retry it reads the file
-again under write coordination before merging.
+again under write coordination before merging. When the target directory is identifiable
+and local storage is available, a failed edit on Mac survives closing the settings window.
+The iPhone tab retries on reopening and on its periodic refresh. Moving or replacing
+the target directory prevents automatic replay of the old draft.
 
 When devices edit the board offline, each card kind has its own inclusion revision.
 Reordering cards on one device cannot undo another device's addition or removal.

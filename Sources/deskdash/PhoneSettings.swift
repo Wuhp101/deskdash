@@ -580,3 +580,54 @@ struct ReportHistory {
         current?.restore(&settings)
     }
 }
+
+#if os(macOS)
+/// A failed Mac edit survives closing the settings window. Never replay into
+/// a different directory, even if it has taken over the same path.
+struct PhoneSettingsDraft: Equatable, Sendable {
+    private let file: URL
+    private let folder: URL
+    private let state: URL
+
+    init?(folder: URL, state: URL) {
+        self.folder = folder
+        self.state = state
+        var info = stat()
+        guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
+        let birth = info.st_birthtimespec
+        let key = "\(info.st_dev):\(info.st_ino):\(birth.tv_sec):\(birth.tv_nsec):\(folder.standardizedFileURL.path)"
+        let id = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        file = state.appendingPathComponent("phone-drafts", isDirectory: true).appendingPathComponent(id)
+    }
+
+    func read() -> PhoneSettings? {
+        guard let data = try? RemoteFolder.boundedData(file), !data.isEmpty else { return nil }
+        return try? PhoneSettings.coder().1.decode(PhoneSettings.self, from: data)
+    }
+
+    private func store(_ settings: PhoneSettings?) throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        try RemoteFolder.validateFile(file)
+        let data = try settings.map { try PhoneSettings.coder().0.encode($0) } ?? Data()
+        try RemoteFolder.checkedPayload(data).write(to: file, options: .atomic)
+    }
+
+    /// Serialize through the host's settings queue. A newer edit may have
+    /// started in another window before the previous failure was reported.
+    func save(_ settings: PhoneSettings) throws -> PhoneSettings {
+        guard Self(folder: folder, state: state)?.file == file else { throw CocoaError(.fileWriteUnknown) }
+        let previous = read()
+        let merged = PhoneSettings.newer(settings, previous) ?? settings
+        let saved: PhoneSettings
+        do {
+            saved = try merged.write(to: folder)
+        } catch {
+            if previous != merged { try store(merged) }
+            throw error
+        }
+        if previous != nil { try store(nil) }
+        return saved
+    }
+}
+#endif

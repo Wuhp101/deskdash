@@ -116,6 +116,11 @@ Everything here is read, not changed, unless it says "writes".
 
 - Reads and writes `~/.config/deskdash/config.json` (`ConfigFile`) and `~/.local/state/deskdash/widgets/pages.json`
   (`WidgetPages`, in `Sources/deskdash/WidgetFeed.swift`).
+- If writing the iPhone settings fails, the Mac keeps the pending preferences (including editor name,
+  selected device IDs and card options) in a private local directory at
+  `~/.local/state/deskdash/widgets/phone-drafts/`. The filename hashes the destination path and
+  directory identity. Reopening the same destination retries the save. A successful retry empties
+  the draft. An abandoned draft remains local until the state directory is cleared.
 - Lists the shared folder and reads the status files in it, while the Macs tab shows, and makes iCloud Drive's
   `deskdash` folder only when you press "Use iCloud Drive" (`Widget/Host/MacsTab.swift`).
 - Lists the names of your Photos albums, after asking permission, when you open the Photos tab
