@@ -28,12 +28,38 @@ final class PhoneFolderTests: XCTestCase {
             (false, true, 1, true), (false, false, -1, true)
         ] {
             var schedule = PublicationSchedule()
-            schedule.record(at: t, retry: failed)
+            schedule.record(at: t, every: 300, retry: failed)
             if resumed { schedule.resume() }
             XCTAssertEqual(schedule.due(at: t + Double(seconds), every: 300), expected)
-            schedule.record(at: t, retry: false)
+            schedule.record(at: t, every: 300, retry: false)
             XCTAssertFalse(schedule.due(at: t + 60, every: 300))
         }
+    }
+
+    func testPowerChangeKeepsEarlierHeartbeatDeadline() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        for (before, after, due) in [(60.0, 300.0, 60.0), (300, 60, 60), (300, 300, 300), (60, 60, 60)] {
+            var schedule = PublicationSchedule()
+            schedule.record(at: start, every: before, retry: false)
+            XCTAssertFalse(schedule.due(at: start + due - 1, every: after))
+            XCTAssertTrue(schedule.due(at: start + due, every: after))
+            schedule.record(at: start + due, every: after, retry: false)
+            XCTAssertFalse(schedule.due(at: start + due + after - 1, every: after))
+            XCTAssertTrue(schedule.due(at: start + due + after, every: after))
+        }
+
+        // Two unchanged minute checks skipped writing. Locking now used to
+        // delay the next write until second 420, past the 300-second expiry.
+        var schedule = PublicationSchedule()
+        let status = RemoteStatus(id: "sample", name: "Sample", written: start, every: 60)
+        for second in [0.0, 60, 120] {
+            schedule.record(at: start + second, every: 60, retry: false)
+        }
+        XCTAssertTrue(schedule.due(at: start + 180, every: 300))
+        XCTAssertFalse(status.offline(at: start + 180 + 120))
+        var slower = status
+        slower.every = 300
+        XCTAssertFalse(status.sameAs(slower))
     }
 
     func testDeliveryIsSpecificToEachCopy() throws {

@@ -161,9 +161,10 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
   `scripts/update-widget.sh` (or a double-click on `scripts/Update deskdash.command`) brings a Mac up to the newest
   `desktop-widget`: a fast-forward pull, then the build of whatever that Mac runs; it stops on changes of its own.
 - Writing (`SharePublisher`, `Sources/deskdash/Share.swift`): atomically, only when something changed or the last write
-  is 3 minutes old, at most once a minute, once in 5 minutes on battery. While nobody looks at a laptop (its displays
-  asleep, or locked) the feeder's own work stops, but it keeps writing every 5 minutes: a Mac nobody looks at is the
-  one watched from afar. A Mac that sleeps writes nothing until it wakes.
+  is 3 minutes old, at most once a minute, normally once in 5 minutes on battery or while locked.
+  Before slowing down, the Mac keeps the next one-minute check so other devices learn the new interval
+  before the old report expires. Sharing short-lived local model counts keeps the one-minute interval.
+  A Mac that sleeps writes nothing until it wakes.
 - Reading (`ShareReader`): the folder is listed once a minute; this Mac's own file is skipped; a file iCloud keeps only
   as a placeholder (`.<id>.json.icloud`, or a file not downloaded yet) is asked for and read on a later pass; a file
   that cannot be read is logged once and skipped. A sync's conflict copy ("<id> 2.json") counts once, the newer.

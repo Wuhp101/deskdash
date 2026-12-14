@@ -86,18 +86,20 @@ struct PublicationSchedule {
     }
 
     private var checked: Date?
-    private var retry = false
+    // Honor the earlier deadline when switching to battery or locking the
+    // display. Readers still expect the cadence in the last published file.
+    private var nextInterval: TimeInterval = 60
 
     mutating func resume() { checked = nil }
 
     func due(at now: Date, every: TimeInterval) -> Bool {
         guard let checked, now >= checked else { return true }
-        return now.timeIntervalSince(checked) >= (retry ? min(60, every) : every)
+        return now.timeIntervalSince(checked) >= min(nextInterval, every)
     }
 
-    mutating func record(at now: Date, retry: Bool) {
+    mutating func record(at now: Date, every: TimeInterval, retry: Bool) {
         checked = now
-        self.retry = retry
+        nextInterval = retry ? min(60, every) : every
     }
 }
 
@@ -232,7 +234,7 @@ final class SharePublisher {
         guard usage != .waiting else { return }
         let phone = RemoteFolder.phoneFolder
         let folders = targets(phone: phone)
-        schedule.record(at: now, retry: usage == .omit)
+        schedule.record(at: now, every: every, retry: usage == .omit)
         guard !folders.isEmpty else {
             last = nil
             return
@@ -264,7 +266,7 @@ final class SharePublisher {
             writtenAt = now
         }
         if let problem {
-            schedule.record(at: now, retry: true)
+            schedule.record(at: now, every: every, retry: true)
             once(problem)
         } else {
             if reported != nil { log("share: publishing resumed targets=\(folders.count)") }
