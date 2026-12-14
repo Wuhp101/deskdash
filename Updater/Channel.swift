@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-enum Problem: Error { case invalid, unavailable, downloading, restart, busy, noService }
+enum Problem: Error { case invalid, unavailable, downloading, awaitingService, restart, busy, noService }
 
 struct Release: Codable {
     let build: Int
@@ -30,6 +30,23 @@ struct Release: Codable {
 struct ReleaseChannel {
     let directory: URL
 
+    /// At login the job can run before the service or while setup is still open.
+    /// Only the check before mounting may request a short retry.
+    static func preflight(_ ready: () throws -> Void) throws {
+        do { try ready() }
+        catch Problem.unavailable { throw Problem.awaitingService }
+        catch Problem.busy { throw Problem.awaitingService }
+    }
+
+    /// No component changes until all candidates have passed staging and
+    /// the services are still available. Each exchange keeps its own journal.
+    static func apply<T>(_ targets: [T], stage: (T) throws -> URL,
+                         ready: (T) throws -> Void, install: (T, URL) throws -> Void) throws {
+        let candidates = try targets.map { ($0, try stage($0)) }
+        for (target, _) in candidates { try ready(target) }
+        for (target, url) in candidates { try install(target, url) }
+    }
+
     /// A changed index can wake launchd before the corresponding image arrives.
     /// Release the check lock during waits and re-evaluate pause, version and index.
     static func retryDelivery(wait: (TimeInterval) -> Void, check: () throws -> Void) throws {
@@ -37,7 +54,7 @@ struct ReleaseChannel {
             do {
                 try check()
                 return
-            } catch Problem.downloading {
+            } catch Problem.downloading, Problem.awaitingService {
                 wait(delay)
             }
         }

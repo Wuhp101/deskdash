@@ -494,3 +494,69 @@ extension UpdatesTests {
         XCTAssertNil(UpdateReceipt.target(home: root.path))
     }
 }
+
+extension UpdatesTests {
+    func testAllCandidatesReadyBeforeFirstExchange() throws {
+        for mode in ["ready", "invalidSecond", "closedSecond", "settingsOpened", "restart", "single"] {
+            let targets = mode == "single" ? ["widgets"] : ["dock", "widgets"]
+            var steps = [String]()
+            var failure: Problem?
+            do {
+                try ReleaseChannel.apply(targets, stage: { name in
+                    steps.append("stage " + name)
+                    if name == "widgets", mode == "invalidSecond" { throw Problem.invalid }
+                    return URL(fileURLWithPath: "/example/" + name)
+                }, ready: { name in
+                    steps.append("ready " + name)
+                    if name == "widgets", mode == "closedSecond" { throw Problem.unavailable }
+                    if name == "widgets", mode == "settingsOpened" { throw Problem.busy }
+                }, install: { name, staged in
+                    XCTAssertEqual(staged.lastPathComponent, name)
+                    steps.append("install " + name)
+                    if mode == "restart" { throw Problem.restart }
+                })
+            } catch let error as Problem { failure = error }
+            let expected: [String: Problem] = ["invalidSecond": .invalid, "closedSecond": .unavailable,
+                                              "settingsOpened": .busy, "restart": .restart]
+            XCTAssertEqual(failure, expected[mode], mode)
+            var order = targets.map { "stage " + $0 }
+            if mode != "invalidSecond" { order += targets.map { "ready " + $0 } }
+            if mode == "restart" { order.append("install dock") }
+            if expected[mode] == nil { order += targets.map { "install " + $0 } }
+            XCTAssertEqual(steps, order, mode)
+        }
+    }
+
+    func testOnlyPreflightServiceDelaysRetryBeforeStaging() throws {
+        for (mode, expected, failure): (String, [TimeInterval], Problem?) in [
+            ("login", [10, 30], nil), ("settings", [10, 30], nil),
+            ("paused", [10], nil), ("stillClosed", [10, 30, 90], .awaitingService),
+            ("invalid", [], .invalid), ("afterStaging", [], .busy), ("restart", [], .restart)
+        ] {
+            var waits = [TimeInterval]()
+            var installs = 0
+            var attempts = 0
+            do {
+                try ReleaseChannel.retryDelivery(wait: { waits.append($0) }) {
+                    attempts += 1
+                    if mode == "paused", attempts > 1 { return }
+                    try ReleaseChannel.preflight {
+                        if mode == "invalid" { throw Problem.invalid }
+                        if mode == "stillClosed" { throw Problem.unavailable }
+                        if attempts < 3 {
+                            if mode == "login" { throw Problem.unavailable }
+                            if mode == "settings" || mode == "paused" { throw Problem.busy }
+                        }
+                    }
+                    if mode == "afterStaging" { throw Problem.busy }
+                    if mode == "restart" { throw Problem.restart }
+                    installs += 1
+                }
+                XCTAssertNil(failure, mode)
+            } catch let error as Problem { XCTAssertEqual(error, failure, mode) }
+            XCTAssertEqual(waits, expected, mode)
+            XCTAssertEqual(attempts, expected.count + 1, mode)
+            XCTAssertEqual(installs, ["login", "settings"].contains(mode) ? 1 : 0, mode)
+        }
+    }
+}

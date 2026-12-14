@@ -137,8 +137,14 @@ private struct Target {
         }
     }
 
-    func install(from volume: URL, build: Int) throws {
+    func ready() throws {
         _ = try runningPID() // Leave a job the owner explicitly quit alone.
+        if kind == .widgets && !NSRunningApplication.runningApplications(withBundleIdentifier: kind.identifier).isEmpty {
+            throw Problem.busy
+        }
+    }
+
+    func stage(from volume: URL, build: Int) throws -> URL {
         let source = volume.appendingPathComponent(kind.name)
         guard try version(source) == build else { throw Problem.invalid }
         try verify(source, identifier: kind.identifier)
@@ -149,9 +155,14 @@ private struct Target {
         try verify(stage, identifier: kind.identifier)
         try run("/usr/sbin/spctl", ["--assess", "--type", "execute", stage.path])
         guard try info(stage)["CFBundleIdentifier"] as? String == kind.identifier else { throw Problem.invalid }
-        if kind == .widgets && !NSRunningApplication.runningApplications(withBundleIdentifier: kind.identifier).isEmpty {
-            throw Problem.busy
-        }
+        guard try version(stage) == build else { throw Problem.invalid }
+        return stage
+    }
+
+    func install(_ stage: URL, build: Int) throws {
+        // Another component can take several seconds to restart.
+        try verify(stage, identifier: kind.identifier)
+        try ready()
         try transaction.install(stage, build: build)
     }
 }
@@ -185,13 +196,11 @@ private func check() throws {
                 report(state.rejected == build ? .restored : .failed, build)
                 return
             case .install:
-                // Do not terminate or bring the settings window to the front during an update.
-                if target.kind == .widgets && !NSRunningApplication.runningApplications(
-                    withBundleIdentifier: target.kind.identifier).isEmpty { throw Problem.busy }
+                try ReleaseChannel.preflight { try target.ready() }
                 needed.append(target)
             case .current:
                 try verify(target.live, identifier: target.kind.identifier)
-                _ = try target.runningPID()
+                try ReleaseChannel.preflight { _ = try target.runningPID() }
             case .recover: throw Problem.invalid
             }
         }
@@ -207,13 +216,14 @@ private func check() throws {
             try make(volume)
             try run("/usr/bin/hdiutil", ["attach", image.path, "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", volume.path])
             defer { _ = try? run("/usr/bin/hdiutil", ["detach", volume.path]) }
-            for target in needed { try target.install(from: volume, build: build) }
+            try ReleaseChannel.apply(needed, stage: { try $0.stage(from: volume, build: build) },
+                                     ready: { try $0.ready() }, install: { try $0.install($1, build: build) })
         }
         report(.installed, build)
     } catch Problem.restart {
         report(.restored, build)
     } catch {
-        let deferred = (error as? Problem).map { [.downloading, .unavailable, .busy].contains($0) } ?? false
+        let deferred = (error as? Problem).map { [.downloading, .awaitingService, .unavailable, .busy].contains($0) } ?? false
         report(deferred ? .waiting : .failed, build)
         throw error
     }
