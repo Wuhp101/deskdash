@@ -22,6 +22,7 @@ cp Support/Info.plist "$staging/Contents/Info.plist"
 # The words of the built-in meters' labels it shares (Sources/deskdash/Words.swift), in Resources/Words rather than
 # Resources, so that deskdash.app itself stays an English app to macOS.
 mkdir -p "$staging/Contents/Resources/Words"
+cp Widget/Icon/AppIcon.icns "$staging/Contents/Resources/"
 cp -R Widget/Words/*.lproj "$staging/Contents/Resources/Words/"
 . scripts/widget-sources.sh  # stamp: which commit, for the other Macs to see
 stamp_mac "$staging/Contents/Info.plist"

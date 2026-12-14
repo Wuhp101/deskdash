@@ -40,7 +40,7 @@ struct HostApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        WindowGroup("deskdash") {
+        WindowGroup("Pockii") {
             RootView()  // the welcome on a first run (Welcome.swift), the settings after (SettingsWindow.swift)
         }
         .windowResizability(.contentMinSize)
@@ -305,7 +305,7 @@ struct GeneralTab: View {
             FeederSection()
             WelcomeAgainSection()
             Section {
-                Note(t("These are deskdash's settings on this Mac, apart from the dock screen's. deskdash never keeps the "
+                Note(t("These are Pockii's settings on this Mac, apart from the dock screen's. Pockii never keeps the "
                        + "screen awake or plays sounds here: the Mac's own settings decide."))
                 Button(t("Show the config file")) {
                     NSWorkspace.shared.activateFileViewerSelecting([ConfigFile.url])
@@ -368,7 +368,7 @@ struct PhotosTab: View {
                     }
                 }
                 if model.photosAccess == .denied || model.photosAccess == .restricted {
-                    Note(t("Photos access is off for deskdash Widgets: System Settings → Privacy & Security → Photos."))
+                    Note(t("Photos access is off for Pockii: System Settings → Privacy & Security → Photos."))
                 }
                 LabeledContent(t("Or a folder")) {
                     HStack {

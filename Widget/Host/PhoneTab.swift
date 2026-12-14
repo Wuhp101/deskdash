@@ -128,7 +128,7 @@ struct PhoneTab: View {
     var body: some View {
         Form {
             if folder.isEmpty {
-                Section { Note(t("Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab.")) }
+                Section { Note(t("Open Pockii on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab.")) }
             } else {
                 status
                 pages
@@ -179,7 +179,7 @@ struct PhoneTab: View {
                 Label(Words.t("[phone] Waiting for iPhone"), systemImage: "iphone")
                     .foregroundStyle(.secondary)
             } else if store.seen == nil && store.read != nil && store.error == nil {
-                Note(t("No iPhone has read this folder yet. On the iPhone: deskdash › Choose the deskdash folder › iCloud Drive › deskdash."))
+                Note(t("No iPhone has read this folder yet. On the iPhone: Pockii › Choose the deskdash folder › iCloud Drive › deskdash."))
             }
             if store.settings.changed > .distantPast {
                 LabeledContent(t("Last changed")) {

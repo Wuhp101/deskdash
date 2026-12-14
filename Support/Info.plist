@@ -4,8 +4,12 @@
 <dict>
 	<key>CFBundleIdentifier</key>
 	<string>local.deskdash</string>
+	<key>CFBundleDisplayName</key>
+	<string>Pockii Dock</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleName</key>
-	<string>deskdash</string>
+	<string>Pockii Dock</string>
 	<key>CFBundleExecutable</key>
 	<string>deskdash</string>
 	<key>CFBundlePackageType</key>
@@ -19,9 +23,9 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>deskdash reads the sensors of the Dyson air purifier on your home network.</string>
+	<string>Pockii reads the sensors of the Dyson air purifier on your home network.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>deskdash shows the pictures of the album you chose (photos.album) on the dock screen. It only reads them.</string>
+	<string>Pockii shows the pictures of the album you chose (photos.album) on the dock screen. It only reads them.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_dyson_mqtt._tcp</string>

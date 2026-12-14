@@ -8,11 +8,11 @@
 
 /* Widget/Extension/Board.swift */
 "This board is empty" = "這個看板是空的";
-"Click to add tiles in deskdash Widgets → Boards." = "點一下，到 deskdash Widgets 的「看板」加入格子。";
+"Click to add tiles in Pockii → Boards." = "點一下，到 Pockii 的「看板」加入格子。";
 "Board" = "看板";
-"Tiles you choose and arrange in the deskdash Widgets app. Right-click → Edit picks the board." = "在 deskdash Widgets App 裡挑選、排列的格子。按右鍵 →「編輯」選要顯示哪個看板。";
-"deskdash board" = "deskdash 看板";
-"Arrange boards in the deskdash Widgets app." = "看板的格子在 deskdash Widgets App 裡排列。";
+"Tiles you choose and arrange in the Pockii app. Right-click → Edit picks the board." = "在 Pockii App 裡挑選、排列的格子。按右鍵 →「編輯」選要顯示哪個看板。";
+"Pockii board" = "Pockii 看板";
+"Arrange boards in the Pockii app." = "看板的格子在 Pockii App 裡排列。";
 "%@ · %lld tiles" = "%@ · %lld 格";
 
 /* Widget/Extension/Common.swift */
@@ -26,8 +26,8 @@
 "WORKING" = "進行中";
 "DONE" = "完成";
 "IDLE" = "閒置";
-"deskdash isn't running" = "deskdash 沒有在執行";
-"Click to open deskdash Widgets and start it." = "點一下，打開 deskdash Widgets 啟動它。";
+"Pockii isn't running" = "Pockii 沒有在執行";
+"Click to open Pockii and start it." = "點一下，打開 Pockii 啟動它。";
 
 /* Widget/Extension/CostLine.swift */
 "EST. COST" = "估計花費";
@@ -49,7 +49,7 @@
 "LIMITS" = "額度";
 "All meters hidden" = "額度項目都已隱藏";
 "No limits yet" = "還沒有額度資料";
-"Click to show them in deskdash Widgets → Meters." = "點一下，到 deskdash Widgets →「額度項目」打開。";
+"Click to show them in Pockii → Meters." = "點一下，到 Pockii →「額度項目」打開。";
 "Click to see how your tools report them." = "點一下，看各工具怎麼回報額度。";
 "At an even pace %@%% would be left: %@%% to spare." = "照平均速度，現在應剩 %@%%，你多留了 %@%%。";
 "At an even pace %@%% would be left: %@%% over." = "照平均速度，現在應剩 %@%%，你多用了 %@%%。";
@@ -113,7 +113,7 @@
 "Busiest: %@" = "最忙：%@";
 "MARKETS" = "市場";
 "No prices yet" = "還沒有報價";
-"Click to choose symbols in deskdash Widgets." = "點一下，到 deskdash Widgets 選代號。";
+"Click to choose symbols in Pockii." = "點一下，到 Pockii 選代號。";
 "PHOTOS" = "照片";
 "No photos" = "沒有照片";
 "Click to choose an album or a folder." = "點一下，選一個相簿或資料夾。";
@@ -154,14 +154,14 @@
 "No price yet" = "還沒有報價";
 
 /* Widget/Extension/Turn.swift */
-"Turn the deskdash page" = "deskdash 換頁";
+"Turn the Pockii page" = "Pockii 換頁";
 "Page" = "頁面";
 "Widget" = "小工具";
 
 /* Widget/Extension/Widgets.swift */
 "Photos" = "照片";
 "The photos page's pictures, a new one every few minutes." = "照片頁的相片，每幾分鐘換一張。";
-"deskdash" = "deskdash 輪播";
+"Pockii" = "Pockii 輪播";
 "The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them, how long each stays, or to pause." = "和擴充螢幕一樣輪流顯示各頁。按右鍵 →「編輯」可選要播哪些頁、每頁多久，或暫停輪播。";
 "[widget] Plan limits" = "方案額度";
 "What is left of your plans, credits and budgets." = "方案額度、點數和預算還剩多少，什麼時候重置。";
@@ -178,10 +178,10 @@
 "Now Playing" = "正在播放";
 "What Music or Spotify is playing." = "Music 或 Spotify 正在播的歌。";
 "Markets" = "市場";
-"Stocks, funds or crypto you choose (right-click → Edit), or deskdash's Hyperliquid prices." = "自選的股票、基金或加密貨幣（按右鍵 →「編輯」），或 deskdash 的 Hyperliquid 報價。";
-"deskdash pages" = "deskdash 輪播頁面";
-"deskdash markets" = "deskdash 市場";
-"Pages and their order: open the deskdash Widgets app." = "要播哪些頁、順序：打開 deskdash Widgets App 設定。";
+"Stocks, funds or crypto you choose (right-click → Edit), or Pockii's Hyperliquid prices." = "自選的股票、基金或加密貨幣（按右鍵 →「編輯」），或 Pockii 的 Hyperliquid 報價。";
+"Pockii pages" = "Pockii 輪播頁面";
+"Pockii markets" = "Pockii 市場";
+"Pages and their order: open the Pockii app." = "要播哪些頁、順序：打開 Pockii App 設定。";
 "Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas." = "代號例如 AAPL、2039.HK、BTC-USD，用逗號分隔。";
 "Turn pages by themselves" = "自動輪播";
 "Each page for" = "每頁停留";
@@ -213,7 +213,7 @@
 "Tile %@: %@, %@" = "第 %@ 格：%@，%@";
 "Tile" = "格子";
 "Size" = "大小";
-"Symbol: AAPL, 2330.TW, BTC… (empty: deskdash's first ticker)" = "代號：AAPL、2330.TW、BTC…（留空：deskdash 的第一個報價）";
+"Symbol: AAPL, 2330.TW, BTC… (empty: Pockii's first ticker)" = "代號：AAPL、2330.TW、BTC…（留空：Pockii 的第一個報價）";
 "Meter" = "額度";
 "Closest to running out" = "最快用完的那個";
 "Second closest" = "第二快用完的";
@@ -229,7 +229,7 @@
 "This copy of the app carries no LaunchAgent for the feeder; build it with scripts/release-widget.sh." = "這份 App 沒有附資料程式的 LaunchAgent，請用 scripts/release-widget.sh 建置。";
 "Gather data for the widgets, at login too" = "為小工具收集資料（登入時也啟動）";
 "Now" = "目前";
-"macOS asks you to allow it: System Settings → General → Login Items, turn on deskdash Widgets." = "macOS 需要你允許：系統設定 → 一般 → 登入項目，打開 deskdash Widgets。";
+"macOS asks you to allow it: System Settings → General → Login Items, turn on Pockii." = "macOS 需要你允許：系統設定 → 一般 → 登入項目，打開 Pockii。";
 "Open Login Items" = "打開登入項目";
 "Without it, the widgets have nothing to show but the clock." = "關掉後，小工具除了時鐘之外沒有資料可顯示。";
 "On, not running yet" = "已開啟，尚未執行";
@@ -256,7 +256,7 @@
 "Language" = "語言";
 "Same as macOS" = "跟隨系統";
 "24-hour clock" = "24 小時制";
-"These are deskdash's settings on this Mac, apart from the dock screen's. deskdash never keeps the screen awake or plays sounds here: the Mac's own settings decide." = "這些是 deskdash 在這台 Mac 上的設定，跟擴充螢幕那台分開。這裡的 deskdash 不會讓螢幕常亮，也不會發出聲音，一切照 Mac 本身的設定。";
+"These are Pockii's settings on this Mac, apart from the dock screen's. Pockii never keeps the screen awake or plays sounds here: the Mac's own settings decide." = "這些是 Pockii 在這台 Mac 上的設定，跟擴充螢幕那台分開。這裡的 Pockii 不會讓螢幕常亮，也不會發出聲音，一切照 Mac 本身的設定。";
 "Show the config file" = "在 Finder 顯示設定檔";
 "Place" = "地點";
 "None" = "未設定";
@@ -271,7 +271,7 @@
 "Pictures from" = "照片來源";
 "Album in Photos" = "「照片」裡的相簿";
 "[off] None" = "不使用";
-"Photos access is off for deskdash Widgets: System Settings → Privacy & Security → Photos." = "deskdash Widgets 沒有「照片」權限：系統設定 → 隱私權與安全性 → 照片。";
+"Photos access is off for Pockii: System Settings → Privacy & Security → Photos." = "Pockii 沒有「照片」權限：系統設定 → 隱私權與安全性 → 照片。";
 "Or a folder" = "或資料夾";
 "Choose…" = "選擇…";
 "An album, if one is chosen, comes first." = "選了相簿時以相簿為準。";
@@ -296,7 +296,7 @@
 "Stop sharing" = "停止共用";
 "iCloud Drive is off on this Mac: System Settings → Apple Account → iCloud → iCloud Drive. Or choose a folder another sync shares (Dropbox, Syncthing, a NAS share)." = "這台 Mac 沒有開啟 iCloud 雲碟：系統設定 → Apple 帳號 → iCloud → iCloud 雲碟。也可以選其他同步工具共用的資料夾（Dropbox、Syncthing、NAS 分享）。";
 "Each Mac writes a small status file into this folder and reads the others'. Choose the same folder on each Mac: one your own sync already shares between them. Nothing goes anywhere else." = "每台 Mac 都在這個資料夾寫一個小小的狀態檔，也讀其他 Mac 的。每台 Mac 都選同一個資料夾，選你自己的同步工具已經在共用的那一個；資料不會送去別的地方。";
-"macOS asks once before deskdash may read iCloud Drive (for this app, and for deskdash Feeder, which runs in the background). That question is for the person at this Mac: answer it here." = "macOS 第一次會先問能不能讓 deskdash 讀取 iCloud 雲碟（這個 App 問一次，背景執行的 deskdash Feeder 也會問一次）。這要由坐在這台 Mac 前的人回答。";
+"macOS asks once before Pockii may read iCloud Drive (for this app, and for Pockii Feeder, which runs in the background). That question is for the person at this Mac: answer it here." = "macOS 第一次會先問能不能讓 Pockii 讀取 iCloud 雲碟（這個 App 問一次，背景執行的 Pockii Feeder 也會問一次）。這要由坐在這台 Mac 前的人回答。";
 "Write this Mac's status into the folder" = "把這台 Mac 的狀態寫進資料夾";
 "Include session names" = "包含工作名稱";
 "Off, the other Macs see only how many sessions need you or are working. A session's title and its project's name can say what you are working on, and the file goes wherever the folder syncs." = "關閉時，其他 Mac 只看得到有幾個工作在等你、幾個在進行。工作的標題和專案名稱可能透露你在做什麼，而這個檔案會跟著資料夾同步到各處。";
@@ -327,7 +327,7 @@
 "Show All" = "全部顯示";
 "No meters yet" = "還沒有額度";
 "Claude's and ChatGPT's limits appear once they have been used on this Mac; anything else, as a file you write (Add Your Own…)." = "Claude 和 ChatGPT 的額度在這台 Mac 上用過之後就會出現；其他的，寫成一個檔案即可（「加入自己的額度」）。";
-"deskdash isn't running on this Mac yet, so there is nothing to list." = "deskdash 還沒在這台 Mac 上執行，所以沒有可列出的項目。";
+"Pockii isn't running on this Mac yet, so there is nothing to list." = "Pockii 還沒在這台 Mac 上執行，所以沒有可列出的項目。";
 "Show this group" = "顯示這一組";
 "The header on the widgets; empty keeps \"%@\"" = "小工具上的標題；留空就用「%@」";
 "Small sizes show" = "小尺寸顯示";
@@ -338,7 +338,7 @@
 "small sizes" = "小尺寸";
 "The small widget, the medium cards and the clock show this one" = "小型小工具、中型卡片和時鐘頁顯示這一項";
 "Add your own meter" = "加入自己的額度";
-"A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. deskdash never sees your keys: your script calls your provider and writes only the numbers." = "一個額度項目就是一個你看著它減少或增加的數字：預付點數、每月預算、方案的時段額度。Claude 和 ChatGPT 以外的，都是你自己的小程式定時寫進這個資料夾的一個 JSON 小檔案。deskdash 不會碰到你的金鑰：你的程式自己呼叫服務商，只寫入數字。";
+"A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. Pockii never sees your keys: your script calls your provider and writes only the numbers." = "一個額度項目就是一個你看著它減少或增加的數字：預付點數、每月預算、方案的時段額度。Claude 和 ChatGPT 以外的，都是你自己的小程式定時寫進這個資料夾的一個 JSON 小檔案。Pockii 不會碰到你的金鑰：你的程式自己呼叫服務商，只寫入數字。";
 "The three kinds" = "三種類型";
 "a share used of a period that resets: value is the percent USED (0-100)." = "會重置的時段額度：value 是「已用」百分比（0 到 100）。";
 "an amount left that only goes down until topped up: value is what is LEFT; limit (optional) is what it started from." = "只會減少、直到儲值的餘額：value 是「剩下」多少；limit（可省略）是原本有多少。";
@@ -348,7 +348,7 @@
 "An example" = "範例";
 "Copy the Example" = "複製範例";
 "Rules" = "規則";
-"Write to a temporary file in the same folder, then rename it over the old one (mv does), so deskdash never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file." = "先寫到同一資料夾裡的暫存檔，再改名蓋過舊檔（mv 就是），deskdash 就不會讀到寫一半的檔案。檔案要小（64 KB、50 項以內）。每次都更新 updatedAt，舊數字才看得出是舊的。id 不要變；claude-…、chatgpt-… 已被內建項目使用。檔案裡絕對不要放金鑰。要移除一項，刪掉它的檔案即可。";
+"Write to a temporary file in the same folder, then rename it over the old one (mv does), so Pockii never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file." = "先寫到同一資料夾裡的暫存檔，再改名蓋過舊檔（mv 就是），Pockii 就不會讀到寫一半的檔案。檔案要小（64 KB、50 項以內）。每次都更新 updatedAt，舊數字才看得出是舊的。id 不要變；claude-…、chatgpt-… 已被內建項目使用。檔案裡絕對不要放金鑰。要移除一項，刪掉它的檔案即可。";
 "Check it" = "檢查";
 "This tab lists every meter found, with where it came from and when it last reported. In Terminal, deskdash meters prints what the widget makes of each file and what is wrong with it." = "這一頁會列出找到的每一項、來源和最後回報時間。在終端機執行 deskdash meters，會印出小工具怎麼讀每個檔案，以及哪裡有問題。";
 "Ready-made scripts" = "現成的腳本";
@@ -358,16 +358,16 @@
 /* Widget/Host/Welcome.swift */
 "This copy of the app carries no %@. From a source checkout, use the script in hooks/ there." = "這份 App 沒有附 %@。從原始碼安裝的話，請用原始碼 hooks/ 裡的那支。";
 "Copied. The script is in place: %@" = "已複製。腳本已放好：%@";
-"What deskdash found on this Mac" = "deskdash 在這台 Mac 找到的";
+"What Pockii found on this Mac" = "Pockii 在這台 Mac 找到的";
 "Weather and clock" = "天氣和時鐘";
 "Put a widget on the desktop" = "把小工具放上桌面";
 "Keep the widgets fed" = "讓小工具有資料";
-"Welcome to deskdash Widgets" = "歡迎使用 deskdash Widgets";
+"Welcome to Pockii" = "歡迎使用 Pockii";
 "Skip the welcome" = "略過導覽";
 "Back" = "上一步";
 "Next" = "下一步";
 "Step %@ of %@" = "第 %@ 步，共 %@ 步";
-"Turn off what the widgets should leave out. deskdash looked only at whether these folders and apps exist." = "不想顯示的就關掉。deskdash 只看這些資料夾和 App 在不在，沒有讀內容。";
+"Turn off what the widgets should leave out. Pockii looked only at whether these folders and apps exist." = "不想顯示的就關掉。Pockii 只看這些資料夾和 App 在不在，沒有讀內容。";
 "in a terminal" = "終端機";
 "in the Claude app" = "Claude 桌面版";
 "sessions, tokens, plan limits" = "工作、token、方案額度";
@@ -382,40 +382,40 @@
 "Need nothing installed: worth having on their own." = "不必安裝其他東西，單獨用也很好。";
 "Not found: %@. Each shows up here once it has run on this Mac." = "沒找到：%@。在這台 Mac 用過之後，就會出現在這裡。";
 "[list separator], " = "、";
-"Each tool reports its plan's limits its own way. deskdash never signs in anywhere and never reads a key." = "每個工具回報額度的方式不同。deskdash 不登入任何服務，也不讀任何金鑰。";
+"Each tool reports its plan's limits its own way. Pockii never signs in anywhere and never reads a key." = "每個工具回報額度的方式不同。Pockii 不登入任何服務，也不讀任何金鑰。";
 "Codex reports its own limits after every reply. Nothing to set up." = "Codex 每次回覆後都會自己回報額度，不用設定。";
 "Neither was found on this Mac. Their limits show once one of them runs here." = "這台 Mac 上沒找到這兩個。在這裡用過之後，額度就會出現。";
 "Other providers" = "其他服務";
-"Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and deskdash shows it." = "其他地方的點數或預算（OpenRouter、API 帳戶）：用你自己的小腳本寫一個檔案，deskdash 就會顯示。";
+"Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and Pockii shows it." = "其他地方的點數或預算（OpenRouter、API 帳戶）：用你自己的小腳本寫一個檔案，Pockii 就會顯示。";
 "Open Meters: add your own" = "打開「額度項目」：自己加";
 "Claude Code in a terminal" = "終端機裡的 Claude Code";
-"Its status line is deskdash's: the limits arrive with Claude Code's replies." = "它的狀態列已經是 deskdash 的：Claude Code 每次回覆就會更新額度。";
+"Its status line is Pockii's: the limits arrive with Claude Code's replies." = "它的狀態列已經是 Pockii 的：Claude Code 每次回覆就會更新額度。";
 "Claude Code passes its limits to a status line. Add this line inside the outer braces of ~/.claude/settings.json; they arrive after the next reply." = "Claude Code 會把額度交給「狀態列」。把這一行加進 ~/.claude/settings.json 最外層的大括號裡，下次回覆後就會出現。";
-"deskdash leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in deskdash's own folder." = "deskdash 不替你改 Claude Code 的設定：少一個逗號它就讀不了。按「複製」也會把這一行要執行的腳本放進 deskdash 自己的資料夾。";
-"Your status line (%@) keeps working: deskdash's runs it after itself and shows its line." = "你原本的狀態列（%@）會繼續運作：deskdash 的會接著執行它，顯示它的內容。";
+"Pockii leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in Pockii's own folder." = "Pockii 不替你改 Claude Code 的設定：少一個逗號它就讀不了。按「複製」也會把這一行要執行的腳本放進 Pockii 自己的資料夾。";
+"Your status line (%@) keeps working: Pockii's runs it after itself and shows its line." = "你原本的狀態列（%@）會繼續運作：Pockii 的會接著執行它，顯示它的內容。";
 "The script needs jq: macOS 15 and later have it; on macOS 14, install it with Homebrew." = "這支腳本需要 jq：macOS 15 以後內建；macOS 14 請用 Homebrew 安裝。";
 "Claude Code in the Claude app" = "Claude 桌面版裡的 Claude Code";
 "The app runs no status line, but Claude in it can read the app's usage card. Paste this into ~/.claude/CLAUDE.md, and Claude passes the limits on as you work, at most every 15 minutes (a little of your plan each time)." = "桌面版不執行狀態列，但裡面的 Claude 讀得到 App 的用量卡。把這段貼進 ~/.claude/CLAUDE.md，你工作時 Claude 就會順手更新額度，最多每 15 分鐘一次（每次用掉一點點額度）。";
-"deskdash never edits that file: it is yours, and Claude reads all of it in every session." = "deskdash 不會自己改那個檔案：那是你的，而且 Claude 每次對話都會讀整份。";
+"Pockii never edits that file: it is yours, and Claude reads all of it in every session." = "Pockii 不會自己改那個檔案：那是你的，而且 Claude 每次對話都會讀整份。";
 "Copy" = "複製";
 "For the weather on the clock page. Optional: without a place, the clock shows no weather." = "時鐘頁的天氣用的。可以不設：沒有地點時，時鐘頁就不顯示天氣。";
 "None yet" = "還沒設定";
 "Searching sends the name you type to Open-Meteo's free city search; the weather comes from Open-Meteo too." = "搜尋時，輸入的城市名稱會送到 Open-Meteo 的免費城市搜尋；天氣資料也來自 Open-Meteo。";
-"Sample deskdash widgets on a desktop" = "桌面上的 deskdash 小工具範例";
+"Sample Pockii widgets on a desktop" = "桌面上的 Pockii 小工具範例";
 "1. Right-click an empty part of the desktop → Edit Widgets." = "1. 在桌面空白處按右鍵 →「編輯小工具」。";
-"2. Search for \"deskdash\"." = "2. 搜尋「deskdash」。";
+"2. Search for \"Pockii\"." = "2. 搜尋「Pockii」。";
 "3. Drag a widget onto the desktop, in the size you like." = "3. 選好大小，把小工具拖到桌面上。";
-"deskdash (rotating)" = "deskdash 輪播";
+"Pockii (rotating)" = "Pockii 輪播";
 "Turns through the pages ticked in the Pages tab; click its left or right half to turn it yourself." = "輪流顯示「輪播頁面」裡勾選的頁面；點左半邊或右半邊可以自己翻頁。";
 "Tiles of your choosing, in any size: compose it in the Boards tab, pick it with right-click → Edit." = "自己挑格子組成的看板：在「看板」分頁排好，再從小工具的右鍵 →「編輯」選它。";
-"The widgets draw what a small background program, deskdash's feeder, gathers on this Mac. Without it they have nothing to show and say \"deskdash isn't running\"." = "小工具顯示的資料，是由一個在背景執行的小程式（deskdash 的資料程式）在這台 Mac 上收集的。沒有它，小工具就沒東西可顯示，只會說「deskdash 沒有在執行」。";
+"The widgets draw what a small background program, Pockii's feeder, gathers on this Mac. Without it they have nothing to show and say \"Pockii isn't running\"." = "小工具顯示的資料，是由一個在背景執行的小程式（Pockii 的資料程式）在這台 Mac 上收集的。沒有它，小工具就沒東西可顯示，只會說「Pockii 沒有在執行」。";
 "Running" = "執行中";
 "It wrote the widgets' data %@. Nothing to do." = "小工具的資料更新於%@。不用做什麼。";
 "On, starting" = "已開啟，正在啟動";
 "The first data arrives within a minute." = "一分鐘內就會有第一筆資料。";
 "Check again" = "再檢查一次";
 "Waiting for your approval" = "等你允許";
-"macOS asks you to allow it: in Login Items, turn on deskdash Widgets." = "macOS 需要你允許：在「登入項目」裡打開 deskdash Widgets。";
+"macOS asks you to allow it: in Login Items, turn on Pockii." = "macOS 需要你允許：在「登入項目」裡打開 Pockii。";
 "Turn it on: it starts now and at every login, and macOS lists it in Login Items." = "打開它：現在就啟動，之後每次登入也會啟動，macOS 會把它列在「登入項目」。";
 "Turn On" = "打開";
 "Run by scripts/build-widget.sh" = "由 scripts/build-widget.sh 執行";
@@ -465,7 +465,7 @@
 "Last heard from %@" = "最後一次回報：%@";
 "Looking for the widgets on the desktop…" = "正在找桌面上的小工具…";
 "Needs you" = "需要你處理";
-"No deskdash widget on the desktop yet." = "桌面上還沒有 deskdash 小工具。";
+"No Pockii widget on the desktop yet." = "桌面上還沒有 Pockii 小工具。";
 "No other Mac in the shared folder yet." = "共用資料夾裡還沒有其他 Mac。";
 "No place chosen." = "還沒選地點。";
 "None chosen." = "還沒選。";
@@ -477,8 +477,8 @@
 "On, but the widgets' data is from %@" = "開著，但小工具的資料停在%@";
 "Open System Settings" = "打開系統設定";
 "Overview" = "總覽";
-"Photos access is off for deskdash Widgets." = "deskdash Widgets 沒有照片的存取權限。";
-"Right-click the desktop → Edit Widgets, and look for deskdash." = "在桌面按右鍵 → 編輯小工具，找 deskdash。";
+"Photos access is off for Pockii." = "Pockii 沒有照片的存取權限。";
+"Right-click the desktop → Edit Widgets, and look for Pockii." = "在桌面按右鍵 → 編輯小工具，找 Pockii。";
 "Running · data updated %@" = "執行中 · 資料%@更新";
 "Sample numbers: no data on this Mac yet." = "範例數字：這台 Mac 還沒有資料。";
 "Set Up…" = "設定…";
@@ -497,7 +497,7 @@
 "[limits] Read %@" = "%@讀到";
 
 /* S3: the pages gathered (SectionTabs.swift). */
-"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "用逗號分開：香港 2039.HK、台股 2330.TW、美股 AAPL、加密貨幣 BTC-USD。給自己的「編輯」裡沒填代號的市場小工具和市場頁面用。這裡也空著的話，就顯示 deskdash 的 Hyperliquid 加密貨幣價格，也就是第二行，用 Hyperliquid 的名稱。";
+"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show Pockii's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "用逗號分開：香港 2039.HK、台股 2330.TW、美股 AAPL、加密貨幣 BTC-USD。給自己的「編輯」裡沒填代號的市場小工具和市場頁面用。這裡也空著的話，就顯示 Pockii 的 Hyperliquid 加密貨幣價格，也就是第二行，用 Hyperliquid 的名稱。";
 "Cached input" = "快取讀取";
 "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "點一下頁面就能勾選或取消；拖曳或用箭頭調整順序。改了立刻生效。";
 "Input" = "輸入";
@@ -508,8 +508,8 @@
 "Read the plan limits of" = "讀取這些方案的額度";
 "The agents widget." = "代理工作小工具。";
 "The tokens widget." = "Token 用量小工具。";
-"When empty, deskdash's own" = "空著時用 deskdash 的";
-"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "每個代理每百萬 Token 的美元價格：填了之後，Token 小工具會顯示今天和這個月大約值多少錢。空著的代理不列入計算。Claude 或 ChatGPT 的訂閱方案不是照 Token 收費，這個數字是用 API 計價的估算，不是你的帳單。deskdash 不內建價格，請自己查目前的價格（repo 裡的 docs/token-prices.md 有寫去哪裡查）。";
+"When empty, Pockii's own" = "空著時用 Pockii 的";
+"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. Pockii ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "每個代理每百萬 Token 的美元價格：填了之後，Token 小工具會顯示今天和這個月大約值多少錢。空著的代理不列入計算。Claude 或 ChatGPT 的訂閱方案不是照 Token 收費，這個數字是用 API 計價的估算，不是你的帳單。Pockii 不內建價格，請自己查目前的價格（repo 裡的 docs/token-prices.md 有寫去哪裡查）。";
 "[settings] Market symbols" = "市場代號";
 
 /* S4: each Mac's build (MacsTab.swift, SettingsWindow.swift). */
@@ -534,7 +534,7 @@
 /* deskdash for iPhone (Phone/) */
 "The folder could not be read. Choose it again in Settings." = "讀不到這個資料夾，請到「設定」重新選一次。";
 "Your Macs, on your iPhone" = "你的 Mac，就在 iPhone 上";
-"Open deskdash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder." = "請在各台 Mac 開啟 deskdash，並使用同一個 iCloud 帳號。App 會自動檢查 iCloud，你也可以手動選擇共用資料夾。";
+"Open Pockii on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder." = "請在各台 Mac 開啟 Pockii，並使用同一個 iCloud 帳號。App 會自動檢查 iCloud，你也可以手動選擇共用資料夾。";
 "Choose the deskdash folder" = "選擇 deskdash 資料夾";
 "Only choose a folder you trust. Shared settings are also written there." = "請只選擇信任的資料夾，共用設定也會寫入其中。";
 "Look first, with sample Macs" = "先用示範資料看看";
@@ -542,7 +542,7 @@
 "%d waiting" = "%d 個等你";
 "SAMPLE" = "示範";
 "No Mac has written here yet" = "還沒有 Mac 寫進這裡";
-"On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive." = "在每台 Mac 上：deskdash Widgets ›「其他 Mac」›「使用 iCloud 雲碟」。";
+"On each Mac: Pockii › Other Macs › Use iCloud Drive." = "在每台 Mac 上：Pockii ›「其他 Mac」›「使用 iCloud 雲碟」。";
 "+%d more" = "還有 %d 個";
 "%d working" = "%d 個進行中";
 "%@ tokens today" = "今天 %@ Token";
@@ -551,7 +551,7 @@
 "Where the Macs write" = "Mac 寫入的位置";
 "Keep the screen on" = "螢幕保持開啟";
 "Display" = "顯示";
-"Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large." = "在主畫面或鎖定畫面長按、點「編輯」，再加入 deskdash 小工具。接上充電器並橫放時，「待機模式」會把它們放大顯示。";
+"Long-press the Home Screen or Lock Screen, tap Edit, then add the Pockii widgets. On a charger, turned on its side, StandBy shows them large." = "在主畫面或鎖定畫面長按、點「編輯」，再加入 Pockii 小工具。接上充電器並橫放時，「待機模式」會把它們放大顯示。";
 "done" = "完成";
 "idle" = "閒置";
 "MEM" = "記憶體";
@@ -582,12 +582,12 @@
 "Until" = "結束";
 "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does." = "適合放在桌上、接著充電器的 iPhone。點畫面左邊或右邊可以換頁。夜間畫面會變暗並轉成紅色，跟待機模式一樣。";
 "For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded." = "想讓 Mac 一打開就出現：在「檔案」長按 iCloud 雲碟 › deskdash，選「保持下載」。";
-"Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone." = "拖動右邊的把手調整順序。沒有內容的頁面會自動跳過。Mac 上的 deskdash Widgets 也能改同一份設定：其他 Mac › iPhone。";
+"Drag to change the order. A page with nothing to show is skipped. The same settings are in Pockii on your Macs: Other Macs › iPhone." = "拖動右邊的把手調整順序。沒有內容的頁面會自動跳過。Mac 上的 Pockii 也能改同一份設定：其他 Mac › iPhone。";
 "Could not write the iPhone's settings into the folder: %@" = "無法把 iPhone 設定寫進資料夾：%@";
 "iPhone" = "iPhone";
 "Last read the folder" = "上次讀取資料夾";
 "%@ · %d Macs" = "%@ · %d 台 Mac";
-"No iPhone has read this folder yet. On the iPhone: deskdash › Choose the deskdash folder › iCloud Drive › deskdash." = "還沒有 iPhone 讀過這個資料夾。在 iPhone 上：deskdash › 選擇 deskdash 資料夾 › iCloud 雲碟 › deskdash。";
+"No iPhone has read this folder yet. On the iPhone: Pockii › Choose the deskdash folder › iCloud Drive › deskdash." = "還沒有 iPhone 讀過這個資料夾。在 iPhone 上：Pockii › 選擇 deskdash 資料夾 › iCloud 雲碟 › deskdash。";
 "Last changed" = "最後修改";
 "The same settings are on the iPhone (the gear): a change on either side reaches the other at its next read, the later change winning." = "iPhone 上（齒輪）也有同一份設定：任一邊的修改，會在另一邊下次讀取時生效，以較晚的修改為準。";
 "A page with nothing to show is skipped." = "沒有內容的頁面會自動跳過。";
@@ -595,20 +595,20 @@
 "Macs on the iPhone" = "iPhone 上顯示的 Mac";
 "iCloud (by itself)" = "iCloud（自動）";
 "Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it." = "不用設定：登入同一個 iCloud 帳號的 Mac 會自己找到這支 iPhone 的資料夾，並寫進去。";
-"Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "在登入同一個 iCloud 帳號的 iPhone 上打開 deskdash 一次，這台 Mac 就會自己找到它的資料夾。也可以在「Mac」分頁選共享資料夾。";
+"Open Pockii on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "在登入同一個 iCloud 帳號的 iPhone 上打開 Pockii 一次，這台 Mac 就會自己找到它的資料夾。也可以在「Mac」分頁選共享資料夾。";
 "The iPhone's iCloud folder (by itself)" = "iPhone 的 iCloud 資料夾（自動）";
 "Also reads" = "也讀取";
 "Stop reading this folder" = "不再讀取這個資料夾";
 
 /* Automatic updates */
-"Automatic deskdash updates" = "自動更新 deskdash";
-"Check iCloud Drive at login and hourly. Replace only installed deskdash apps and share update results using this Mac’s deskdash ID." = "登入時和每小時檢查 iCloud 雲碟，只更新已安裝的 deskdash 程式，並用這台 Mac 的 deskdash 識別碼分享更新結果。";
+"Automatic Pockii updates" = "自動更新 Pockii";
+"Check iCloud Drive at login and hourly. Replace only installed Pockii apps and share update results using this Mac’s Pockii ID." = "登入時和每小時檢查 iCloud 雲碟，只更新已安裝的 Pockii 程式，並用這台 Mac 的 Pockii 識別碼分享更新結果。";
 "Enable and check now" = "啟用並立即檢查";
 "Cancel" = "取消";
 "Pause updates" = "暫停更新";
 "Updates enabled. See Other Macs for results." = "已啟用更新。請到「其他 Mac」查看結果。";
 "Could not change update settings." = "無法變更更新設定。";
-"No deskdash login service found." = "找不到 deskdash 登入服務。";
+"No Pockii login service found." = "找不到 Pockii 登入服務。";
 "Running build %@" = "執行中的版本 %@";
 "Installation reported · %@ · %@" = "曾回報安裝 · %@ · %@";
 "Waiting to update · %@" = "等待更新 · %@";
@@ -622,10 +622,10 @@
 
 /* Mac settings */
 "[overview] Inactive" = "未啟用或離線";
-"[phone] Waiting for iPhone" = "在 iPhone 上開啟 deskdash，就會自動讀取這個 iCloud 資料夾。";
+"[phone] Waiting for iPhone" = "在 iPhone 上開啟 Pockii，就會自動讀取這個 iCloud 資料夾。";
 "Use automatic folder" = "改用自動資料夾";
 "[Macs] Automatic publishing" = "開啟寫入後，這台 Mac 會把狀態寫入 iPhone 的 iCloud 資料夾和你另選的資料夾。關閉下方的寫入選項，就會停止傳送到這兩處。";
-"[brand] deskdash" = "deskdash";
+"[brand] Pockii" = "Pockii";
 
 "Last report %@" = "最近回報 %@";
 "No reports" = "尚無回報";
@@ -662,7 +662,7 @@
 "Token totals by tool" = "各工具的 Token 統計";
 "Built-in plan limits" = "內建方案額度";
 "Custom meter labels and values" = "自訂用量的名稱與數值";
-"Open deskdash to check iCloud sync." = "打開 deskdash 檢查 iCloud 同步狀態。";
+"Open Pockii to check iCloud sync." = "打開 Pockii 檢查 iCloud 同步狀態。";
 "%d recent reports" = "%d 台近期有回報";
 "%d delayed reports" = "%d 台回報延遲";
 "Partial activity" = "工作資料不完整";

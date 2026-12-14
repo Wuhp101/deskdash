@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         if let error = dash.configError { log(error) }
         // The bundle ID is what macOS's Local Network permission follows; a bare binary has none.
-        log("deskdash started as \(Bundle.main.bundleIdentifier ?? "a bare binary, not deskdash.app") (config: \(store.path)"
+        log("Pockii started as \(Bundle.main.bundleIdentifier ?? "a bare binary, not deskdash.app") (config: \(store.path)"
             + (launchdJob.map { ", launchd job \($0))" } ?? ")"))
         dash.managesScreen = !options.windowed
         applyConfig()
@@ -241,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if window == nil {
             let w = NSWindow(contentRect: NSRect(origin: .zero, size: Theme.canvas),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-            w.title = "deskdash"
+            w.title = "Pockii Dock"
             w.contentAspectRatio = Theme.canvas
             w.isReleasedWhenClosed = false
             w.contentView = makeContentView()
@@ -272,13 +272,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     // MARK: menus: the menu bar icon, and a right-click on the dashboard (the way out that needs no terminal)
 
-    /// A gauge in the menu bar of the main display; its menu is rebuilt each time it opens.
+    /// A monochrome version of the smiling tile, drawn at menu bar size.
+    private static func menuIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.setFill()
+            let tile = NSBezierPath(roundedRect: NSRect(x: 1, y: 2, width: 16, height: 14), xRadius: 4, yRadius: 4)
+            tile.windingRule = .evenOdd
+            for x in [5, 11] {
+                tile.appendOval(in: NSRect(x: CGFloat(x), y: 10, width: 2, height: 2))
+            }
+            tile.append(NSBezierPath(roundedRect: NSRect(x: 4, y: 4.5, width: 10, height: 2), xRadius: 1, yRadius: 1))
+            tile.fill()
+            let smile = NSBezierPath()
+            smile.move(to: NSPoint(x: 7.5, y: 9.5))
+            smile.curve(to: NSPoint(x: 10.5, y: 9.5), controlPoint1: NSPoint(x: 8, y: 8),
+                        controlPoint2: NSPoint(x: 10, y: 8))
+            smile.lineWidth = 1
+            smile.lineCapStyle = .round
+            NSColor.clear.setStroke()
+            NSGraphicsContext.current?.compositingOperation = .clear
+            smile.stroke()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Pockii Dock"
+        return image
+    }
+
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let image = NSImage(systemSymbolName: "gauge.with.dots.needle.67percent", accessibilityDescription: "deskdash")
-        image?.isTemplate = true
-        item.button?.image = image
-        item.button?.toolTip = "deskdash"
+        item.button?.image = Self.menuIcon()
+        item.button?.toolTip = "Pockii Dock"
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -339,7 +363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                                         : item("Show Dashboard", #selector(menuShow)))
         items.append(item("Settings…", #selector(menuSettings), key: ","))
         items.append(.separator())
-        items.append(item(launchdJob == nil ? "Quit deskdash" : "Quit deskdash (until next login)", #selector(menuQuit)))
+        items.append(item(launchdJob == nil ? "Quit Pockii Dock" : "Quit Pockii Dock (until next login)", #selector(menuQuit)))
         return items
     }
 
@@ -388,7 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             let w = SettingsPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 560),
                                   styleMask: [.titled, .closable, .miniaturizable, .nonactivatingPanel],
                                   backing: .buffered, defer: false)
-            w.title = "deskdash Settings"
+            w.title = "Pockii Dock Settings"
             w.isReleasedWhenClosed = false
             w.hidesOnDeactivate = false  // a panel hides whenever its app deactivates, by default
             w.collectionBehavior = .moveToActiveSpace  // reopening it brings it to this Space
@@ -488,7 +512,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             var id: IOPMAssertionID = 0
             let result = IOPMAssertionCreateWithName("PreventUserIdleDisplaySleep" as CFString,
                                                      IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                     "deskdash keeps the desk display on" as CFString, &id)
+                                                     "Pockii keeps the desk display on" as CFString, &id)
             if result == kIOReturnSuccess {
                 displayAssertion = id
                 log("holding displays awake (" + (dash.config.schedule.keepAwakeOutsideSleep ? "outside sleep hours"

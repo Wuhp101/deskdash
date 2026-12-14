@@ -60,7 +60,7 @@ enum Turn {
 }
 
 struct TurnPage: AppIntent {
-    static let title: LocalizedStringResource = "Turn the deskdash page"
+    static let title: LocalizedStringResource = "Turn the Pockii page"
     static let isDiscoverable = false
 
     @Parameter(title: "Page")

@@ -42,6 +42,7 @@ assemble_fleet() {
     mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
     meta="$bundle/Contents/Info.plist"
     cp Support/Info.plist "$meta"
+    cp Widget/Icon/AppIcon.icns "$bundle/Contents/Resources/"
     plutil -replace CFBundleVersion -string "$build" "$meta"
     plutil -replace CFBundleShortVersionString -string "$version" "$meta"
     plutil -replace DeskdashRelease -integer "$build" "$meta"
@@ -60,7 +61,8 @@ assemble_fleet() {
   meta="$agent/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string local.deskdash.updates "$meta"
   plutil -replace CFBundleExecutable -string updates "$meta"
-  plutil -replace CFBundleName -string "deskdash Updates" "$meta"
+  plutil -replace CFBundleName -string "Pockii Updates" "$meta"
+  plutil -replace CFBundleDisplayName -string "Pockii Updates" "$meta"
   plutil -replace PublisherTeam -string "$team" "$meta"
   copy_words "$agent/Contents/Resources" "$meta"
   for arch in $archs; do
@@ -90,6 +92,19 @@ verify_fleet_bundles() {
     meta="$bundle/Contents/Info.plist"
     [ "$(plutil -extract DeskdashPhoneBundleID raw "$meta")" = "$DESKDASH_PHONE_BUNDLE_ID" ] || exit 1
     [ "$(plutil -extract DeskdashRelease raw "$meta")" = "$build" ] || exit 1
+    case "$bundle" in
+      "$app"|"$appex") display=Pockii ;;
+      "$dock") display="Pockii Dock" ;;
+      "$feeder") display="Pockii Feeder" ;;
+      *) display="Pockii Updates" ;;
+    esac
+    [ "$(plutil -extract CFBundleDisplayName raw "$meta")" = "$display" ] || {
+      echo "Unexpected display name in $bundle" >&2; exit 1
+    }
+    if [ "$bundle" != "$appex" ]; then
+      [ "$(plutil -extract CFBundleIconFile raw "$meta")" = AppIcon ] || exit 1
+      cmp Widget/Icon/AppIcon.icns "$bundle/Contents/Resources/AppIcon.icns"
+    fi
     binary=$(plutil -extract CFBundleExecutable raw "$meta")
     case "$(lipo -archs "$bundle/Contents/MacOS/$binary")" in
       "arm64 x86_64"|"x86_64 arm64") ;;

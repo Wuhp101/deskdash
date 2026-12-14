@@ -311,7 +311,7 @@ final class Dashboard {
         case .done: L10n.finished("Codex")
         case .limit: L10n.limitLow("Claude Code", week: false, left: 15)
         }
-        let body = L10n.t("A preview of deskdash's alert")
+        let body = L10n.t("A preview of Pockii's alert")
         chime.preview(kind, config.alerts)
         showCard(AlertCard(kind: kind, title: title, body: body), for: nil)
     }

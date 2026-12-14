@@ -323,8 +323,8 @@ private func enable(automatic: Bool = false) throws {
             NSApp.setActivationPolicy(.accessory)
             NSApp.activate(ignoringOtherApps: true)
             let alert = NSAlert()
-            alert.messageText = Words.t("Automatic deskdash updates")
-            alert.informativeText = Words.t("Check iCloud Drive at login and hourly. Replace only installed deskdash apps and share update results using this Mac’s deskdash ID.")
+            alert.messageText = Words.t("Automatic Pockii updates")
+            alert.informativeText = Words.t("Check iCloud Drive at login and hourly. Replace only installed Pockii apps and share update results using this Mac’s Pockii ID.")
             alert.addButton(withTitle: Words.t("Enable and check now"))
             alert.addButton(withTitle: Words.t("Cancel"))
             if fm.fileExists(atPath: job.path) { alert.addButton(withTitle: Words.t("Pause updates")) }
@@ -358,7 +358,7 @@ private func enable(automatic: Bool = false) throws {
             let alert = NSAlert()
             alert.messageText = Words.t("Could not change update settings.")
             alert.informativeText = error as? Problem == .noService
-                ? Words.t("No deskdash login service found.") : String(describing: error)
+                ? Words.t("No Pockii login service found.") : String(describing: error)
             alert.runModal()
         }
     }

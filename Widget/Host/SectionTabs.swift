@@ -41,14 +41,14 @@ struct PagesTab: View {
                 TextField(t("Symbols"), text: Binding(get: { model.pages.symbols ?? "" },
                                                       set: { model.pages.symbols = $0; model.savePages() }),
                           prompt: Text(t("e.g. 2039.HK, AAPL, 0050.TW, BTC-USD")))
-                TextField(t("When empty, deskdash's own"), text: model.listBinding("markets", "symbols"),
+                TextField(t("When empty, Pockii's own"), text: model.listBinding("markets", "symbols"),
                           prompt: Text("BTC, ETH, SOL"))
             } header: {
                 Text(t("[settings] Market symbols"))
             } footer: {
                 Note(t("Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For "
                        + "the Markets widgets and markets pages whose own Edit leaves the symbols empty. "
-                       + "Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their "
+                       + "Left empty here too, they show Pockii's Hyperliquid crypto prices: the second line, by their "
                        + "Hyperliquid names."))
             }
             PriceSources(model: model)
@@ -252,7 +252,7 @@ struct TokensTab: View {
             } footer: {
                 Note(t("US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today "
                        + "and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill "
-                       + "by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look "
+                       + "by token: the figure is what the API would charge, not your bill. Pockii ships no prices; look "
                        + "up current ones (docs/token-prices.md in the repository says where)."))
             }
         }

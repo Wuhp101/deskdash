@@ -447,7 +447,7 @@ struct WelcomeView: View {
                         Image(systemName: PhoneShared.reader == .pad ? "ipad" : "macbook.and.iphone").font(.system(size: wide ? 44 : 64)).foregroundStyle(Ink.mint)
                         Text(PhoneShared.reader == .pad ? Words.t("Your Macs, on your iPad") : Words.t("Your Macs, on your iPhone")).font(.dash(wide ? 27 : 32, .heavy)).foregroundStyle(Tint.text)
                             .lineLimit(1).minimumScaleFactor(0.65)
-                        Text(Words.t("Open deskdash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder."))
+                        Text(Words.t("Open Pockii on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder."))
                             .font(.dash(wide ? 15 : 17, .medium)).foregroundStyle(Ink.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -742,7 +742,7 @@ struct SettingsView: View {
                     Text(Words.t("What it shows"))
                 }
                 Section {
-                    Text(Words.t("Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large."))
+                    Text(Words.t("Long-press the Home Screen or Lock Screen, tap Edit, then add the Pockii widgets. On a charger, turned on its side, StandBy shows them large."))
                 } header: {
                     Text(Words.t("Widgets"))
                 }
@@ -887,7 +887,7 @@ struct PagesSettings: View {
                     }
                 }
             } footer: {
-                Text(Words.t("Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone."))
+                Text(Words.t("Drag to change the order. A page with nothing to show is skipped. The same settings are in Pockii on your Macs: Other Macs › iPhone."))
             }
         }
         .environment(\.editMode, .constant(.active))
@@ -1123,7 +1123,7 @@ struct NoMacs: View {
                     } else if let items = snapshot.items {
                         Text(Words.t("%d items here, none of them a Mac's status file.", items))
                     }
-                    Text(Words.t("On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive."))
+                    Text(Words.t("On each Mac: Pockii › Other Macs › Use iCloud Drive."))
                 }
                 .font(.dash(15, .medium)).foregroundStyle(Tint.secondary)
             }

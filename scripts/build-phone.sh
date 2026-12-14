@@ -224,7 +224,7 @@ if [ $mode = adhoc ]; then
 		<key>bundle-identifier</key><string>$app_id</string>
 		<key>bundle-version</key><string>$version</string>
 		<key>kind</key><string>software</string>
-		<key>title</key><string>deskdash</string>
+		<key>title</key><string>Pockii</string>
 	</dict>
 </dict></array></dict></plist>
 EOF
@@ -233,14 +233,14 @@ EOF
   cat > "$page/index.html" <<EOF
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>deskdash</title>
+<meta name="robots" content="noindex"><title>Pockii</title>
 <style>body{font:17px -apple-system,sans-serif;background:#000;color:#eee;text-align:center;padding:48px 24px}
 img{width:120px;border-radius:27px}a.b{display:inline-block;margin:28px 0 18px;padding:14px 34px;border-radius:14px;
 background:#30d158;color:#000;font-weight:700;text-decoration:none}p{color:#9a9a9a;line-height:1.5;max-width:420px;margin:8px auto}</style>
-</head><body><img src="icon.png" alt=""><h1>deskdash</h1>
+</head><body><img src="icon.png" alt=""><h1>Pockii</h1>
 <p>$version ($build_number)</p>
 <a class="b" href="itms-services://?action=download-manifest&amp;url=$manifest">安裝 · Install</a>
-<p>在 iPhone 的 Safari 打開這頁再點。裝好後到主畫面找 deskdash。<br>Open this page in Safari on the iPhone, then tap.</p>
+<p>在 iPhone 的 Safari 打開這頁再點。裝好後到主畫面找 Pockii。<br>Open this page in Safari on the iPhone, then tap.</p>
 </body></html>
 EOF
   mkdir -p "$ADHOC_DIR"

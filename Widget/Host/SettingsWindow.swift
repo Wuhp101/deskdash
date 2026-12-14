@@ -59,7 +59,12 @@ struct SettingsView: View {
         NavigationSplitView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label(Words.t("[brand] deskdash"), systemImage: "rectangle.3.group.fill")
+                    Label {
+                        Text(Words.t("[brand] Pockii"))
+                    } icon: {
+                        Image(nsImage: NSApp.applicationIconImage)
+                            .resizable().scaledToFit().frame(width: 32, height: 32)
+                    }
                         .font(.system(size: 18, weight: .bold, design: .rounded))
                         .padding(.horizontal, 10).padding(.vertical, 12)
                     ForEach(Self.sections) { section in
@@ -460,9 +465,9 @@ struct OverviewPage: View {
                         WidgetPicture(page: "limits", family: .systemSmall, scale: 0.5)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(overview.placed == nil ? t("Looking for the widgets on the desktop…")
-                                 : t("No deskdash widget on the desktop yet."))
+                                 : t("No Pockii widget on the desktop yet."))
                                 .font(.callout.weight(.medium)).foregroundStyle(.white)
-                            Text(t("Right-click the desktop → Edit Widgets, and look for deskdash."))
+                            Text(t("Right-click the desktop → Edit Widgets, and look for Pockii."))
                                 .font(.footnote).foregroundStyle(.white.opacity(0.8))
                         }
                     }
@@ -567,7 +572,7 @@ struct OverviewPage: View {
                              action: (t("Choose…"), { model.tab = "photos" }))
         }
         if !album.isEmpty, model.photosAccess == .denied || model.photosAccess == .restricted {
-            return StatusRow(level: .bad, symbol: "photo", title: title, detail: t("Photos access is off for deskdash Widgets."),
+            return StatusRow(level: .bad, symbol: "photo", title: title, detail: t("Photos access is off for Pockii."),
                              action: (t("Open System Settings"), {
                                  NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
                              }))

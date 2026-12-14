@@ -1,8 +1,8 @@
 # Pockii product roadmap
 
-**Pockii** is the chosen product name for this fork of deskdash. Use this spelling across Mac, iPhone, iPad and Apple Watch. The installed apps still use the deskdash name. App Store name availability and trademark clearance remain unconfirmed.
+**Pockii** is the chosen product name for this fork of deskdash. Use this spelling across Mac, iPhone, iPad and Apple Watch. The main app displays Pockii. The separate Mac dashboard for an external screen displays Pockii Dock. The Mac helper apps display Pockii Feeder and Pockii Updates. Existing installations retain their original names until updated. App Store name availability and trademark clearance remain unconfirmed.
 
-Keep existing bundle identifiers, the iCloud container, update paths and upstream attribution intact during the branding change. Verify that an existing installation retains its settings, widgets and device history after upgrading.
+Keep the deskdash folder name in folder pickers and instructions. Keep existing bundle identifiers, the iCloud container, update paths and upstream attribution intact during the branding change. Verify that an existing installation retains its settings, widgets and device history after upgrading.
 
 The release goal spans all nine items. P0 is the starting point. Track implementation, test evidence, distribution and device acceptance separately. Keep personal validation data outside the repository.
 

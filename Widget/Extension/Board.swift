@@ -68,8 +68,8 @@ struct BoardQuery: EntityQuery {
 
 /// A Board widget's own settings: which board.
 struct BoardSettings: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "deskdash board"
-    static let description = IntentDescription("Arrange boards in the deskdash Widgets app.")
+    static let title: LocalizedStringResource = "Pockii board"
+    static let description = IntentDescription("Arrange boards in the Pockii app.")
 
     @Parameter(title: "Board") var board: BoardEntity?
 
@@ -172,7 +172,7 @@ struct BoardView: View {
                     Caption(entry.board.name.uppercased())
                     Spacer(minLength: 0)
                     Text(Words.t("This board is empty")).font(.dash(14)).foregroundStyle(Palette.text)
-                    Text(Words.t("Click to add tiles in deskdash Widgets → Boards."))
+                    Text(Words.t("Click to add tiles in Pockii → Boards."))
                         .font(.dash(11, .medium)).foregroundStyle(Palette.secondary)
                 }
                 .padding(16)
@@ -216,7 +216,7 @@ struct BoardWidget: Widget {
                 .containerBackground(for: .widget) { Palette.backdrop }
         }
         .configurationDisplayName(Words.t("Board"))
-        .description(Words.t("Tiles you choose and arrange in the deskdash Widgets app. Right-click → Edit picks the board."))
+        .description(Words.t("Tiles you choose and arrange in the Pockii app. Right-click → Edit picks the board."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
         .contentMarginsDisabled()
     }

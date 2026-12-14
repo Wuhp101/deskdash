@@ -217,7 +217,7 @@ struct MetersView: View {
                 Note(model.feedFound
                      ? t("Claude's and ChatGPT's limits appear once they have been used on this Mac; anything else, as a "
                          + "file you write (Add Your Own…).")
-                     : t("deskdash isn't running on this Mac yet, so there is nothing to list."))
+                     : t("Pockii isn't running on this Mac yet, so there is nothing to list."))
                     .frame(maxWidth: .infinity)
                 Spacer()
             } else {
@@ -365,7 +365,7 @@ struct MetersGuide: View {
                     Text(t("Add your own meter")).font(.title2.bold())
                     para(t("A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a "
                            + "plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of "
-                           + "yours writes into this folder, on a timer. deskdash never sees your keys: your script calls "
+                           + "yours writes into this folder, on a timer. Pockii never sees your keys: your script calls "
                            + "your provider and writes only the numbers."))
                     code("~/.local/state/deskdash/meters/<name>.json")
                     Text(t("The three kinds")).font(.headline)
@@ -388,7 +388,7 @@ struct MetersGuide: View {
                     }
                     Text(t("Rules")).font(.headline)
                     para(t("Write to a temporary file in the same folder, then rename it over the old one (mv does), so "
-                           + "deskdash never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each "
+                           + "Pockii never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each "
                            + "time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are "
                            + "taken. Never put a key in the file. To remove a meter, delete its file."))
                     Text(t("Check it")).font(.headline)

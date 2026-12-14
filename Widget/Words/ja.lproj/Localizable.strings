@@ -15,11 +15,11 @@
 
 /* Widget/Extension/Board.swift */
 "This board is empty" = "このボードは空です";
-"Click to add tiles in deskdash Widgets → Boards." = "クリックして deskdash Widgets の「ボード」でタイルを追加。";
+"Click to add tiles in Pockii → Boards." = "クリックして Pockii の「ボード」でタイルを追加。";
 "Board" = "ボード";
-"Tiles you choose and arrange in the deskdash Widgets app. Right-click → Edit picks the board." = "deskdash Widgets アプリで選んで並べたタイル。右クリック →「編集」で表示するボードを選びます。";
-"deskdash board" = "deskdash ボード";
-"Arrange boards in the deskdash Widgets app." = "ボードのタイルは deskdash Widgets アプリで並べます。";
+"Tiles you choose and arrange in the Pockii app. Right-click → Edit picks the board." = "Pockii アプリで選んで並べたタイル。右クリック →「編集」で表示するボードを選びます。";
+"Pockii board" = "Pockii ボード";
+"Arrange boards in the Pockii app." = "ボードのタイルは Pockii アプリで並べます。";
 "%@ · %lld tiles" = "%@ · %lld タイル";
 
 /* Widget/Extension/Common.swift */
@@ -33,8 +33,8 @@
 "WORKING" = "作業中";
 "DONE" = "完了";
 "IDLE" = "待機中";
-"deskdash isn't running" = "deskdash は実行されていません";
-"Click to open deskdash Widgets and start it." = "クリックして deskdash Widgets を開き、起動します。";
+"Pockii isn't running" = "Pockii は実行されていません";
+"Click to open Pockii and start it." = "クリックして Pockii を開き、起動します。";
 
 /* Widget/Extension/CostLine.swift */
 "EST. COST" = "概算費用";
@@ -56,7 +56,7 @@
 "LIMITS" = "上限";
 "All meters hidden" = "メーターはすべて非表示";
 "No limits yet" = "上限データなし";
-"Click to show them in deskdash Widgets → Meters." = "クリックして deskdash Widgets の「メーター」で表示。";
+"Click to show them in Pockii → Meters." = "クリックして Pockii の「メーター」で表示。";
 "Click to see how your tools report them." = "クリックして各ツールの報告方法を確認。";
 "At an even pace %@%% would be left: %@%% to spare." = "均等ペースなら残り %@%%、%@%% 余裕あり。";
 "At an even pace %@%% would be left: %@%% over." = "均等ペースなら残り %@%%、%@%% 超過。";
@@ -120,7 +120,7 @@
 "Busiest: %@" = "最多：%@";
 "MARKETS" = "マーケット";
 "No prices yet" = "価格なし";
-"Click to choose symbols in deskdash Widgets." = "クリックして deskdash Widgets で銘柄を選択。";
+"Click to choose symbols in Pockii." = "クリックして Pockii で銘柄を選択。";
 "PHOTOS" = "写真";
 "No photos" = "写真なし";
 "Click to choose an album or a folder." = "クリックしてアルバムかフォルダを選択。";
@@ -161,14 +161,14 @@
 "No price yet" = "価格なし";
 
 /* Widget/Extension/Turn.swift */
-"Turn the deskdash page" = "deskdash のページ送り";
+"Turn the Pockii page" = "Pockii のページ送り";
 "Page" = "ページ";
 "Widget" = "ウィジェット";
 
 /* Widget/Extension/Widgets.swift */
 "Photos" = "写真";
 "The photos page's pictures, a new one every few minutes." = "写真ページの画像。数分ごとに切り替わります。";
-"deskdash" = "deskdash ローテーション";
+"Pockii" = "Pockii ローテーション";
 "The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them, how long each stays, or to pause." = "ドックスクリーンと同じく各ページを順に表示。右クリック →「編集」で表示するページ、表示時間、一時停止を設定できます。";
 "[widget] Plan limits" = "プラン上限";
 "What is left of your plans, credits and budgets." = "プラン、クレジット、予算の残り。";
@@ -185,10 +185,10 @@
 "Now Playing" = "再生中";
 "What Music or Spotify is playing." = "Music または Spotify で再生中の曲。";
 "Markets" = "マーケット";
-"Stocks, funds or crypto you choose (right-click → Edit), or deskdash's Hyperliquid prices." = "選んだ株式・ファンド・暗号資産（右クリック →「編集」）、または deskdash の Hyperliquid 価格。";
-"deskdash pages" = "deskdash ローテーションページ";
-"deskdash markets" = "deskdash マーケット";
-"Pages and their order: open the deskdash Widgets app." = "ページと順序：deskdash Widgets アプリで設定します。";
+"Stocks, funds or crypto you choose (right-click → Edit), or Pockii's Hyperliquid prices." = "選んだ株式・ファンド・暗号資産（右クリック →「編集」）、または Pockii の Hyperliquid 価格。";
+"Pockii pages" = "Pockii ローテーションページ";
+"Pockii markets" = "Pockii マーケット";
+"Pages and their order: open the Pockii app." = "ページと順序：Pockii アプリで設定します。";
 "Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas." = "AAPL、2039.HK、BTC-USD のような銘柄を、カンマ区切りで。";
 "Turn pages by themselves" = "自動でページ送り";
 "Each page for" = "各ページの表示時間";
@@ -220,7 +220,7 @@
 "Tile %@: %@, %@" = "タイル %@：%@、%@";
 "Tile" = "タイル";
 "Size" = "サイズ";
-"Symbol: AAPL, 2330.TW, BTC… (empty: deskdash's first ticker)" = "銘柄：AAPL、2330.TW、BTC…（空欄：deskdash の最初の銘柄）";
+"Symbol: AAPL, 2330.TW, BTC… (empty: Pockii's first ticker)" = "銘柄：AAPL、2330.TW、BTC…（空欄：Pockii の最初の銘柄）";
 "Meter" = "メーター";
 "Closest to running out" = "最も上限に近い";
 "Second closest" = "2番目に近い";
@@ -236,7 +236,7 @@
 "This copy of the app carries no LaunchAgent for the feeder; build it with scripts/release-widget.sh." = "このアプリにはフィーダー用の LaunchAgent が含まれていません。scripts/release-widget.sh でビルドしてください。";
 "Gather data for the widgets, at login too" = "ウィジェット用にデータを収集（ログイン時にも）";
 "Now" = "現在";
-"macOS asks you to allow it: System Settings → General → Login Items, turn on deskdash Widgets." = "macOS が許可を求めます：システム設定 → 一般 → ログイン項目で deskdash Widgets をオンにしてください。";
+"macOS asks you to allow it: System Settings → General → Login Items, turn on Pockii." = "macOS が許可を求めます：システム設定 → 一般 → ログイン項目で Pockii をオンにしてください。";
 "Open Login Items" = "ログイン項目を開く";
 "Without it, the widgets have nothing to show but the clock." = "オフにすると、ウィジェットには時計以外に表示できるものがありません。";
 "On, not running yet" = "オン、未実行";
@@ -263,7 +263,7 @@
 "Language" = "言語";
 "Same as macOS" = "macOS に合わせる";
 "24-hour clock" = "24時間表示";
-"These are deskdash's settings on this Mac, apart from the dock screen's. deskdash never keeps the screen awake or plays sounds here: the Mac's own settings decide." = "これらはこの Mac での deskdash の設定で、ドックスクリーン側とは別です。ここでの deskdash は画面を点灯したままにすることも音を鳴らすこともなく、Mac 本体の設定に従います。";
+"These are Pockii's settings on this Mac, apart from the dock screen's. Pockii never keeps the screen awake or plays sounds here: the Mac's own settings decide." = "これらはこの Mac での Pockii の設定で、ドックスクリーン側とは別です。ここでの Pockii は画面を点灯したままにすることも音を鳴らすこともなく、Mac 本体の設定に従います。";
 "Show the config file" = "設定ファイルを Finder で表示";
 "Place" = "場所";
 "None" = "未設定";
@@ -278,7 +278,7 @@
 "Pictures from" = "写真の取得元";
 "Album in Photos" = "「写真」のアルバム";
 "[off] None" = "使用しない";
-"Photos access is off for deskdash Widgets: System Settings → Privacy & Security → Photos." = "deskdash Widgets に「写真」へのアクセス権がありません：システム設定 → プライバシーとセキュリティ → 写真。";
+"Photos access is off for Pockii: System Settings → Privacy & Security → Photos." = "Pockii に「写真」へのアクセス権がありません：システム設定 → プライバシーとセキュリティ → 写真。";
 "Or a folder" = "またはフォルダ";
 "Choose…" = "選択…";
 "An album, if one is chosen, comes first." = "アルバムを選んだ場合は、アルバムが優先されます。";
@@ -303,7 +303,7 @@
 "Stop sharing" = "共有を停止";
 "iCloud Drive is off on this Mac: System Settings → Apple Account → iCloud → iCloud Drive. Or choose a folder another sync shares (Dropbox, Syncthing, a NAS share)." = "この Mac では iCloud Drive がオフです：システム設定 → Apple アカウント → iCloud → iCloud Drive。または、別の同期サービスが共有しているフォルダ（Dropbox、Syncthing、NAS 共有）を選びます。";
 "Each Mac writes a small status file into this folder and reads the others'. Choose the same folder on each Mac: one your own sync already shares between them. Nothing goes anywhere else." = "各 Mac がこのフォルダに小さなステータスファイルを書き込み、他の Mac のファイルを読みます。各 Mac で同じフォルダを選んでください。Mac 間で自分の同期サービスがすでに共有しているものです。それ以外の場所にデータは送られません。";
-"macOS asks once before deskdash may read iCloud Drive (for this app, and for deskdash Feeder, which runs in the background). That question is for the person at this Mac: answer it here." = "macOS は deskdash が iCloud Drive を読み取ってよいか一度確認します（このアプリと、バックグラウンドで動く deskdash Feeder のそれぞれ）。この確認はこの Mac の前にいる人向けです。ここで回答してください。";
+"macOS asks once before Pockii may read iCloud Drive (for this app, and for Pockii Feeder, which runs in the background). That question is for the person at this Mac: answer it here." = "macOS は Pockii が iCloud Drive を読み取ってよいか一度確認します（このアプリと、バックグラウンドで動く Pockii Feeder のそれぞれ）。この確認はこの Mac の前にいる人向けです。ここで回答してください。";
 "Write this Mac's status into the folder" = "この Mac のステータスをフォルダに書き込む";
 "Include session names" = "セッション名を含める";
 "Off, the other Macs see only how many sessions need you or are working. A session's title and its project's name can say what you are working on, and the file goes wherever the folder syncs." = "オフの場合、他の Mac には返信待ちや作業中のセッション数だけが見えます。セッションのタイトルやプロジェクト名から作業内容が分かることがあり、ファイルはフォルダの同期先すべてに届きます。";
@@ -334,7 +334,7 @@
 "Show All" = "すべて表示";
 "No meters yet" = "メーターなし";
 "Claude's and ChatGPT's limits appear once they have been used on this Mac; anything else, as a file you write (Add Your Own…)." = "Claude と ChatGPT の上限は、この Mac で使うと表示されます。それ以外は、自分で書いたファイルとして追加します（「自分のメーターを追加…」）。";
-"deskdash isn't running on this Mac yet, so there is nothing to list." = "deskdash がこの Mac でまだ動いていないため、一覧にできる項目がありません。";
+"Pockii isn't running on this Mac yet, so there is nothing to list." = "Pockii がこの Mac でまだ動いていないため、一覧にできる項目がありません。";
 "Show this group" = "このグループを表示";
 "The header on the widgets; empty keeps \"%@\"" = "ウィジェット上の見出し。空欄なら「%@」のまま";
 "Small sizes show" = "小サイズ表示";
@@ -345,7 +345,7 @@
 "small sizes" = "小サイズ";
 "The small widget, the medium cards and the clock show this one" = "小ウィジェット、中カード、時計ページにはこれが表示されます";
 "Add your own meter" = "自分のメーターを追加";
-"A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. deskdash never sees your keys: your script calls your provider and writes only the numbers." = "メーターとは、減っていく、または増えていくのを見守る一つの数値です：前払いクレジット、月間予算、プランの時間枠など。Claude と ChatGPT 以外は、あなたのスクリプトがタイマーでこのフォルダに書き込む小さな JSON ファイルです。deskdash があなたのキーを見ることはありません：スクリプトがプロバイダを呼び出し、数値だけを書き込みます。";
+"A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. Pockii never sees your keys: your script calls your provider and writes only the numbers." = "メーターとは、減っていく、または増えていくのを見守る一つの数値です：前払いクレジット、月間予算、プランの時間枠など。Claude と ChatGPT 以外は、あなたのスクリプトがタイマーでこのフォルダに書き込む小さな JSON ファイルです。Pockii があなたのキーを見ることはありません：スクリプトがプロバイダを呼び出し、数値だけを書き込みます。";
 "The three kinds" = "3つの種類";
 "a share used of a period that resets: value is the percent USED (0-100)." = "リセットされる期間のうち使った割合：value は使用済みの割合（0〜100）。";
 "an amount left that only goes down until topped up: value is what is LEFT; limit (optional) is what it started from." = "チャージするまで減る一方の残高：value は残り、limit（省略可）は最初の量。";
@@ -355,7 +355,7 @@
 "An example" = "例";
 "Copy the Example" = "例をコピー";
 "Rules" = "ルール";
-"Write to a temporary file in the same folder, then rename it over the old one (mv does), so deskdash never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file." = "同じフォルダ内の一時ファイルに書き込んでから、古いファイルの上に名前変更で置き換えてください（mv がそうです）。deskdash が書きかけのファイルを読むことがなくなります。小さく保ち（64 KB 未満、50メーターまで）、毎回 updatedAt を更新して古い数値が古く見えるようにします。id は変えないでください。Claude と ChatGPT のもの（claude-…、chatgpt-…）は使用済みです。ファイルにキーを入れないでください。メーターを削除するには、そのファイルを削除します。";
+"Write to a temporary file in the same folder, then rename it over the old one (mv does), so Pockii never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file." = "同じフォルダ内の一時ファイルに書き込んでから、古いファイルの上に名前変更で置き換えてください（mv がそうです）。Pockii が書きかけのファイルを読むことがなくなります。小さく保ち（64 KB 未満、50メーターまで）、毎回 updatedAt を更新して古い数値が古く見えるようにします。id は変えないでください。Claude と ChatGPT のもの（claude-…、chatgpt-…）は使用済みです。ファイルにキーを入れないでください。メーターを削除するには、そのファイルを削除します。";
 "Check it" = "確認";
 "This tab lists every meter found, with where it came from and when it last reported. In Terminal, deskdash meters prints what the widget makes of each file and what is wrong with it." = "このタブには見つかったすべてのメーターと、その出所、最終報告時刻が表示されます。ターミナルで deskdash meters を実行すると、ウィジェットが各ファイルをどう解釈したかと問題点が出力されます。";
 "Ready-made scripts" = "用意済みのスクリプト";
@@ -365,16 +365,16 @@
 /* Widget/Host/Welcome.swift */
 "This copy of the app carries no %@. From a source checkout, use the script in hooks/ there." = "このアプリには %@ が含まれていません。ソースのチェックアウトからの場合は、そこの hooks/ にあるスクリプトを使ってください。";
 "Copied. The script is in place: %@" = "コピーしました。スクリプトの場所：%@";
-"What deskdash found on this Mac" = "deskdash がこの Mac で見つけたもの";
+"What Pockii found on this Mac" = "Pockii がこの Mac で見つけたもの";
 "Weather and clock" = "天気と時計";
 "Put a widget on the desktop" = "ウィジェットをデスクトップに置く";
 "Keep the widgets fed" = "ウィジェットにデータを届ける";
-"Welcome to deskdash Widgets" = "deskdash Widgets へようこそ";
+"Welcome to Pockii" = "Pockii へようこそ";
 "Skip the welcome" = "ガイドをスキップ";
 "Back" = "戻る";
 "Next" = "次へ";
 "Step %@ of %@" = "ステップ %@ / %@";
-"Turn off what the widgets should leave out. deskdash looked only at whether these folders and apps exist." = "ウィジェットに出したくないものはオフにしてください。deskdash は、これらのフォルダとアプリがあるかどうかだけを見ています。";
+"Turn off what the widgets should leave out. Pockii looked only at whether these folders and apps exist." = "ウィジェットに出したくないものはオフにしてください。Pockii は、これらのフォルダとアプリがあるかどうかだけを見ています。";
 "in a terminal" = "ターミナル";
 "in the Claude app" = "Claude アプリ";
 "sessions, tokens, plan limits" = "セッション、トークン、プラン上限";
@@ -389,40 +389,40 @@
 "Need nothing installed: worth having on their own." = "何もインストールしなくても、単独で使う価値があります。";
 "Not found: %@. Each shows up here once it has run on this Mac." = "見つかりません：%@。この Mac で一度実行されると、ここに表示されます。";
 "[list separator], " = "、";
-"Each tool reports its plan's limits its own way. deskdash never signs in anywhere and never reads a key." = "ツールごとにプランの上限の報告方法が異なります。deskdash はどこにもサインインせず、キーも読み取りません。";
+"Each tool reports its plan's limits its own way. Pockii never signs in anywhere and never reads a key." = "ツールごとにプランの上限の報告方法が異なります。Pockii はどこにもサインインせず、キーも読み取りません。";
 "Codex reports its own limits after every reply. Nothing to set up." = "Codex は返信のたびに自分の上限を報告します。設定は不要です。";
 "Neither was found on this Mac. Their limits show once one of them runs here." = "この Mac ではどちらも見つかりませんでした。どちらかをここで実行すると、上限が表示されます。";
 "Other providers" = "その他のプロバイダ";
-"Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and deskdash shows it." = "ほかの場所のクレジットや予算（OpenRouter、API アカウント）：自分の小さなスクリプトでファイルを書き出せば、deskdash が表示します。";
+"Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and Pockii shows it." = "ほかの場所のクレジットや予算（OpenRouter、API アカウント）：自分の小さなスクリプトでファイルを書き出せば、Pockii が表示します。";
 "Open Meters: add your own" = "「メーター」を開く：自分で追加";
 "Claude Code in a terminal" = "ターミナルの Claude Code";
-"Its status line is deskdash's: the limits arrive with Claude Code's replies." = "ステータスラインはすでに deskdash のものです：上限は Claude Code の返信とともに届きます。";
+"Its status line is Pockii's: the limits arrive with Claude Code's replies." = "ステータスラインはすでに Pockii のものです：上限は Claude Code の返信とともに届きます。";
 "Claude Code passes its limits to a status line. Add this line inside the outer braces of ~/.claude/settings.json; they arrive after the next reply." = "Claude Code はステータスラインに上限を渡します。~/.claude/settings.json の一番外側の波括弧の中にこの行を追加してください。次の返信後に届きます。";
-"deskdash leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in deskdash's own folder." = "deskdash は Claude Code の設定には手を触れません：カンマが1つ欠けるだけで読み込めなくなるためです。「コピー」を押すと、この行が実行するスクリプトも deskdash 自身のフォルダに置かれます。";
-"Your status line (%@) keeps working: deskdash's runs it after itself and shows its line." = "既存のステータスライン（%@）は引き続き動作します：deskdash のものがその後に実行し、その出力を表示します。";
+"Pockii leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in Pockii's own folder." = "Pockii は Claude Code の設定には手を触れません：カンマが1つ欠けるだけで読み込めなくなるためです。「コピー」を押すと、この行が実行するスクリプトも Pockii 自身のフォルダに置かれます。";
+"Your status line (%@) keeps working: Pockii's runs it after itself and shows its line." = "既存のステータスライン（%@）は引き続き動作します：Pockii のものがその後に実行し、その出力を表示します。";
 "The script needs jq: macOS 15 and later have it; on macOS 14, install it with Homebrew." = "このスクリプトには jq が必要です：macOS 15 以降には内蔵されています。macOS 14 では Homebrew でインストールしてください。";
 "Claude Code in the Claude app" = "Claude アプリの Claude Code";
 "The app runs no status line, but Claude in it can read the app's usage card. Paste this into ~/.claude/CLAUDE.md, and Claude passes the limits on as you work, at most every 15 minutes (a little of your plan each time)." = "アプリはステータスラインを実行しませんが、その中の Claude はアプリの使用量カードを読めます。これを ~/.claude/CLAUDE.md に貼り付けると、作業中に Claude が上限を渡してくれます（最大15分に1回、そのたびにプランを少し消費します）。";
-"deskdash never edits that file: it is yours, and Claude reads all of it in every session." = "deskdash がそのファイルを編集することはありません：それはあなたのもので、Claude はセッションのたびに全体を読みます。";
+"Pockii never edits that file: it is yours, and Claude reads all of it in every session." = "Pockii がそのファイルを編集することはありません：それはあなたのもので、Claude はセッションのたびに全体を読みます。";
 "Copy" = "コピー";
 "For the weather on the clock page. Optional: without a place, the clock shows no weather." = "時計ページの天気用です。任意：場所がなければ、時計に天気は表示されません。";
 "None yet" = "未設定";
 "Searching sends the name you type to Open-Meteo's free city search; the weather comes from Open-Meteo too." = "検索では、入力した名前が Open-Meteo の無料の都市検索に送られます。天気も Open-Meteo から取得します。";
-"Sample deskdash widgets on a desktop" = "デスクトップ上の deskdash ウィジェットの例";
+"Sample Pockii widgets on a desktop" = "デスクトップ上の Pockii ウィジェットの例";
 "1. Right-click an empty part of the desktop → Edit Widgets." = "1. デスクトップの空いている場所を右クリック →「ウィジェットを編集」。";
-"2. Search for \"deskdash\"." = "2. 「deskdash」を検索。";
+"2. Search for \"Pockii\"." = "2. 「Pockii」を検索。";
 "3. Drag a widget onto the desktop, in the size you like." = "3. 好きなサイズのウィジェットをデスクトップにドラッグ。";
-"deskdash (rotating)" = "deskdash ローテーション";
+"Pockii (rotating)" = "Pockii ローテーション";
 "Turns through the pages ticked in the Pages tab; click its left or right half to turn it yourself." = "「ページ」タブでチェックしたページを順に表示します。左半分か右半分をクリックすると、自分でページを送れます。";
 "Tiles of your choosing, in any size: compose it in the Boards tab, pick it with right-click → Edit." = "好きなタイルを好きなサイズで：「ボード」タブで組み立て、右クリック →「編集」で選びます。";
-"The widgets draw what a small background program, deskdash's feeder, gathers on this Mac. Without it they have nothing to show and say \"deskdash isn't running\"." = "ウィジェットは、バックグラウンドで動く小さなプログラム（deskdash のフィーダー）がこの Mac で集めたものを表示します。これがないと表示するものがなく、「deskdash は実行されていません」と表示されます。";
+"The widgets draw what a small background program, Pockii's feeder, gathers on this Mac. Without it they have nothing to show and say \"Pockii isn't running\"." = "ウィジェットは、バックグラウンドで動く小さなプログラム（Pockii のフィーダー）がこの Mac で集めたものを表示します。これがないと表示するものがなく、「Pockii は実行されていません」と表示されます。";
 "Running" = "実行中";
 "It wrote the widgets' data %@. Nothing to do." = "ウィジェットのデータを %@ に書き込みました。操作は不要です。";
 "On, starting" = "オン、起動中";
 "The first data arrives within a minute." = "最初のデータは1分以内に届きます。";
 "Check again" = "もう一度確認";
 "Waiting for your approval" = "許可待ち";
-"macOS asks you to allow it: in Login Items, turn on deskdash Widgets." = "macOS が許可を求めます：ログイン項目で deskdash Widgets をオンにしてください。";
+"macOS asks you to allow it: in Login Items, turn on Pockii." = "macOS が許可を求めます：ログイン項目で Pockii をオンにしてください。";
 "Turn it on: it starts now and at every login, and macOS lists it in Login Items." = "オンにすると今すぐ起動し、ログインのたびに起動します。macOS はログイン項目に表示します。";
 "Turn On" = "オンにする";
 "Run by scripts/build-widget.sh" = "scripts/build-widget.sh で実行";
@@ -472,7 +472,7 @@
 "Last heard from %@" = "最終連絡：%@";
 "Looking for the widgets on the desktop…" = "デスクトップのウィジェットを探しています…";
 "Needs you" = "対応が必要";
-"No deskdash widget on the desktop yet." = "デスクトップにまだ deskdash ウィジェットがありません。";
+"No Pockii widget on the desktop yet." = "デスクトップにまだ Pockii ウィジェットがありません。";
 "No other Mac in the shared folder yet." = "共有フォルダにまだほかの Mac がありません。";
 "No place chosen." = "場所が選ばれていません。";
 "None chosen." = "選ばれていません。";
@@ -484,8 +484,8 @@
 "On, but the widgets' data is from %@" = "オンですが、データは%@のものです";
 "Open System Settings" = "システム設定を開く";
 "Overview" = "概要";
-"Photos access is off for deskdash Widgets." = "deskdash Widgets の写真へのアクセスがオフです。";
-"Right-click the desktop → Edit Widgets, and look for deskdash." = "デスクトップを右クリック → ウィジェットを編集 で deskdash を探します。";
+"Photos access is off for Pockii." = "Pockii の写真へのアクセスがオフです。";
+"Right-click the desktop → Edit Widgets, and look for Pockii." = "デスクトップを右クリック → ウィジェットを編集 で Pockii を探します。";
 "Running · data updated %@" = "実行中 · データ更新 %@";
 "Sample numbers: no data on this Mac yet." = "サンプルの数字：この Mac にはまだデータがありません。";
 "Set Up…" = "設定…";
@@ -504,7 +504,7 @@
 "[limits] Read %@" = "%@に読み取り";
 
 /* S3: the pages gathered (SectionTabs.swift). */
-"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show deskdash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "カンマ区切り：香港 2039.HK、台湾 2330.TW、米国 AAPL、暗号資産 BTC-USD。自分の「編集」で銘柄を空けたマーケットのウィジェットとページに使います。ここも空なら deskdash の Hyperliquid の暗号資産価格を出します（2 行目、Hyperliquid の名前で）。";
+"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show Pockii's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "カンマ区切り：香港 2039.HK、台湾 2330.TW、米国 AAPL、暗号資産 BTC-USD。自分の「編集」で銘柄を空けたマーケットのウィジェットとページに使います。ここも空なら Pockii の Hyperliquid の暗号資産価格を出します（2 行目、Hyperliquid の名前で）。";
 "Cached input" = "キャッシュ読み取り";
 "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "ページをクリックで選択／解除、ドラッグか矢印で並べ替え。すぐ反映されます。";
 "Input" = "入力";
@@ -515,8 +515,8 @@
 "Read the plan limits of" = "読み取るプランの上限";
 "The agents widget." = "エージェントのウィジェット。";
 "The tokens widget." = "トークンのウィジェット。";
-"When empty, deskdash's own" = "空のときは deskdash の";
-"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. deskdash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "代理ごと、100 万トークンあたりの米ドル：入れるとトークンのウィジェットに今日と今月のおよその金額が出ます。空の代理は含みません。Claude や ChatGPT のサブスクリプションはトークン課金ではないので、これは API ならいくらかの見積もりで、請求額ではありません。deskdash は価格を持っていません。最新の価格を調べてください（リポジトリの docs/token-prices.md に探し方があります）。";
+"When empty, Pockii's own" = "空のときは Pockii の";
+"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. Pockii ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "代理ごと、100 万トークンあたりの米ドル：入れるとトークンのウィジェットに今日と今月のおよその金額が出ます。空の代理は含みません。Claude や ChatGPT のサブスクリプションはトークン課金ではないので、これは API ならいくらかの見積もりで、請求額ではありません。Pockii は価格を持っていません。最新の価格を調べてください（リポジトリの docs/token-prices.md に探し方があります）。";
 "[settings] Market symbols" = "マーケットの銘柄";
 
 /* S4: each Mac's build (MacsTab.swift, SettingsWindow.swift). */
@@ -541,7 +541,7 @@
 /* deskdash for iPhone (Phone/) */
 "The folder could not be read. Choose it again in Settings." = "フォルダを読めません。設定でもう一度選んでください。";
 "Your Macs, on your iPhone" = "あなたの Mac を iPhone で";
-"Open deskdash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder." = "同じ iCloud アカウントの各 Mac で deskdash を開いてください。自動的に iCloud を確認します。共有フォルダも選択できます。";
+"Open Pockii on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder." = "同じ iCloud アカウントの各 Mac で Pockii を開いてください。自動的に iCloud を確認します。共有フォルダも選択できます。";
 "Choose the deskdash folder" = "deskdash フォルダを選ぶ";
 "Only choose a folder you trust. Shared settings are also written there." = "共有設定も書き込まれるため、信頼できるフォルダだけを選択してください。";
 "Look first, with sample Macs" = "サンプルの Mac で試す";
@@ -549,7 +549,7 @@
 "%d waiting" = "%d 件待ち";
 "SAMPLE" = "サンプル";
 "No Mac has written here yet" = "まだどの Mac も書き込んでいません";
-"On each Mac: deskdash Widgets › Other Macs › Use iCloud Drive." = "各 Mac で：deskdash Widgets › ほかの Mac › iCloud Drive を使う。";
+"On each Mac: Pockii › Other Macs › Use iCloud Drive." = "各 Mac で：Pockii › ほかの Mac › iCloud Drive を使う。";
 "+%d more" = "ほか %d 件";
 "%d working" = "%d 件作業中";
 "%@ tokens today" = "今日 %@ トークン";
@@ -558,7 +558,7 @@
 "Where the Macs write" = "Mac の書き込み先";
 "Keep the screen on" = "画面をつけたままにする";
 "Display" = "表示";
-"Long-press the Home Screen or Lock Screen, tap Edit, then add the deskdash widgets. On a charger, turned on its side, StandBy shows them large." = "ホーム画面かロック画面を長押しして「編集」から deskdash のウィジェットを追加。充電中に横向きにすると、スタンバイで大きく表示されます。";
+"Long-press the Home Screen or Lock Screen, tap Edit, then add the Pockii widgets. On a charger, turned on its side, StandBy shows them large." = "ホーム画面かロック画面を長押しして「編集」から Pockii のウィジェットを追加。充電中に横向きにすると、スタンバイで大きく表示されます。";
 "done" = "完了";
 "idle" = "待機";
 "MEM" = "メモリ";
@@ -589,12 +589,12 @@
 "Until" = "終了";
 "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does." = "充電器につないで机に立てた iPhone 向けです。画面の左右をタップするとページが切り替わります。夜間はスタンバイと同じように暗く赤い表示になります。";
 "For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded." = "Mac をすぐに表示するには：「ファイル」で iCloud Drive › deskdash を長押しし、「ダウンロードしたままにする」を選びます。";
-"Drag to change the order. A page with nothing to show is skipped. The same settings are in deskdash Widgets on your Macs: Other Macs › iPhone." = "ハンドルをドラッグして順序を変えます。表示する内容がないページは飛ばします。Mac の deskdash Widgets（その他の Mac › iPhone）でも同じ設定を変更できます。";
+"Drag to change the order. A page with nothing to show is skipped. The same settings are in Pockii on your Macs: Other Macs › iPhone." = "ハンドルをドラッグして順序を変えます。表示する内容がないページは飛ばします。Mac の Pockii（その他の Mac › iPhone）でも同じ設定を変更できます。";
 "Could not write the iPhone's settings into the folder: %@" = "iPhone の設定をフォルダに書き込めませんでした：%@";
 "iPhone" = "iPhone";
 "Last read the folder" = "最後にフォルダを読んだ時刻";
 "%@ · %d Macs" = "%@ · Mac %d 台";
-"No iPhone has read this folder yet. On the iPhone: deskdash › Choose the deskdash folder › iCloud Drive › deskdash." = "まだ iPhone がこのフォルダを読んでいません。iPhone で：deskdash › deskdash フォルダを選択 › iCloud Drive › deskdash。";
+"No iPhone has read this folder yet. On the iPhone: Pockii › Choose the deskdash folder › iCloud Drive › deskdash." = "まだ iPhone がこのフォルダを読んでいません。iPhone で：Pockii › deskdash フォルダを選択 › iCloud Drive › deskdash。";
 "Last changed" = "最終変更";
 "The same settings are on the iPhone (the gear): a change on either side reaches the other at its next read, the later change winning." = "iPhone（歯車）にも同じ設定があります。どちらで変更しても、相手側の次の読み込みで反映され、後の変更が優先されます。";
 "A page with nothing to show is skipped." = "表示する内容がないページは飛ばします。";
@@ -602,20 +602,20 @@
 "Macs on the iPhone" = "iPhone に表示する Mac";
 "iCloud (by itself)" = "iCloud（自動）";
 "Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it." = "設定は不要です。同じ iCloud アカウントの Mac がこの iPhone のフォルダを見つけて書き込みます。";
-"Open deskdash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "同じ iCloud アカウントの iPhone で deskdash を一度開くと、この Mac がそのフォルダを自動で見つけます。「Mac」タブで共有フォルダを選ぶこともできます。";
+"Open Pockii on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "同じ iCloud アカウントの iPhone で Pockii を一度開くと、この Mac がそのフォルダを自動で見つけます。「Mac」タブで共有フォルダを選ぶこともできます。";
 "The iPhone's iCloud folder (by itself)" = "iPhone の iCloud フォルダ（自動）";
 "Also reads" = "あわせて読むフォルダ";
 "Stop reading this folder" = "このフォルダを読まない";
 
 /* Automatic updates */
-"Automatic deskdash updates" = "deskdash の自動アップデート";
-"Check iCloud Drive at login and hourly. Replace only installed deskdash apps and share update results using this Mac’s deskdash ID." = "ログイン時と毎時 iCloud Drive を確認し、インストール済みの deskdash アプリのみを更新します。この Mac の deskdash ID で更新結果を共有します。";
+"Automatic Pockii updates" = "Pockii の自動アップデート";
+"Check iCloud Drive at login and hourly. Replace only installed Pockii apps and share update results using this Mac’s Pockii ID." = "ログイン時と毎時 iCloud Drive を確認し、インストール済みの Pockii アプリのみを更新します。この Mac の Pockii ID で更新結果を共有します。";
 "Enable and check now" = "有効にして今すぐ確認";
 "Cancel" = "キャンセル";
 "Pause updates" = "アップデートを一時停止";
 "Updates enabled. See Other Macs for results." = "有効にしました。「ほかの Mac」で結果を確認できます。";
 "Could not change update settings." = "アップデート設定を変更できませんでした。";
-"No deskdash login service found." = "deskdash ログインサービスが見つかりません。";
+"No Pockii login service found." = "Pockii ログインサービスが見つかりません。";
 "Running build %@" = "実行中のビルド %@";
 "Installation reported · %@ · %@" = "インストールの報告 · %@ · %@";
 "Waiting to update · %@" = "更新待ち · %@";
@@ -629,10 +629,10 @@
 
 /* Mac settings */
 "[overview] Inactive" = "未使用またはオフライン";
-"[phone] Waiting for iPhone" = "iPhone で deskdash を開くと、この iCloud フォルダが自動的に読み込まれます。";
+"[phone] Waiting for iPhone" = "iPhone で Pockii を開くと、この iCloud フォルダが自動的に読み込まれます。";
 "Use automatic folder" = "自動フォルダを使用";
 "[Macs] Automatic publishing" = "書き込みがオンのとき、この Mac は iPhone の iCloud フォルダと選択したフォルダの両方に状況を書き込みます。両方への送信を止めるには、下の書き込みをオフにします。";
-"[brand] deskdash" = "deskdash";
+"[brand] Pockii" = "Pockii";
 
 "Last report %@" = "最終報告 %@";
 "No reports" = "報告なし";
@@ -669,7 +669,7 @@
 "Token totals by tool" = "ツール別のトークン集計";
 "Built-in plan limits" = "内蔵のプラン利用枠";
 "Custom meter labels and values" = "カスタムメーターの名前と値";
-"Open deskdash to check iCloud sync." = "deskdash を開いて iCloud の同期状況を確認してください。";
+"Open Pockii to check iCloud sync." = "Pockii を開いて iCloud の同期状況を確認してください。";
 "%d recent reports" = "%d 台から最近の報告";
 "%d delayed reports" = "%d 台の報告が遅延";
 "Partial activity" = "一部の作業のみ";

@@ -121,7 +121,7 @@ struct FeederSection: View {
                 LabeledContent(t("Now"), value: status)
                 if feeder.state == .needsApproval {
                     HStack {
-                        Note(t("macOS asks you to allow it: System Settings → General → Login Items, turn on deskdash Widgets."))
+                        Note(t("macOS asks you to allow it: System Settings → General → Login Items, turn on Pockii."))
                         Button(t("Open Login Items")) { SMAppService.openSystemSettingsLoginItems() }
                     }
                 }

@@ -88,7 +88,10 @@ cp .build/release/deskdash "$feeder/Contents/MacOS/deskdash"
 # deskdash's own Info.plist (its Photos and Local Network reasons) under the helper's name, never in the Dock.
 cp Support/Info.plist "$feeder/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string local.deskdash.widgets.feeder "$feeder/Contents/Info.plist"
-plutil -replace CFBundleName -string "deskdash Feeder" "$feeder/Contents/Info.plist"
+plutil -replace CFBundleName -string "Pockii Feeder" "$feeder/Contents/Info.plist"
+plutil -replace CFBundleDisplayName -string "Pockii Feeder" "$feeder/Contents/Info.plist"
+mkdir -p "$feeder/Contents/Resources"
+cp Widget/Icon/AppIcon.icns "$feeder/Contents/Resources/"
 plutil -replace LSBackgroundOnly -bool true "$feeder/Contents/Info.plist"
 
 cp Widget/Host-Info.plist "$app/Contents/Info.plist"

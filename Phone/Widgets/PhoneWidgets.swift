@@ -90,7 +90,7 @@ private struct Empty: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: "desktopcomputer").font(.system(size: 26)).foregroundStyle(Tint.secondary)
-                Text(Words.t("Open deskdash to check iCloud sync."))
+                Text(Words.t("Open Pockii to check iCloud sync."))
                     .font(.dash(13, .semibold)).foregroundStyle(Tint.text)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

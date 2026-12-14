@@ -104,7 +104,7 @@ final class SettingsModel {
         guard albums.isEmpty else { return }
         albumsStatus = L10n.t("Reading the Photos app's albums…")
         switch await PhotoLibrary.list(album: "") {
-        case .denied: albumsStatus = L10n.t("deskdash may not read the Photos library: allow it in System Settings → Privacy & Security → Photos.")
+        case .denied: albumsStatus = L10n.t("Pockii may not read the Photos library: allow it in System Settings → Privacy & Security → Photos.")
         case .noAlbum(let names):
             albums = names
             albumsStatus = names.isEmpty ? L10n.t("The Photos app has no albums with pictures.") : ""
@@ -442,7 +442,7 @@ private struct PhotosSettings: View {
                 Toggle(L10n.t("The time and date in the corner"), isOn: model.setting(\.photos.clock))
                 StepSlider(title: L10n.t("Each picture stays"), value: seconds, steps: StepSlider.pageSeconds)
             }
-            Text(L10n.t("A different picture each time the page comes round. deskdash only reads the pictures, and keeps no "
+            Text(L10n.t("A different picture each time the page comes round. Pockii only reads the pictures, and keeps no "
                 + "copies; pictures kept only in iCloud are downloaded at the size the dock screen needs."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -713,7 +713,7 @@ private struct TelegramSettings: View {
                 StepSlider(title: L10n.t("Check for them every"), value: model.setting(\.telegram.pollSeconds),
                            steps: [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600])
             }
-            Text(L10n.t("Public channels only: deskdash reads Telegram's public preview page, without an account. "
+            Text(L10n.t("Public channels only: Pockii reads Telegram's public preview page, without an account. "
                 + "Preview shows a channel's newest post on the dock screen."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
