@@ -77,7 +77,7 @@ struct UsageComparison: Sendable {
                 "\(count.input)  \(count.cached)  \(count.output)  \(count.total)"
             }
             lines.append("\(date)  provider  \(format(provider))")
-            guard scan.unreadLogs == 0, let logs = scan.on(day).agents[source.rawValue], logs.total > 0 else {
+            guard scan.unreadFolders == 0, scan.unreadLogs == 0, let logs = scan.on(day).agents[source.rawValue], logs.total > 0 else {
                 lines.append("\(date)  logs  unavailable")
                 unavailable += 1
                 continue

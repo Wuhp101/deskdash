@@ -801,3 +801,4 @@
 "Pipe the normalized usage table into standard input." = "請透過標準輸入傳入格式化的用量表。";
 "Cannot read comparison input." = "無法讀取比對資料。";
 "--compare-usage needs a source and a time zone" = "--compare-usage 需要資料來源和時區。";
+"Incomplete scan. Unread folders: %d. Unread logs: %d." = "掃描未完成。無法讀取 %d 個資料夾、%d 份紀錄。";

@@ -79,8 +79,12 @@ struct TokenHistory: Equatable, Sendable {
     var scanned: Date?
     var observedToday: DayTokens?
     var unreadLogs = 0
+    var unreadFolders = 0
 
     var scanWarning: String? {
+        if unreadFolders > 0 {
+            return Words.t("Incomplete scan. Unread folders: %d. Unread logs: %d.", unreadFolders, unreadLogs)
+        }
         guard unreadLogs > 0 else { return nil }
         return Words.t("Incomplete scan. Unread logs: %d. Totals may be partial.", unreadLogs)
     }
@@ -336,6 +340,12 @@ actor TokenScanner {
     // A newly discovered file can fail before it has a cursor. Retry it even when
     // the parent directory is unchanged and the writer updates the file in place.
     private var retry: [String: Transcript] = [:]
+    // A fast pass skips old day directories. Keep listing failures until a full
+    // walk can enumerate the recovered subtree, even if no log had a cursor.
+    private var unreadFolders = Set<String>()
+    // Only a change in accessibility should trigger an early full walk. A recurring
+    // readdir error on an otherwise readable mount waits for the five-minute pass.
+    private var inaccessible = Set<String>()
     private var walkedAt: Int?  // the last thorough pass
     private var listed: [String: (stamp: Int, folders: [String])] = [:]  // each folder when last listed: its time, in ns
     private var archiveInsertions: [Int]?  // rollback only the new IDs if decompression fails
@@ -384,7 +394,11 @@ actor TokenScanner {
         let started = Date()
         let clock = Int(now.timeIntervalSince1970)
         let today = LocalDay.of(now, zone: comparisonZone ?? .current)
-        let thorough = walkedAt.map { clock < $0 || clock - $0 >= 300 } ?? true
+        let thorough = (walkedAt.map { clock < $0 || clock - $0 >= 300 } ?? true)
+            || inaccessible.contains { path in
+                var info = stat()
+                return stat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR && access(path, R_OK | X_OK) == 0
+            }
         let (transcripts, present) = find(now: clock, thorough: thorough, today: today)
         var bytes = 0
         var failed = Set<String>()
@@ -420,7 +434,7 @@ actor TokenScanner {
                 continue
             }
         }
-        let complete = retry.isEmpty && failed.isDisjoint(with: required)
+        let complete = unreadFolders.isEmpty && retry.isEmpty && failed.isDisjoint(with: required)
         if thorough {
             walkedAt = clock
             contributions = contributions.filter { (today - 6...today + 1).contains($0.key) }
@@ -443,7 +457,7 @@ actor TokenScanner {
         }
         let report = TokenHistory(days: merged, scanned: now,
                                   observedToday: complete ? (counted[today] ?? DayTokens()) : nil,
-                                  unreadLogs: failed.union(retry.keys).count)
+                                  unreadLogs: failed.union(retry.keys).count, unreadFolders: unreadFolders.count)
         if save, let file, merged != saved,
            savedAt.map({ now.timeIntervalSince($0) >= 600 || LocalDay.of($0) != LocalDay.of(now) }) ?? true {
             if needsBackup {
@@ -507,7 +521,11 @@ actor TokenScanner {
         let recent = now - 86_400
         var out: [Transcript] = []
         var keys = Set<String>()
-        if thorough { listed = [:] }
+        if thorough {
+            listed = [:]
+            unreadFolders.removeAll()
+            inaccessible.removeAll()
+        }
         func add(_ path: String, _ key: String, _ agent: Agent, _ entry: Entry? = nil) {
             guard !keys.contains(key), let file = entry ?? Self.entry(at: path) else { return }
             keys.insert(key)
@@ -605,12 +623,27 @@ actor TokenScanner {
     private func list(_ path: String, always: Bool) -> (files: [Entry]?, folders: [String]) {
         var info = stat()
         guard stat(path, &info) == 0 else {
+            // Optional sources, day folders and subagent directories often do not exist.
+            if errno != ENOENT {
+                unreadFolders.insert(path)
+                inaccessible.insert(path)
+            }
             listed[path] = nil
             return (always ? [] : nil, [])
         }
+        guard info.st_mode & S_IFMT == S_IFDIR, access(path, R_OK | X_OK) == 0 else {
+            unreadFolders.insert(path)
+            inaccessible.insert(path)
+            listed[path] = nil
+            return (nil, [])
+        }
         let stamp = Int(info.st_mtimespec.tv_sec) &* 1_000_000_000 &+ info.st_mtimespec.tv_nsec
         if !always, let known = listed[path], known.stamp == stamp { return (nil, known.folders) }
-        let entries = Self.entries(path)
+        guard let entries = Self.entries(path) else {
+            unreadFolders.insert(path)
+            listed[path] = nil
+            return (nil, [])
+        }
         let folders = entries.filter(\.isDirectory).map(\.name)
         listed[path] = (stamp, folders)
         return (entries.filter { !$0.isDirectory }, folders)
@@ -625,11 +658,13 @@ actor TokenScanner {
 
     /// A folder's subfolders and files, with each file's size and modification time: readdir and fstatat, a fraction of
     /// the cost of FileManager's listing, which makes a URL and its resource values for every entry.
-    private static func entries(_ path: String) -> [Entry] {
-        guard let dir = opendir(path) else { return [] }
+    private static func entries(_ path: String) -> [Entry]? {
+        guard let dir = opendir(path) else { return nil }
         defer { closedir(dir) }
         var out: [Entry] = []
-        while let item = readdir(dir) {
+        while true {
+            errno = 0
+            guard let item = readdir(dir) else { return errno == 0 ? out : nil }
             let name = withUnsafeBytes(of: item.pointee.d_name) { raw in
                 String(decoding: raw.prefix(Int(item.pointee.d_namlen)), as: UTF8.self)
             }
@@ -638,12 +673,14 @@ actor TokenScanner {
             var info = stat()
             if type == DT_DIR {
                 out.append(Entry(name: name, isDirectory: true))
-            } else if type == DT_REG || type == DT_UNKNOWN, fstatat(dirfd(dir), name, &info, AT_SYMLINK_NOFOLLOW) == 0 {
-                out.append(Entry(name: name, isDirectory: info.st_mode & S_IFMT == S_IFDIR, size: Int(info.st_size),
+            } else if type == DT_REG || type == DT_UNKNOWN {
+                guard fstatat(dirfd(dir), name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return nil }
+                let kind = info.st_mode & S_IFMT
+                guard kind == S_IFREG || kind == S_IFDIR else { continue }
+                out.append(Entry(name: name, isDirectory: kind == S_IFDIR, size: Int(info.st_size),
                                  modified: FileVersion(info)))
             }
         }
-        return out
     }
 
     private static func entry(at path: String) -> Entry? {

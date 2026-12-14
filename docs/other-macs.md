@@ -30,6 +30,12 @@ without usage and checks again within a minute while awake. If a file that contr
 to today's total disappears or cannot be read, deskdash keeps its local cursor and
 withholds current usage until the evidence can be checked again.
 
+A folder that cannot be listed may contain previously unseen activity. A failed directory
+read blocks current usage and provider comparisons, even when other logs still load.
+Restoring directory access triggers a full pass at the next scan. A directory enumeration
+error on a readable mount is checked again within the usual five-minute full scan cycle.
+Optional folders that have never existed, such as a future day or an unused tool, are skipped.
+
 A newly discovered unreadable log modified within the last 24 hours can contain today's
 activity even if no previous scan counted it. It also blocks current usage. Quick scans
 retry pending files directly, even when the parent directory is unchanged. A damaged

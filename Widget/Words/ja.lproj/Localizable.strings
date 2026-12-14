@@ -808,3 +808,4 @@
 "Pipe the normalized usage table into standard input." = "標準入力から形式を整えた使用量の表を渡してください。";
 "Cannot read comparison input." = "比較データを読み込めません。";
 "--compare-usage needs a source and a time zone" = "--compare-usage にはソースとタイムゾーンが必要です。";
+"Incomplete scan. Unread folders: %d. Unread logs: %d." = "スキャンが完了していません。読み取れないフォルダが %d 件、ログが %d 件あります。";

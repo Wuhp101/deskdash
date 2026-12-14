@@ -522,3 +522,59 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testIncompleteDirectoryNeverCertifiesPartialTotals() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let good = root.appendingPathComponent("archived_sessions")
+        let sessions = root.appendingPathComponent("sessions")
+        let blocked = sessions.appendingPathComponent("old")
+        let moved = root.appendingPathComponent("aside")
+        try fm.createDirectory(at: good, withIntermediateDirectories: true)
+        let start = Calendar.current.startOfDay(for: Date()) + 3600
+        let stamp = ISO8601DateFormatter().string(from: start)
+        func write(_ folder: URL, _ id: String, _ count: Int) throws {
+            let row = #"{"timestamp":"\#(stamp)","type":"token_usage_record","payload":{"response_id":"\#(id)","usage":{"input_tokens":\#(count),"output_tokens":0}}}"#
+            try row.write(to: folder.appendingPathComponent("rollout-\(id).jsonl"), atomically: true, encoding: .utf8)
+        }
+        try write(good, "a", 12)
+        let config = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: "")
+        let scanner = TokenScanner(config)
+        let rows: [(Double, Int?)] = [(0, 12), (301, nil), (311, nil), (321, 20), (331, 20),
+                                      (650, nil), (660, nil), (670, 25), (980, 25)]
+        for (offset, expected) in rows {
+            switch offset {
+            case 301: try Data().write(to: sessions) // path exists but cannot be listed
+            case 321:
+                try fm.moveItem(at: sessions, to: moved)
+                try fm.createDirectory(at: blocked, withIntermediateDirectories: true)
+                try write(blocked, "b", 8)
+            case 650:
+                let other = sessions.appendingPathComponent("private-example")
+                try fm.createDirectory(at: other, withIntermediateDirectories: true)
+                try write(other, "c", 5)
+                try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: other.path)
+                if fm.isReadableFile(atPath: other.path) {
+                    try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: other.path)
+                    throw XCTSkip("Test process bypasses directory permissions")
+                }
+            case 670:
+                try fm.setAttributes([.posixPermissions: 0o700],
+                                     ofItemAtPath: sessions.appendingPathComponent("private-example").path)
+            default: break
+            }
+            let now = start + offset
+            let report = await scanner.refresh(now: now, save: false)
+            XCTAssertEqual(report.report(at: now)?.today, expected, "step \(offset)")
+            XCTAssertEqual(report.scanWarning == nil, expected != nil, "step \(offset)")
+            if offset == 301 || offset == 650 {
+                let csv = UsageComparison.header + "\n" + LocalDay.key(LocalDay.of(start, zone: .gmt)) + ",12,0,0,12"
+                let result = try await UsageComparison(source: "codex", zone: "UTC").compare(Data(csv.utf8), config: config)
+                XCTAssertEqual(result.status, 3)
+                XCTAssertFalse(result.report.contains("private-example"))
+                XCTAssertFalse(result.report.contains(root.path))
+            }
+        }
+    }
+}
