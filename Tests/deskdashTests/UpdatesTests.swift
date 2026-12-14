@@ -203,3 +203,37 @@ extension UpdatesTests {
         XCTAssertLessThan(fleet.count, 80)
     }
 }
+
+extension UpdatesTests {
+    func testBackgroundEnrollmentRetriesOnlyTransientLaunchFailures() throws {
+        let cases: [([Problem], [TimeInterval], Problem?)] = [
+            ([], [], nil), ([.unavailable], [2], nil), ([.noService, .busy], [2, 8], nil),
+            ([.busy, .noService, .unavailable], [2, 8, 30], nil),
+            ([.noService, .noService, .noService, .noService], [2, 8, 30], .noService),
+            ([.invalid], [], .invalid), ([.restart], [], .restart),
+            ([.busy, .invalid], [2], .invalid)
+        ]
+        for (failures, expected, error) in cases {
+            var delays: [TimeInterval] = []
+            var calls = 0
+            var caught: Problem?
+            do {
+                try Enrollment.retryStartup(wait: { delays.append($0) }) {
+                    defer { calls += 1 }
+                    if calls < failures.count { throw failures[calls] }
+                }
+            } catch let failure as Problem { caught = failure }
+            XCTAssertEqual(caught, error)
+            XCTAssertEqual(delays, expected)
+            XCTAssertEqual(calls, expected.count + 1)
+        }
+        var paused = false
+        try Enrollment.retryStartup(wait: { _ in paused = true }) {
+            guard Enrollment.needed(embedded: 2, local: nil, registered: false, loaded: false,
+                                    intent: paused ? .paused : .installing) else { return }
+            if paused { XCTFail("Pause must survive a retry") }
+            throw Problem.noService
+        }
+        XCTAssertTrue(paused)
+    }
+}

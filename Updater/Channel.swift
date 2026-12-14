@@ -127,6 +127,24 @@ struct Transaction {
 // Legacy helpers have no intent file. In that case keep treating a missing job as a pause.
 // Never re-enable it on login, after a rollback, or on another component's restart.
 enum Enrollment {
+    /// A login service may start just before its PID is visible to launchctl. Recheck the
+    /// complete enrollment decision on each attempt, outside the previous lock's lifetime.
+    static func retryStartup(wait: (TimeInterval) -> Void, attempt: () throws -> Void) throws {
+        let delays: [TimeInterval] = [2, 8, 30]
+        var retries = 0
+        while true {
+            do {
+                try attempt()
+                return
+            } catch let error as Problem {
+                guard retries < delays.count, error == .noService || error == .unavailable || error == .busy
+                else { throw error }
+                wait(delays[retries])
+                retries += 1
+            }
+        }
+    }
+
     enum Intent: String, Codable {
         case installing, enabled, paused
 

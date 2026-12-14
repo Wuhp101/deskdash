@@ -235,7 +235,6 @@ private func check() throws {
 }
 
 private func enable(automatic: Bool = false) throws {
-    let targets = try Target.discover()
     if automatic {
         let current = try fm.fileExists(atPath: agent.path) ? version(agent) : nil
         let embedded = try version(Bundle.main.bundleURL)
@@ -244,12 +243,16 @@ private func enable(automatic: Bool = false) throws {
         let intent = try Enrollment.Intent.read(in: support)
         guard Enrollment.needed(embedded: embedded, local: current, registered: registered, loaded: loaded, intent: intent)
             else { return }
+        let targets = try Target.discover()
         guard let target = targets.first(where: {
             $0.live.appendingPathComponent("Contents/Helpers/deskdash Updates.app").standardizedFileURL.path
             == Bundle.main.bundleURL.standardizedFileURL.path
-        }), try version(target.live) == embedded else { throw Problem.invalid }
+        }) else { throw Problem.noService }
+        guard try version(target.live) == embedded else { throw Problem.invalid }
         try verify(target.live, identifier: target.kind.identifier)
         _ = try target.runningPID()
+    } else {
+        _ = try Target.discover()
     }
     try verify(Bundle.main.bundleURL, identifier: label)
     // Write intent only after trust checks. A crash between copying the helper and
@@ -308,11 +311,13 @@ private func enable(automatic: Bool = false) throws {
             if enroll {
                 // A restarted service may be the new version under observation. Wait for the
                 // running updater to commit or roll back before touching its executable.
-                let lock = open(support.appendingPathComponent("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
-                guard lock >= 0 else { throw Problem.busy }
-                defer { close(lock) }
-                guard flock(lock, LOCK_EX) == 0 else { throw Problem.busy }
-                try enable(automatic: true)
+                try Enrollment.retryStartup(wait: { Thread.sleep(forTimeInterval: $0) }) {
+                    let lock = open(support.appendingPathComponent("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+                    guard lock >= 0 else { throw Problem.busy }
+                    defer { close(lock) }
+                    guard flock(lock, LOCK_EX) == 0 else { throw Problem.busy }
+                    try enable(automatic: true)
+                }
                 return
             }
             if background { try check(); return }

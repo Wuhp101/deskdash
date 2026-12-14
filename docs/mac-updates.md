@@ -12,6 +12,11 @@ Publish once from the development Mac. Private releases with an embedded updater
 
 The private image carries a signed updater inside both apps. A running dock service or widget feeder starts that helper in the background. It checks the enclosing app, service and version, then installs the per-user update job. An already enrolled Mac adopts a newer helper only after the active update has finished. Pausing removes the job but leaves the local helper in place. That combination suppresses automatic enrollment until the owner explicitly enables it again.
 
+If the login service is still starting or its process is temporarily unavailable, the background
+helper retries enrollment after delays of 2, 8 and 30 seconds. It releases the update lock between
+attempts and checks for an explicit pause again. A failed signature or version check stops setup.
+This runs inside the helper and does not block the deskdash app.
+
 On the next service start, a registered job whose helper is missing or whose matching version failed to load gets another installation attempt. The helper verifies the installed app again. This does not override macOS background item permissions.
 
 For a new private Widgets installation, copy deskdash Widgets.app to ~/Applications or /Applications, open it and allow its login service. Quit the settings app when finished. The background updater defers installation while that app is open. It also supports the original script-installed jobs. The dock still needs its normal dashboard installation and login job. Automatic enrollment never creates that service. macOS may ask for permission to access iCloud Drive or allow a background item.
