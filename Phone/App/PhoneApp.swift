@@ -501,6 +501,8 @@ struct DisplayView: View {
             let page = pages.isEmpty ? DisplayPage.overview : pages[min(model.page, pages.count - 1)]
             VStack(spacing: 10) {
                 PortraitHeading(model: model, page: page, narrow: g.size.width < 410)
+                    // Leave space for the scrolling content even on short screens.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Group {
                     if let snapshot = model.snapshot {
                         switch page {
@@ -1113,6 +1115,7 @@ struct NoMacs: View {
 struct Freshness: View {
     @ObservedObject var model: PhoneModel
     let size: CGFloat
+    var enlarged = false
 
     var body: some View {
         if let s = model.snapshot, s.demo != true {
@@ -1134,7 +1137,8 @@ struct Freshness: View {
                 }
             }
             .foregroundStyle(model.problem != nil || s.problems?.isEmpty == false ? Tint.down : (stale || delayed) && !s.allHidden ? Tint.waiting : Tint.secondary)
-            .font(.dash(size, .semibold)).lineLimit(1).minimumScaleFactor(0.72)
+            .font(enlarged ? .system(.footnote, design: .rounded, weight: .semibold) : .dash(size, .semibold))
+            .lineLimit(enlarged ? 2 : 1).minimumScaleFactor(0.72)
         }
     }
 }

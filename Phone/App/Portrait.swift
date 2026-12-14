@@ -32,10 +32,18 @@ extension View {
     }
 }
 
+private extension DynamicTypeSize {
+    func reading(_ size: CGFloat, _ style: Font.TextStyle, _ weight: Font.Weight = .bold) -> Font {
+        self > .large ? .system(style, design: .rounded, weight: weight) : .dash(size, weight)
+    }
+}
+
 struct PortraitHeading: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject var model: PhoneModel
     let page: DisplayPage
     let narrow: Bool
+    private var compact: Bool { narrow || typeSize > .large }
 
     private var title: String {
         switch page {
@@ -61,13 +69,13 @@ struct PortraitHeading: View {
         }()
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Text(now, format: .dateTime.hour().minute()).font(.dash(19)).monospacedDigit()
+                Text(now, format: .dateTime.hour().minute()).font(typeSize.reading(19, .headline)).monospacedDigit()
                 if snapshot?.demo == true {
-                    Text(Words.t("SAMPLE")).font(.dash(11)).foregroundStyle(Ink.muted)
+                    Text(Words.t("SAMPLE")).font(typeSize.reading(11, .caption2)).foregroundStyle(Ink.muted)
                         .padding(.horizontal, 8).padding(.vertical, 3).background(Ink.line, in: Capsule())
                 }
                 Spacer(minLength: 0)
-                Freshness(model: model, size: 12)
+                if typeSize <= .large { Freshness(model: model, size: 12) }
                 Button { model.showSettings = true } label: {
                     Image(systemName: "gearshape").font(.system(size: 19, weight: .medium))
                         .frame(width: 36, height: 36).background(Ink.line, in: Circle())
@@ -75,12 +83,15 @@ struct PortraitHeading: View {
                 }
                 .accessibilityLabel(Words.t("Settings"))
             }
-            let layout = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            if typeSize > .large {
+                Freshness(model: model, size: 12, enlarged: true)
+            }
+            let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                                 : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                Text(title).font(.dash(32, .heavy)).minimumScaleFactor(0.75)
-                    .lineLimit(narrow ? 2 : 1)
-                if !narrow { Spacer(minLength: 0) }
+                Text(title).font(typeSize.reading(32, .largeTitle, .heavy)).accessibilityAddTraits(.isHeader).minimumScaleFactor(0.75)
+                    .lineLimit(compact ? 2 : 1)
+                if !compact { Spacer(minLength: 0) }
                 HStack(spacing: 10) {
                     if waiting > 0 && page != .agents {
                         Button { model.inspect(.agents) } label: {
@@ -100,7 +111,7 @@ struct PortraitHeading: View {
                     }
                 }
             }
-            .lineLimit(1).font(.dash(14, .semibold)).minimumScaleFactor(0.75)
+            .lineLimit(2).font(typeSize.reading(14, .subheadline, .semibold)).minimumScaleFactor(0.75)
         }
         .foregroundStyle(Tint.text).padding(.horizontal, 3).padding(.bottom, 7)
     }
@@ -131,7 +142,7 @@ struct PortraitMacs: View {
                     }
                     .padding(.bottom, 6)
                     if includeWork {
-                        Text(Words.t("Agents")).font(.dash(24, .heavy))
+                        Text(Words.t("Agents")).font(typeSize.reading(24, .title2, .heavy))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 16).accessibilityAddTraits(.isHeader)
                         PortraitWork(snapshot: snapshot, now: now).groupsView
@@ -146,10 +157,6 @@ struct PortraitMacs: View {
 private struct PortraitDevice: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private var stacked: Bool { typeSize >= .xxLarge }
-
-    private func reading(_ size: CGFloat, _ style: Font.TextStyle, _ weight: Font.Weight = .bold) -> Font {
-        typeSize > .large ? .system(style, design: .rounded, weight: weight) : .dash(size, weight)
-    }
 
     let mac: RemoteStatus
     let now: Date
@@ -167,7 +174,7 @@ private struct PortraitDevice: View {
                 ReportMark(mac, at: now).icon(24).foregroundStyle(tone)
                     .frame(width: 40, height: 40).background(tone.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(mac.name).font(reading(19, .title3)).foregroundStyle(offline ? Ink.muted : Tint.text)
+                    Text(mac.name).font(typeSize.reading(19, .title3)).foregroundStyle(offline ? Ink.muted : Tint.text)
                         .lineLimit(stacked ? nil : 2).minimumScaleFactor(0.82)
                     let details = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
                                                               : AnyLayout(HStackLayout(spacing: 7))
@@ -184,7 +191,7 @@ private struct PortraitDevice: View {
                             }
                         }
                     }
-                    .font(reading(12, .footnote, .medium)).foregroundStyle(Ink.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(typeSize.reading(12, .footnote, .medium)).foregroundStyle(Ink.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 if !stacked { Spacer(minLength: 0) }
                 if offline {
@@ -204,7 +211,7 @@ private struct PortraitDevice: View {
                     }
                 }
             }
-            .font(reading(14, .subheadline))
+            .font(typeSize.reading(14, .subheadline))
             if !offline, let system = mac.system {
                 let metrics = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
                                       : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))
@@ -213,7 +220,7 @@ private struct PortraitDevice: View {
                     metric(Words.t("Memory"), system.reportedMemory, tone: system.memorySignal.tint)
                     if system.cpuHistory.compactMap({ $0 }).count > 1 {
                         VStack(alignment: .trailing, spacing: 4) {
-                            Text(Words.t("CPU, 10 MIN")).font(reading(11, .caption, .semibold)).foregroundStyle(Ink.muted)
+                            Text(Words.t("CPU, 10 MIN")).font(typeSize.reading(11, .caption, .semibold)).foregroundStyle(Ink.muted)
                                 .lineLimit(1).minimumScaleFactor(0.7)
                             PortraitTrend(values: system.cpuHistory).frame(height: roomy ? 49 : 35)
                         }
@@ -229,8 +236,8 @@ private struct PortraitDevice: View {
         let fraction = min(1, max(0, share ?? 0))
         let tint = tone
         return VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(reading(12, .footnote, .semibold)).foregroundStyle(Ink.muted)
-            Text(share.map(Say.percent) ?? "—").font(reading(roomy ? 31 : 26, .title)).foregroundStyle(Tint.text)
+            Text(title).font(typeSize.reading(12, .footnote, .semibold)).foregroundStyle(Ink.muted)
+            Text(share.map(Say.percent) ?? "—").font(typeSize.reading(roomy ? 31 : 26, .title)).foregroundStyle(Tint.text)
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
             GeometryReader { g in
                 Capsule().fill(Ink.line).overlay(alignment: .leading) {
@@ -267,6 +274,8 @@ struct PortraitTrend: View {
 }
 
 struct PortraitWork: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var stacked: Bool { typeSize > .large }
     let snapshot: PhoneSnapshot
     let now: Date
 
@@ -287,14 +296,14 @@ struct PortraitWork: View {
                     let tone = Ink.tone(state)
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 8) {
-                            Image(systemName: symbol(state))
+                            Image(systemName: symbol(state)).accessibilityHidden(true)
                             Text(state == "waiting" ? Words.t("[portrait] Needs attention") : Say.state(state))
-                            Text("\(ReportedWork.total(items))").font(.dash(13))
+                            Text("\(ReportedWork.total(items))").font(typeSize.reading(13, .footnote)).fixedSize()
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(tone.opacity(0.12), in: Capsule())
                         }
-                        .font(.dash(17)).foregroundStyle(tone).padding(.leading, 5)
-                        .accessibilityAddTraits(.isHeader)
+                        .font(typeSize.reading(17, .headline)).foregroundStyle(tone).padding(.leading, 5)
+                        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                         VStack(spacing: 0) {
                             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                                 if index > 0 { Rectangle().fill(Ink.line).frame(height: 1).padding(.leading, 48) }
@@ -324,21 +333,24 @@ struct PortraitWork: View {
     }
 
     private func row(_ item: ReportedWork, tone: Color) -> some View {
-        HStack(spacing: 12) {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                             : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Image(systemName: item.detail == nil ? "desktopcomputer" : item.detail?.kind == "claude" ? "sparkles" : "terminal")
                 .font(.system(size: 17, weight: .semibold)).foregroundStyle(tone)
                 .frame(width: 36, height: 36).background(tone.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(item.detail?.name ?? item.mac).font(.dash(18)).foregroundStyle(Tint.text)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(item.detail?.name ?? item.mac).font(typeSize.reading(18, .headline)).foregroundStyle(Tint.text)
+                    .lineLimit(stacked ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 Text(item.subtitle(now: now))
-                    .font(.dash(14, .medium)).foregroundStyle(Ink.muted).lineLimit(2)
+                    .font(typeSize.reading(14, .subheadline, .medium)).foregroundStyle(Ink.muted).lineLimit(stacked ? nil : 2)
             }
-            Spacer(minLength: 0)
-            Text(item.trailing(now: now)).font(.dash(13, .semibold))
-                .foregroundStyle(item.state == "waiting" ? tone : Ink.muted).fixedSize()
+            if !stacked { Spacer(minLength: 0) }
+            Text(item.trailing(now: now)).font(typeSize.reading(13, .footnote, .semibold))
+                .foregroundStyle(item.state == "waiting" ? tone : Ink.muted).fixedSize(horizontal: !stacked, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 17)
         .accessibilityElement(children: .combine)
     }
