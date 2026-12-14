@@ -201,7 +201,7 @@ final class SettingsModel: ObservableObject {
             url.queryItems = [URLQueryItem(name: "name", value: name), URLQueryItem(name: "count", value: "8"),
                               URLQueryItem(name: "language", value: Locale.Language(identifier: Words.language).languageCode?.identifier ?? "en"),
                               URLQueryItem(name: "format", value: "json")]
-            let found = await (try? URLSession.shared.data(from: url.url!))
+            let found = await (try? ProviderRequest.geocoding.data(for: URLRequest(url: url.url!)))
                 .flatMap { try? JSONDecoder().decode(Response.self, from: $0.0) }
             places = found?.results ?? []
             searching = false

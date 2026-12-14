@@ -23,6 +23,14 @@ from the code. Each entry names the file and function that does it, so you can c
 
 ## Network: what is sent, to whom, when, and how to turn it off
 
+The Mac apps and extension use `ProviderRequest` for optional web requests. HTTPS requests are
+restricted to each provider's hosts. The price stream uses a fixed secure WebSocket address.
+This session declines redirects, cookies, credential storage and URL caching. Artwork URLs
+returned by a service must match its allowed hosts (Apple's mzstatic.com subdomains or listed
+Spotify image hosts). A changed CDN or redirect can leave artwork or a quote unavailable.
+These limits do not affect a link you open in your browser, the local purifier connection,
+the app's own saved quotes or Apple's system services.
+
 | Who | Sent | When | Turn it off |
 |---|---|---|---|
 | **Hyperliquid** (`wss://api.hyperliquid.xyz/ws`, `https://api.hyperliquid.xyz/info`) | The market symbols in `markets.symbols`: empty by default | The feeder holds a WebSocket open while it runs, one subscription per symbol, and asks for 24 hours of 15-minute candles every 10 minutes. Paused in Low Power Mode | `"markets": { "symbols": [] }` in `~/.config/deskdash/config.json` |
@@ -36,7 +44,7 @@ from the code. Each entry names the file and function that does it, so you can c
 
 Where each is in the code:
 
-- Hyperliquid: `Sources/deskdash/Markets.swift`, `MarketsService` (`wsURL`, `infoURL`, `stream`, `refreshSparks`,
+- Hyperliquid: `Sources/deskdash/Markets.swift`, `MarketsService` (`ProviderRequest.marketStream`, `infoURL`, `stream`, `refreshSparks`,
   `post`); `apply(symbols:)` opens nothing for an empty list. Default symbols: `Config.Markets.symbols` in
   `Sources/deskdash/Config.swift`. Low Power Mode: `WidgetFeeder.apply` and `readPower` in
   `Sources/deskdash/WidgetFeeder.swift`.

@@ -219,7 +219,7 @@ struct CoverLookup: Sendable {
 
     func fetch() async -> Data? {
         for url in await candidates() {
-            if let data = await Self.get(url) { return data }
+            if let data = await get(url) { return data }
         }
         return nil
     }
@@ -233,7 +233,7 @@ struct CoverLookup: Sendable {
             struct OEmbed: Decodable { let thumbnail_url: String? }
             var url = URLComponents(string: "https://open.spotify.com/oembed")!
             url.queryItems = [URLQueryItem(name: "url", value: "https://open.spotify.com/\(parts[1])/\(parts[2])")]
-            guard let data = await Self.get(url.url!),
+            guard let data = await get(url.url!),
                   let thumb = (try? JSONDecoder().decode(OEmbed.self, from: data))?.thumbnail_url
             else { return [] }
             let large = thumb.replacingOccurrences(of: "ab67616d00001e02", with: "ab67616d0000b273")
@@ -246,15 +246,16 @@ struct CoverLookup: Sendable {
             var url = URLComponents(string: "https://itunes.apple.com/search")!
             url.queryItems = [URLQueryItem(name: "term", value: "\(artist) \(title)"),
                               URLQueryItem(name: "entity", value: "song"), URLQueryItem(name: "limit", value: "1")]
-            guard let data = await Self.get(url.url!),
+            guard let data = await get(url.url!),
                   let art = (try? JSONDecoder().decode(Search.self, from: data))?.results.first?.artworkUrl100
             else { return [] }
             return [art.replacingOccurrences(of: "100x100", with: "600x600"), art].compactMap(URL.init(string:))
         }
     }
 
-    private static func get(_ url: URL) async -> Data? {
-        guard let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15)),
+    private func get(_ url: URL) async -> Data? {
+        let provider: ProviderRequest = player == .spotify ? .spotify : .music
+        guard let (data, response) = try? await provider.data(for: URLRequest(url: url, timeoutInterval: 15)),
               (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return data

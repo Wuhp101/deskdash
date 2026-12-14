@@ -597,7 +597,7 @@ struct Place: Identifiable, Decodable {
         var url = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
         url.queryItems = [URLQueryItem(name: "name", value: name), URLQueryItem(name: "count", value: "8"),
                           URLQueryItem(name: "language", value: "en"), URLQueryItem(name: "format", value: "json")]
-        guard let (data, _) = try? await URLSession.shared.data(from: url.url!),
+        guard let (data, _) = try? await ProviderRequest.geocoding.data(for: URLRequest(url: url.url!)),
               let response = try? JSONDecoder().decode(Response.self, from: data)
         else { return nil }
         return response.results ?? []

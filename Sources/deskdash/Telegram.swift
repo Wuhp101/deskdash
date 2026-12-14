@@ -75,7 +75,7 @@ final class TelegramService {
     private static func fetch(_ channel: String, after: Int?) async -> (posts: [TelegramPost], title: String?)? {
         var url = URLComponents(string: "https://t.me/s/\(channel)")!
         if let after { url.queryItems = [URLQueryItem(name: "after", value: String(after))] }
-        guard let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url.url!, timeoutInterval: 20)),
+        guard let (data, response) = try? await ProviderRequest.telegram.data(for: URLRequest(url: url.url!, timeoutInterval: 20)),
               (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return parse(String(decoding: data, as: UTF8.self), channel: channel)

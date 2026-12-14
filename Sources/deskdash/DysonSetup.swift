@@ -379,7 +379,7 @@ enum DysonSetup {
         }
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await ProviderRequest.dyson.data(for: request)
             return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
         } catch {
             throw Failure("Could not reach Dyson's servers: \(error.localizedDescription)")

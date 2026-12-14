@@ -13,7 +13,6 @@ struct Quote: Equatable, Sendable {
 /// ~300-byte message a second each), plus a 24h sparkline from 15-minute candles refreshed every 10 minutes.
 @MainActor
 final class MarketsService {
-    private static let wsURL = URL(string: "wss://api.hyperliquid.xyz/ws")!
     private static let infoURL = URL(string: "https://api.hyperliquid.xyz/info")!
 
     private let dash: Dashboard
@@ -56,7 +55,7 @@ final class MarketsService {
     private func stream(_ symbols: [String]) async {
         var backoff = 2.0
         while !Task.isCancelled {
-            let ws = URLSession.shared.webSocketTask(with: Self.wsURL)
+            let ws = ProviderRequest.marketStream()
             socket = ws
             ws.resume()
             lastMessage = Date()
@@ -195,7 +194,7 @@ final class MarketsService {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await ProviderRequest.hyperliquid.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return data
     }

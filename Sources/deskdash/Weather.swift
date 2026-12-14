@@ -85,7 +85,7 @@ final class WeatherService {
             URLQueryItem(name: "temperature_unit", value: cfg.fahrenheit ? "fahrenheit" : "celsius"),
         ]
         do {
-            let (data, response) = try await URLSession.shared.data(from: url.url!)
+            let (data, response) = try await ProviderRequest.forecast.data(for: URLRequest(url: url.url!))
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let r = try JSONDecoder().decode(OpenMeteo.self, from: data)
             dash.weather = WeatherReading(

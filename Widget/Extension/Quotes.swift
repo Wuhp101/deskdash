@@ -87,7 +87,7 @@ enum Quotes {
         else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue("Mozilla/5.0 (Macintosh)", forHTTPHeaderField: "User-Agent")  // it refuses an empty one
-        guard let (data, _) = try? await URLSession.shared.data(for: request),
+        guard let (data, _) = try? await ProviderRequest.yahoo.data(for: request),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let chart = root["chart"] as? [String: Any],
               let result = (chart["result"] as? [[String: Any]])?.first,
@@ -167,7 +167,7 @@ enum Hyperliquid {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await ProviderRequest.hyperliquid.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return data
@@ -212,7 +212,7 @@ enum Finnhub {
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue(key, forHTTPHeaderField: "X-Finnhub-Token")  // in a header, so it stays out of URLs and logs
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await ProviderRequest.finnhub.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
