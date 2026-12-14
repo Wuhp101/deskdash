@@ -477,18 +477,43 @@ enum RemoteFolder {
     struct Scan: Sendable {
         /// Every status read, this Mac's own left out, one per Mac (the newest, where a conflict copy repeats one).
         var macs: [RemoteStatus] = []
-        /// Files not here yet: placeholders, whose download was asked for, to be read on a later pass.
+        /// Files not current yet, including readable copies with a newer version pending.
         var downloading: [String] = []
         /// A file that could not be read, by name, and why.
         var problems: [String: String] = [:]
         /// Whether the folder could be listed at all.
         var listed = false
+        var decodedFiles = Set<String>()
+
+        /// A file can finish downloading between the phone's wait and its scan.
+        func pendingFiles(after wait: [String]) -> [String] {
+            Set(downloading + wait).subtracting(decodedFiles).sorted()
+        }
+
+        /// Keep unavailable devices visible with their original timestamps.
+        /// Only for display in the same folder, never for receipts or relay.
+        func reconciled(with cached: [RemoteStatus], at now: Date) -> [RemoteStatus] {
+            guard listed else { return [] }
+            let previous = cached.filter { $0.plausible(at: now) }
+            var next = macs.map { current in
+                current.combined(with: previous.first { $0.id == current.id }, at: now)
+            }
+            for file in Array(problems.keys) + downloading {
+                guard case .status(let id)? = RemoteFolder.entry(file), !next.contains(where: { $0.id == id }),
+                      let kept = previous.first(where: { $0.id == id }) else { continue }
+                next.append(kept)
+            }
+            return next.sorted { $0.id < $1.id }
+        }
     }
+
+    typealias DownloadStatus = (URL, URLResourceValues?) -> URLUbiquitousItemDownloadingStatus?
 
     /// Lists `folder`, skips `ownID`'s file, asks iCloud for any file that is only a placeholder, and decodes the rest.
     /// Never throws: a bad file is a problem, not a stop. It may wait on iCloud to bring a file down, so call it off the
     /// main thread.
-    static func scan(_ folder: URL, ownID: String?, download: Bool = true, now: Date = Date()) -> Scan {
+    static func scan(_ folder: URL, ownID: String?, download: Bool = true, now: Date? = nil,
+                     status: DownloadStatus = { _, values in values?.ubiquitousItemDownloadingStatus }) -> Scan {
         var scan = Scan()
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: folder.path) else { return scan }
@@ -505,10 +530,11 @@ enum RemoteFolder {
             case .status(let id):
                 guard id != ownID else { continue }
                 let url = folder.appendingPathComponent(name)
-                // A file iCloud has not brought down yet (macOS 14 and later keep it in place, without its data).
+                // A downloaded copy can still lag behind iCloud. Keep the previous
+                // observation until the file is current, especially at a relay destination.
                 let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey, .fileSizeKey, .isDirectoryKey])
                 if values?.isDirectory == true { continue }
-                if let status = values?.ubiquitousItemDownloadingStatus, status == .notDownloaded {
+                if let state = status(url, values), state != .current {
                     if download { requestDownload(url, placeholder: nil) }
                     scan.downloading.append(name)
                     continue
@@ -536,13 +562,17 @@ enum RemoteFolder {
                         scan.problems[name] = "invalid device identifier"
                         continue
                     }
-                    guard mac.plausible(at: now) else {
+                    // A provider may block the read. Stamp the observation after
+                    // decoding, never at the beginning of the download.
+                    let observed = now ?? Date()
+                    guard mac.plausible(at: observed) else {
                         scan.problems[name] = "report timestamp too far ahead"
                         continue
                     }
+                    scan.decodedFiles.insert(name)
                     if let kept = byID[mac.id], !mac.preferred(over: kept) { continue }
                     // Never trust receipt times from another machine or a conflict copy.
-                    mac.observedAt = now
+                    mac.observedAt = observed
                     byID[mac.id] = mac
                 } catch DecodingError.dataCorrupted(_) where data.last(where: { !Set(" \n\r\t".utf8).contains($0) }) != UInt8(ascii: "}") {
                     // Every writer writes atomically (SharePublisher), so a file cut short is one the sync is still
@@ -771,10 +801,11 @@ enum RemoteFolder {
     /// iPhone's folder has but this Mac cannot read yet (still coming from iCloud), which may be newer. Returns the ids
     /// copied. Reads small files: off the main thread.
     @discardableResult
-    static func relay(from source: URL, to phone: URL, ownID: String, now: Date = Date()) -> [String] {
-        let there = scan(source, ownID: ownID, download: true, now: now)
+    static func relay(from source: URL, to phone: URL, ownID: String, now: Date? = nil,
+                      status: DownloadStatus = { _, values in values?.ubiquitousItemDownloadingStatus }) -> [String] {
+        let there = scan(source, ownID: ownID, download: true, now: now, status: status)
         guard there.listed, !there.macs.isEmpty else { return [] }
-        let here = scan(phone, ownID: ownID, download: true, now: now)
+        let here = scan(phone, ownID: ownID, download: true, now: now, status: status)
         guard here.listed else { return [] }
         let written = Dictionary(here.macs.map { ($0.id, $0.written) }, uniquingKeysWith: { max($0, $1) })
         let unsure = Set(here.downloading).union(here.problems.keys)

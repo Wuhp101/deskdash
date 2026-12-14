@@ -10,6 +10,7 @@ final class PhoneSettingsStore: ObservableObject {
     @Published var seen: PhoneSeen?
     @Published var padSeen: PhoneSeen?
     @Published var macs: [RemoteStatus] = []
+    @Published var scanNote: String?
     @Published var read: Date?
     @Published var error: String?
     private var folder: URL?
@@ -21,6 +22,7 @@ final class PhoneSettingsStore: ObservableObject {
         if periodic && pendingRead != nil { return }
         pendingRead = nil
         guard !path.isEmpty else {
+            scanNote = nil
             padSeen = nil
             settings = PhoneSettings()
             (seen, macs, error) = (nil, [], nil)
@@ -29,6 +31,7 @@ final class PhoneSettingsStore: ObservableObject {
         }
         let url = URL(fileURLWithPath: RemoteFolder.expand(path), isDirectory: true)
         if folder != url {
+            scanNote = nil
             padSeen = nil
             settings = PhoneSettings()
             (seen, macs, read, error) = (nil, [], nil, nil)
@@ -53,7 +56,15 @@ final class PhoneSettingsStore: ObservableObject {
                     if merged != settings { self.save(merged, to: url) }
                 }
                 self.padSeen = pad
-                (self.seen, self.macs, self.read) = (seen, scan.macs, Date())
+                let now = Date()
+                if !scan.listed {
+                    self.scanNote = Words.t("The folder cannot be read: it is not there, or macOS has not let this app read it yet.")
+                } else if !scan.downloading.isEmpty || !scan.problems.isEmpty {
+                    self.scanNote = Words.t("%d downloads pending · %d read errors", scan.downloading.count, scan.problems.count)
+                } else {
+                    self.scanNote = nil
+                }
+                (self.seen, self.macs, self.read) = (seen, scan.reconciled(with: self.macs, at: now), now)
             }
         }
     }
@@ -239,7 +250,8 @@ struct PhoneTab: View {
                         if !on { s.hidden.append(mac.id) }
                     } }))
             }
-            if macs.isEmpty { Note(t("No Mac has written here yet. A Mac writes within a minute of its folder being set.")) }
+            if let note = store.scanNote { Note(note) }
+            else if macs.isEmpty, store.read != nil { Note(t("No Mac has written here yet. A Mac writes within a minute of its folder being set.")) }
             Note(t("Hiding a Mac also hides it on other devices using these shared settings. The Mac keeps reporting."))
         }
     }

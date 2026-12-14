@@ -147,6 +147,51 @@ final class PhoneFolderTests: XCTestCase {
         }
     }
 
+    func testPendingVersionsDoNotRefreshOrOverwriteReports() throws {
+        let fm = FileManager.default
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let states: [(URLUbiquitousItemDownloadingStatus?, Bool)] = [
+            (nil, false), (.current, false), (.downloaded, true), (.notDownloaded, true)
+        ]
+        for (state, pending) in states {
+            for onSource in [false, true] {
+                let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                let source = root.appendingPathComponent("source", isDirectory: true)
+                let target = root.appendingPathComponent("target", isDirectory: true)
+                let checked = onSource ? source : target
+                let status: RemoteFolder.DownloadStatus = { url, _ in
+                    url.deletingLastPathComponent().path == checked.path ? state : .current
+                }
+                var cached = RemoteStatus(id: "desk", name: "Sample", written: now - 600)
+                cached.observedAt = now - 400
+                let file = "desk.json"
+                for dir in [source, target] {
+                    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                    var mac = cached
+                    mac.written = dir == source ? now - 10 : now - 90
+                    try mac.encodedReport(delivery: .direct).write(to: dir.appendingPathComponent(file))
+                }
+                let scan = RemoteFolder.scan(checked, ownID: nil, download: false, now: now, status: status)
+                XCTAssertEqual(scan.downloading, pending ? [file] : [])
+                XCTAssertEqual(scan.pendingFiles(after: [file, file]), pending ? [file] : [])
+                XCTAssertEqual(scan.reconciled(with: [cached], at: now), ShareReader.merge([cached], scan, now: now))
+                let kept = try XCTUnwrap(ShareReader.merge([cached], scan, now: now).first)
+                XCTAssertEqual(kept.observedAt, pending ? cached.observedAt : now)
+                XCTAssertEqual(kept.offline(at: now), pending)
+                let receipt = try XCTUnwrap(PhoneSeen.receipt(scan: scan, pending: [file], at: now, build: nil, version: nil))
+                XCTAssertEqual(receipt.counts?.pending, pending ? 1 : 0)
+                XCTAssertEqual(receipt.counts?.direct, pending ? 0 : 1)
+                let copied = RemoteFolder.relay(from: source, to: target, ownID: "local", now: now, status: status)
+                XCTAssertEqual(copied, pending ? [] : ["desk"])
+                let result = try XCTUnwrap(RemoteFolder.scan(target, ownID: nil, download: false, now: now).macs.first)
+                XCTAssertEqual(result.written, now - (pending ? 90 : 10))
+                XCTAssertEqual(result.phoneDelivery, pending ? .direct : .relayed)
+                XCTAssertEqual(RemoteFolder.relay(from: source, to: target, ownID: "local", now: now),
+                               pending ? ["desk"] : [])
+            }
+        }
+    }
+
     func testRelaysOlderMacsIntoTheIPhonesFolder() throws {
         let t = Date(timeIntervalSince1970: 1_800_000_000)
         func status(_ id: String, _ age: TimeInterval) -> RemoteStatus { RemoteStatus(id: id, name: id, written: t - age) }

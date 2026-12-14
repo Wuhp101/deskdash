@@ -39,9 +39,7 @@ final class MacsFinder: ObservableObject {
                 self.request = nil
                 let now = Date()
                 var fresh = scan
-                fresh.macs = scan.macs.map { current in
-                    current.combined(with: self.scan.macs.first { $0.id == current.id }, at: now)
-                }
+                fresh.macs = scan.reconciled(with: self.scan.macs, at: now)
                 (self.scan, self.own, self.receipts, self.read) = (fresh, own, updates, now)
             }
         }

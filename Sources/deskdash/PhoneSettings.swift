@@ -341,7 +341,7 @@ struct PhoneSeen: Codable, Equatable, Sendable {
             case nil: counts.unknown += 1
             }
         }
-        counts.pending = Set(scan.downloading + pending).count
+        counts.pending = scan.pendingFiles(after: pending).count
         counts.problems = scan.problems.count
         return Self(read: now, macs: scan.macs.count, build: build, version: version, counts: counts)
     }

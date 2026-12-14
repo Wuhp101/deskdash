@@ -113,7 +113,11 @@ iPad uses `settings/pad-seen.json` so its reads never refresh the iPhone timesta
 the latest writer in that device family. Two iPads still share a single marker.
 The Mac's iPhone tab shows the reader build and the last successful scan's counts of direct,
 relayed, unclassified and outdated reports, downloads pending and read errors. It excludes
-local cached reports and secondary folders. A read receipt does not confirm installation
+local cached reports and secondary folders. The phone records its first observation after decoding
+each report. A readable file that iCloud says is being replaced counts as pending. If it finishes
+downloading before the scan reads it, the receipt counts the report once and clears the pending
+entry. Repeated reads preserve the original observation time for the same source timestamp.
+A read receipt does not confirm installation
 on a particular phone or that a user opened a page. Old readers include fewer fields.
 During continuous use each process writes about every five minutes, or after a minute
 when the counts change. A failed write is retried on the next read. Settings › Data

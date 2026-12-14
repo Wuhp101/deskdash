@@ -167,7 +167,10 @@ last wrote, files still coming down from iCloud, and any file that cannot be rea
   A Mac that sleeps writes nothing until it wakes.
 - Reading (`ShareReader`): the folder is listed once a minute; this Mac's own file is skipped; a file iCloud keeps only
   as a placeholder (`.<id>.json.icloud`, or a file not downloaded yet) is asked for and read on a later pass; a file
-  that cannot be read is logged once and skipped. A sync's conflict copy ("<id> 2.json") counts once, the newer.
+  that cannot be read is logged once and skipped. When iCloud marks a readable copy as downloaded
+  but not current, deskdash requests the new version. The relay waits if either the source or the
+  destination report is still downloading. The Mac keeps the previously read values and their
+  original timestamps for display while waiting. A sync's conflict copy ("<id> 2.json") counts once, the newer.
   A Mac whose file could not be read on a pass, or is on its way down again, keeps what it last said, and so does
   every Mac while the folder cannot be listed (for 10 minutes): it turns to offline by its age, not by one bad pass.
 - How soon a change shows: the other Mac writes at most once a minute, the sync brings the file over (seconds to a

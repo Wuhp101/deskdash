@@ -386,15 +386,7 @@ final class ShareReader {
         -> [RemoteStatus] {
         let previous = previous.filter { $0.plausible(at: now) }
         guard scan.listed else { return unlistedFor < keepUnlisted ? previous : [] }
-        var next = scan.macs.map { current in
-            current.combined(with: previous.first { $0.id == current.id }, at: now)
-        }
-        for file in Array(scan.problems.keys) + scan.downloading {
-            guard case .status(let id)? = RemoteFolder.entry(file), !next.contains(where: { $0.id == id }),
-                  let kept = previous.first(where: { $0.id == id }) else { continue }
-            next.append(kept)
-        }
-        return next.sorted { $0.id < $1.id }
+        return scan.reconciled(with: previous, at: now)
     }
 }
 

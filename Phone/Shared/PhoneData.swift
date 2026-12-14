@@ -300,7 +300,6 @@ enum PhoneShared {
         guard !active.demo else { return nil }
         let all = folders()
         guard let primary = all.first, scope == active else { return nil }
-        let observed = Date()
         var reports: [RemoteStatus] = []
         var listed = false, items = 0
         var downloading: [String] = [], problems: [String: String] = [:]
@@ -309,7 +308,7 @@ enum PhoneShared {
             defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
             let late = bringDown(folder)
             guard !Task.isCancelled, scope == active else { return nil }
-            let scan = RemoteFolder.scan(folder, ownID: nil, now: observed)
+            let scan = RemoteFolder.scan(folder, ownID: nil)
             let name = folder == primary && usesCloud ? "iCloud folder" : "chosen folder"
             guard scan.listed else {
                 var why = ""
@@ -317,8 +316,9 @@ enum PhoneShared {
                 note("\(name): access \(accessing ? "granted" : "not granted"), not listed\(why)")
                 continue
             }
+            let pending = scan.pendingFiles(after: late)
             note("\(name): access \(accessing ? "granted" : "not granted"), \(scan.macs.count) Macs, "
-                 + "\(scan.downloading.count + late.count) downloading, \(scan.problems.count) problems")
+                 + "\(pending.count) downloading, \(scan.problems.count) problems")
             listed = true
             if folder == primary {
                 syncSettings(folder, in: active)
@@ -327,7 +327,7 @@ enum PhoneShared {
             }
             reports += scan.macs
             items += (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0
-            downloading += scan.downloading + late
+            downloading += pending
             problems.merge(scan.problems) { a, _ in a }
         }
         do {
@@ -336,8 +336,9 @@ enum PhoneShared {
             writeTrace(to: primary)
         }
         guard listed, scope == active else { return nil }
+        let observed = Date()
         let macs = active.reports(reports, cached: previous?.macs ?? [], from: previous?.scope, at: observed)
-        return PhoneSnapshot(written: Date(), macs: macs, scope: active, items: items,
+        return PhoneSnapshot(written: observed, macs: macs, scope: active, items: items,
                              downloading: Array(Set(downloading)).sorted(), problems: problems)
     }
 
