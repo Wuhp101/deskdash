@@ -702,7 +702,7 @@ extension ReportSummaryTests {
     func testPartialUsageBreakdowns() {
         let rows: [([String: Int], Int, Int)] = [
             ([:], 100, 100), (["codex": 30], 100, 70), (["claude": 10, "codex": 30], 40, 0),
-            (["": 12, "custom": 5], 30, 25), ([:], 0, 0)
+            (["": 12, "gemini": 5], 30, 25), (["": 12, "custom": 5], 30, 30), ([:], 0, 0)
         ]
         for (counts, amount, remainder) in rows {
             var sample = mac("sample")
@@ -732,5 +732,31 @@ extension ReportSummaryTests {
             let dates = WidgetSchedule.dates(from: start, feed: feed, legacyClock: legacy)
             for boundary in [start + 90, start + 160, midnight] { XCTAssertTrue(dates.contains(boundary)) }
         }
+    }
+}
+
+extension ReportSummaryTests {
+    func testUnknownUsageKeysStayLocal() throws {
+        var sample = mac("example")
+        let label = "private-workspace-example"
+        sample.tokens = .init(today: 25, week: 100, byAgent: [label: 15, "codex": 10],
+                              weekByAgent: [label: 65, "codex": 35])
+        let (encoder, decoder) = RemoteStatus.coder()
+        let legacy = try decoder.decode(RemoteStatus.self, from: encoder.encode(sample))
+        XCTAssertEqual(legacy.tokens?.byAgent, ["codex": 10])
+        for path in [RemoteStatus.PhoneDelivery.direct, .relayed, nil] {
+            let data = try sample.encodedReport(delivery: path)
+            XCTAssertFalse(String(decoding: data, as: UTF8.self).contains(label))
+            let copy = try decoder.decode(RemoteStatus.self, from: data)
+            let totals = TokenTotals([copy], at: now)
+            XCTAssertEqual(totals.today, 25)
+            XCTAssertEqual(totals.week, 100)
+            XCTAssertEqual(totals.agents(week: false).last?.tokens, 15)
+            XCTAssertEqual(totals.agents(week: true).last?.tokens, 65)
+        }
+        XCTAssertEqual(sample.tokens?.byAgent[label], 15)
+        sample.tokens?.byAgent[label] = 16
+        XCTAssertNil(sample.sanitized().tokens)
+        XCTAssertNil(sample.currentTokens(at: now))
     }
 }

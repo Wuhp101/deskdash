@@ -52,6 +52,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     func sanitized() -> RemoteStatus {
         var report = self
         report.observedAt = nil
+        report.tokens = tokens?.publishable
         report.system?.top = []
         if let volumes = system?.volumes {
             report.system?.volumes = volumes.map { volume in
@@ -135,6 +136,23 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         var dayStart: Date?
         var weekStart: Date?
 
+        /// Validate all counts before stripping unknown labels. A custom history key might be a
+        /// project or account name. Its usage stays in the total without forwarding that string.
+        var publishable: Self? {
+            for (counts, total) in [(byAgent, today), (weekByAgent, week)] {
+                guard total >= 0 else { return nil }
+                var remaining = total
+                for value in counts.values {
+                    guard (0...remaining).contains(value) else { return nil }
+                    remaining -= value
+                }
+            }
+            var result = self
+            result.byAgent = byAgent.filter { TokenAgent(rawValue: $0.key) != nil }
+            result.weekByAgent = weekByAgent.filter { TokenAgent(rawValue: $0.key) != nil }
+            return result
+        }
+
         mutating func stamp(at date: Date, calendar: Calendar = .current) {
             let start = calendar.startOfDay(for: date)
             dayStart = start
@@ -187,7 +205,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         agents = try? c.decodeIfPresent(Agents.self, forKey: .agents)
         models = try? c.decodeIfPresent([ModelSample].self, forKey: .models)
         sessions = try? c.decodeIfPresent([WidgetFeed.Session].self, forKey: .sessions)
-        tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
+        tokens = (try? c.decodeIfPresent(Tokens.self, forKey: .tokens))?.publishable
         meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)
         build = try? c.decodeIfPresent(Build.self, forKey: .build)
         observedAt = try? c.decodeIfPresent(Date.self, forKey: .observedAt)
@@ -201,20 +219,12 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
               tokens.today >= 0, tokens.week >= tokens.today else { return nil }
         if let scanned = tokens.scanned,
            !WidgetFeed.validScan(scanned, written: written, at: now, calendar: calendar) { return nil }
-        // Partial breakdowns are fine. Negative or over-reported components are not.
-        for (counts, total) in [(tokens.byAgent, tokens.today), (tokens.weekByAgent, tokens.week)] {
-            var remaining = total
-            for value in counts.values {
-                guard (0...remaining).contains(value) else { return nil }
-                remaining -= value
-            }
-        }
         let start = calendar.startOfDay(for: now)
         if tokens.dayStart != nil || tokens.weekStart != nil {
             guard tokens.dayStart == start, let week = calendar.date(byAdding: .day, value: -6, to: start),
                   tokens.weekStart == week else { return nil }
         }
-        return tokens
+        return tokens.publishable
     }
 
     /// How old a file may be before its Mac shows as offline.

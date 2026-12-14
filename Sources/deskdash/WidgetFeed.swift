@@ -1,5 +1,13 @@
 import Foundation
 
+/// The coding agents whose logs are read, by the name the history file and the config use.
+enum TokenAgent: String, CaseIterable, Sendable {
+    case claude, codex, gemini, muse
+
+    /// As the tokens page names it.
+    var label: String { rawValue.uppercased() }
+}
+
 // What the desktop widgets (Widget/) show: the running dashboard's numbers, written as one JSON file by
 // `WidgetExporter` for the widget extension to read. This file is compiled into both, so it uses Foundation only.
 // Nothing here is personal beyond what the dashboard itself shows, and it stays on this Mac.
@@ -220,8 +228,9 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         var scanned: Date? = nil
 
         var measuredAgents: [(String, Int)] {
-            (["claude", "codex"] + byAgent.keys.sorted().filter { $0 != "claude" && $0 != "codex" })
-                .compactMap { key in byAgent[key].flatMap { $0 > 0 ? (key, $0) : nil } }
+            TokenAgent.allCases.compactMap { agent in
+                byAgent[agent.rawValue].flatMap { $0 > 0 ? (agent.rawValue, $0) : nil }
+            }
         }
 
         struct Cost: Codable, Equatable, Sendable {

@@ -21,14 +21,6 @@ struct TokenCount: Codable, Equatable, Sendable {
     static func -= (a: inout TokenCount, b: TokenCount) { a = a - b }
 }
 
-/// The coding agents whose logs are read, by the name the history file and the config use.
-enum TokenAgent: String, CaseIterable, Sendable {
-    case claude, codex, gemini, muse
-
-    /// As the tokens page names it.
-    var label: String { rawValue.uppercased() }
-}
-
 /// One day's tokens, per agent. In the history file it is an object of agents, {"claude": {...}, "codex": {...}}, and
 /// an agent this version does not know is kept as it is.
 struct DayTokens: Codable, Equatable, Sendable {

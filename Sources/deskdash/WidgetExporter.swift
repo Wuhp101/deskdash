@@ -142,13 +142,15 @@ final class WidgetExporter {
         if let history = dash.tokens, history.verified(at: feed.written), !history.days.isEmpty {
             let today = LocalDay.of(feed.written)
             let todays = history.on(today)
+            let agents = todays.agents.filter { TokenAgent(rawValue: $0.key) != nil }
+            let prices = cfg.tokens.prices.filter { TokenAgent(rawValue: $0.key) != nil }
             feed.tokens = .init(
-                today: todays.total, byAgent: todays.agents.mapValues(\.total),
+                today: todays.total, byAgent: agents.mapValues(\.total),
                 week: history.sum(today - 6...today).total, month: history.sum(today - 29...today).total,
                 allTime: history.allTime, streak: history.streak(through: today),
                 days: (today - 139...today).map { history.on($0).total }, todayWeekday: LocalDay.weekday(today),
                 weekStart: (dash.weekStart ?? Calendar.current.firstWeekday) - 1,
-                cost: todays.total > 0 ? TokenCost.estimate(history, today: today, prices: cfg.tokens.prices) : nil,
+                cost: todays.total > 0 ? TokenCost.estimate(history, today: today, prices: prices) : nil,
                 scanned: history.scanned)
         }
         feed.markets = cfg.markets.symbols.compactMap { symbol in

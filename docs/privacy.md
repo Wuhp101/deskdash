@@ -149,7 +149,10 @@ The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, 
 - the battery's level and state, on a laptop;
 - how many agent sessions need you, are working, are done and are idle. Their names and projects only with
   `share.sessionNames` (off by default: a session's title can say what you are working on);
-- tokens counted today and in the last 7 days, by agent, plus both period start times and the time of the usage scan. These can reveal the local UTC offset;
+- tokens counted today and in the last 7 days, by agent, plus both period start times and the time of the usage scan.
+  These can reveal the local UTC offset. Only the built-in tool keys (claude, codex, gemini, muse)
+  appear in the usage breakdown. Unknown labels are dropped on receipt and before direct or relayed
+  publication. Their counts remain in the aggregate when the breakdown is valid.
 - plan windows, report times and whether each is below the source Mac’s alert threshold. Custom meters require opt-in, including after an upgrade;
 - build information and whether the report was direct or relayed, when available.
 
