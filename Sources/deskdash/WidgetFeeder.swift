@@ -135,7 +135,10 @@ final class WidgetFeeder {
         for (name, asleep) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.willSleepNotification, true),
                                (NSWorkspace.screensDidWakeNotification, false), (NSWorkspace.didWakeNotification, false)] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.set(displaysAsleep: asleep) }
+                MainActor.assumeIsolated {
+                    if name == NSWorkspace.didWakeNotification { self?.share.resume() }
+                    self?.set(displaysAsleep: asleep)
+                }
             }
         }
         let distributed = DistributedNotificationCenter.default()
@@ -158,6 +161,7 @@ final class WidgetFeeder {
             log("nobody looking: pausing")
         } else {
             log("back: catching the widgets up")
+            share.resume()
             dash.now = Date()
             stats.sample()
             exporter.flush()

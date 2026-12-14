@@ -27,6 +27,9 @@ The iPhone marks the first 10 minutes past that threshold as delayed and then sh
 It keeps the last report time. A stale file alone cannot establish whether the Mac is asleep or disconnected.
 While the Mac is awake, the feeder checks the shared folder for reports to relay to the iPhone every minute,
 even with the screen locked. This is independent of local sampling and preserves the original timestamps.
+The widget feeder schedules a fresh publication on wake or return. After a write failure it retries
+on the next minute even in slow mode. In the phone folder, `phoneDelivery` records how this copy arrived
+(`direct` or `relayed`). Missing means unknown. A direct write alone does not confirm receipt on the phone.
 A Mac whose file is over 30
 days old is left off the widgets; delete its file to forget it for good.
 

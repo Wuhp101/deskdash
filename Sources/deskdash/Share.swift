@@ -55,6 +55,23 @@ struct RelaySchedule {
     mutating func finish() { running = false }
 }
 
+struct PublicationSchedule {
+    private var checked: Date?
+    private var retry = false
+
+    mutating func resume() { checked = nil }
+
+    func due(at now: Date, every: TimeInterval) -> Bool {
+        guard let checked, now >= checked else { return true }
+        return now.timeIntervalSince(checked) >= (retry ? min(60, every) : every)
+    }
+
+    mutating func record(at now: Date, retry: Bool) {
+        checked = now
+        self.retry = retry
+    }
+}
+
 /// Writes this Mac's `RemoteStatus` into `share.folder`: atomically, only when something changed (or when the last
 /// write is three minutes old, so the others do not take this Mac for offline), and at most once a minute, or once in
 /// five minutes while `slow` (on battery, or nobody looking: the feeder keeps publishing then, since a Mac nobody looks
@@ -68,7 +85,8 @@ final class SharePublisher {
     private let meterFiles = MeterFiles()
     private var last: RemoteStatus?
     private var writtenAt = Date.distantPast
-    private var checkedAt = Date.distantPast
+    private var schedule = PublicationSchedule()
+    private var lastFolders = [URL]()
     private var reported: String?
     private let started = Date()
     /// On battery, or nobody looking: every 5 minutes instead of every minute.
@@ -84,22 +102,27 @@ final class SharePublisher {
 
     var every: TimeInterval { slow ? 300 : 60 }
     /// Whether there is somewhere to write: `share.folder`, or the iPhone app's folder (a directory listing: not every second).
-    var enabled: Bool { dash.config.share.publish && !targets.isEmpty }
+    var enabled: Bool { dash.config.share.publish && !targets(phone: RemoteFolder.phoneFolder).isEmpty }
 
     /// Where to write: `share.folder` (even when it is not there, to say so) and the iPhone app's folder.
-    private var targets: [URL] {
+    private func targets(phone: URL?) -> [URL] {
         var urls: [URL] = []
         if !dash.config.share.folder.isEmpty {
             urls.append(URL(fileURLWithPath: RemoteFolder.expand(dash.config.share.folder), isDirectory: true))
         }
-        if let phone = RemoteFolder.phoneFolder, !urls.contains(where: { $0.standardizedFileURL == phone.standardizedFileURL }) {
+        if let phone, !urls.contains(where: { $0.standardizedFileURL == phone.standardizedFileURL }) {
             urls.append(phone)
         }
         return urls
     }
 
     /// Whether a check is due: the caller may refresh what it publishes first.
-    func due(_ now: Date = Date()) -> Bool { dash.config.share.publish && now.timeIntervalSince(checkedAt) >= every }
+    func due(_ now: Date = Date()) -> Bool { dash.config.share.publish && schedule.due(at: now, every: every) }
+
+    func resume() {
+        schedule.resume()
+        last = nil
+    }
 
     private var relaySchedule = RelaySchedule()
 
@@ -127,12 +150,16 @@ final class SharePublisher {
     }
 
     func publish(_ now: Date = Date()) {
-        checkedAt = now
         guard dash.config.share.publish else { return }
-        let folders = targets
-        guard !folders.isEmpty else { return }
+        let phone = RemoteFolder.phoneFolder
+        let folders = targets(phone: phone)
+        schedule.record(at: now, retry: false)
+        guard !folders.isEmpty else {
+            last = nil
+            return
+        }
         let status = build(now)
-        if reported == nil, let last, last.sameAs(status), now.timeIntervalSince(writtenAt) < max(every, 180) { return }
+        if reported == nil, folders == lastFolders, now >= writtenAt, let last, last.sameAs(status), now.timeIntervalSince(writtenAt) < max(every, 180) { return }
         var problem: String?
         var wrote = false
         for folder in folders {
@@ -143,7 +170,8 @@ final class SharePublisher {
             }
             let url = folder.appendingPathComponent(RemoteFolder.fileName(status.id))
             do {
-                try RemoteStatus.coder().0.encode(status).write(to: url, options: .atomic)
+                let direct = folder.standardizedFileURL == phone?.standardizedFileURL
+                try status.encodedReport(delivery: direct ? .direct : nil).write(to: url, options: .atomic)
                 wrote = true
             } catch {
                 RemoteFolder.prepareForRetry(url)
@@ -152,10 +180,12 @@ final class SharePublisher {
             }
         }
         if wrote && problem == nil {
+            lastFolders = folders
             last = status
             writtenAt = now
         }
         if let problem {
+            schedule.record(at: now, retry: true)
             once(problem)
         } else {
             if reported != nil { log("share: publishing to \(folders.map(\.path).joined(separator: ", ")) again") }

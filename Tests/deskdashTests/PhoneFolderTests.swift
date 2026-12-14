@@ -4,6 +4,32 @@ import XCTest
 
 /// RemoteFolder.phoneFolder: the deskdash iPhone app's own iCloud folder, as macOS keeps it in ~/Library/Mobile Documents.
 final class PhoneFolderTests: XCTestCase {
+    func testPublicationRecovery() {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        for (failed, resumed, seconds, expected) in [
+            (false, false, 299, false), (false, false, 300, true),
+            (true, false, 59, false), (true, false, 60, true),
+            (false, true, 1, true), (false, false, -1, true)
+        ] {
+            var schedule = PublicationSchedule()
+            schedule.record(at: t, retry: failed)
+            if resumed { schedule.resume() }
+            XCTAssertEqual(schedule.due(at: t + Double(seconds), every: 300), expected)
+            schedule.record(at: t, retry: false)
+            XCTAssertFalse(schedule.due(at: t + 60, every: 300))
+        }
+    }
+
+    func testDeliveryIsSpecificToEachCopy() throws {
+        var status = RemoteStatus(id: "sample", name: "Sample", written: Date(timeIntervalSince1970: 1800000000))
+        for route: RemoteStatus.PhoneDelivery? in [nil, .direct, .relayed, nil, .direct] {
+            let data = try status.encodedReport(delivery: route)
+            status = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: data)
+            XCTAssertEqual(status.phoneDelivery, route)
+            XCTAssertEqual(status.written.timeIntervalSince1970, 1800000000)
+        }
+    }
+
     func testRelayRunsBetweenFiveMinutePublications() {
         var schedule = RelaySchedule()
         let start = Date(timeIntervalSince1970: 1800000000)
@@ -75,6 +101,7 @@ final class PhoneFolderTests: XCTestCase {
             XCTAssertEqual(copied.sorted(), expected, "\(shared.map(\.id)) over \(phone.map(\.id))")
             for id in expected {
                 let read = RemoteFolder.scan(target, ownID: nil, download: false).macs.first { $0.id == id }
+                XCTAssertEqual(read?.phoneDelivery, .relayed)
                 XCTAssertEqual(read?.written, shared.first { $0.id == id }?.written, id)
             }
         }

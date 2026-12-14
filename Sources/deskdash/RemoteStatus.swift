@@ -41,6 +41,15 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     /// outside a git checkout.
     var build: Build?
 
+    enum PhoneDelivery: String, Codable, Sendable { case direct, relayed }
+    var phoneDelivery: PhoneDelivery?
+
+    func encodedReport(delivery: PhoneDelivery?) throws -> Data {
+        var report = self
+        report.phoneDelivery = delivery
+        return try Self.coder().0.encode(report)
+    }
+
     /// A build of deskdash, as the build scripts stamp it into the bundle's Info.plist (`DeskdashCommit`,
     /// `DeskdashCommitDate`, seconds since 1970).
     struct Build: Codable, Equatable, Sendable {
@@ -131,6 +140,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
         meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)
         build = try? c.decodeIfPresent(Build.self, forKey: .build)
+        phoneDelivery = try? c.decodeIfPresent(PhoneDelivery.self, forKey: .phoneDelivery)
     }
 
     /// How old a file may be before its Mac shows as offline.
@@ -470,7 +480,7 @@ enum RemoteFolder {
             let name = fileName(mac.id)
             guard !unsure.contains(name), !unsure.contains("." + name + ".icloud"),
                   mac.written > written[mac.id] ?? .distantPast,
-                  let data = try? RemoteStatus.coder().0.encode(mac) else { continue }
+                  let data = try? mac.encodedReport(delivery: .relayed) else { continue }
             let url = phone.appendingPathComponent(name)
             do {
                 try data.write(to: url, options: .atomic)
