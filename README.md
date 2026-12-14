@@ -238,9 +238,13 @@ Then right-click the desktop → Edit Widgets and search for "deskdash". `script
 
 ## How token counting works
 
-deskdash reads the logs the agents already keep, and only the token counts in them. There is nothing to set up, and nothing leaves this Mac.
+deskdash processes usage records locally. When sharing is enabled, aggregate counts can reach
+your other devices through the configured folder or private iCloud container. See [privacy](docs/privacy.md)
+for shared fields and controls.
 
-- **Claude Code** writes each session to `~/.claude/projects/<project>/<session>.jsonl`, and its subagents' in a folder beside it, a workflow's agents included. Every reply there carries the API's token counts. A reply in several parts is written as several lines, each with the reply's counts so far, and a resumed or forked session copies earlier replies into its new file, so each reply counts once, by its message id, at its largest.
+- **Claude Code** writes each session to `~/.claude/projects/<project>/<session>.jsonl`, and its subagents' in a folder beside it, a workflow's agents included. Every reply there carries the API's token counts. A reply in several parts is written as several lines, each with the reply's counts so far, and a resumed or forked session copies earlier replies into its new file, so each reply counts once, by its message id, at its largest. For fragments reconciled in the same scan or recent reply cache,
+  the earliest timestamp with usage fields determines the local day even if the final fragment arrives first.
+  Existing historical maxima are preserved when their source cannot be reconstructed.
 - **Codex** writes each session to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (`archived_sessions/` once archived), with a `token_usage_record` per response, counted once by its id. Older versions wrote only the session's running total (`token_count`), which deskdash counts by its differences.
 - **Gemini CLI** keeps each session as one JSON file in `~/.gemini/tmp/<project>/chats/`, with each reply's `tokens`, and writes it over as the session grows. deskdash reads a session again whenever it changes, and its count replaces the one before.
 - **Muse Code** writes each session to `~/.local/share/muse/sessions/YYYY/MM/DD/<session>/session.jsonl`, and each subagent's to its own `subagent/<id>/session.jsonl` below it. Every model call there is a `model_completed` event with its usage.

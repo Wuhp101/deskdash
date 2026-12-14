@@ -73,6 +73,43 @@ extension UsageReplayTests {
         XCTAssertEqual(LocalDay.day(key: "2024-02-29"), day)
     }
 
+    func testClaudeMidnightAttributionIsIndependentOfDeliveryOrder() async throws {
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let day = LocalDay.of(midnight)
+        let formatter = ISO8601DateFormatter()
+        func row(_ id: String, _ seconds: Double, _ output: Int) -> String {
+            let stamp = formatter.string(from: midnight + seconds)
+            return #"{"type":"assistant","timestamp":"\#(stamp)","message":{"id":"\#(id)","usage":{"input_tokens":2,"cache_creation_input_tokens":3,"cache_read_input_tokens":20,"output_tokens":\#(output)}}}"#
+        }
+        let first = row("stream", -1, 1), final = row("stream", 3, 8), other = row("independent", 5, 6)
+        for rows in [[first, final, other], [final, other, first, final], [other, final, first, first],
+                     [final, row("stream", -1, 12), other]] {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let dir = root.appendingPathComponent("demo")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let file = dir.appendingPathComponent("session.jsonl")
+            let config = Config.Tokens(claude: root.path, codex: "", gemini: "", muse: "",
+                                       history: root.appendingPathComponent("history.json").path)
+            let scanner = TokenScanner(config)
+            var lines = ""
+            let clock = midnight + 3600
+            for (index, row) in rows.enumerated() {
+                lines += row + "\n"
+                try lines.write(to: file, atomically: true, encoding: .utf8)
+                _ = await scanner.refresh(now: clock + Double(index * 601), save: true)
+            }
+            for reader in [scanner, TokenScanner(config)] {
+                let now = clock + 4000
+                let history = await reader.refresh(now: now, save: false)
+                let output = rows.contains(row("stream", -1, 12)) ? 12 : 8
+                XCTAssertEqual(history.on(day - 1)[.claude], TokenCount(input: 5, cached: 20, output: output))
+                XCTAssertEqual(history.on(day)[.claude], TokenCount(input: 5, cached: 20, output: 6))
+                XCTAssertTrue(history.verified(at: now))
+                XCTAssertEqual(history.report(at: now)?.week, 56 + output)
+            }
+        }
+    }
+
     func testClaudeStreamAndCopies() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let dir = root.appendingPathComponent("example")
@@ -90,13 +127,14 @@ extension UsageReplayTests {
             let key = id.isEmpty ? "" : #""id":"\#(id)","#
             return #"{"type": "\#(type)",\#(req)"timestamp":"\#(time)","message":{\#(key)"usage":{"input_tokens":2,"cache_creation_input_tokens":3,"cache_read_input_tokens":20,"output_tokens":\#(output)}}}"#
         }
+        let empty = #"{"type":"assistant","timestamp":"\#(formatter.string(from: midnight - 5))","message":{"id":"two","usage":{}}}"#
         let partial = row("one", -2, 1)
         let final = row("one", 3, 8, request: "call")
         let second = row("", 4, 4, request: "another")
         let rows: [(String, Int, Int)] = [
             (partial, 1, 0), (final, 8, 0), (partial, 8, 0), (second, 8, 29),
             (second, 8, 29), (row("invalid", 5, -4), 8, 29),
-            (row("other", 6, 8, type: "user"), 8, 29), (row("two", 7, 2), 8, 56)
+            (row("other", 6, 8, type: "user"), 8, 29), (row("two", 7, 2), 8, 56), (empty, 8, 56)
         ]
         var lines = ""
         for (i, item) in rows.enumerated() {

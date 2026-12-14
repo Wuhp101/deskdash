@@ -293,7 +293,8 @@ actor TokenScanner {
 
     /// A Claude reply's usage: the largest of its lines so far.
     private struct Reply {
-        let time: Int  // its first line's, seconds since 1970
+        var time: Int  // earliest observed timestamp, independent of file order
+        var creditedDay: Int  // keep the actual bucket even if the Mac changes time zone
         var input: Int, cacheWrite: Int, cacheRead: Int, output: Int
     }
 
@@ -327,6 +328,7 @@ actor TokenScanner {
     private var sessions: [String: [Int: TokenCount]] = [:]  // each Gemini session's count by day, as last read
     private var counted: [Int: DayTokens] = [:]  // what the logs on disk hold, by day
     private var history: [Int: DayTokens]?  // the history file, and what has been added to it since
+    private var claudeFloor: [Int: TokenCount] = [:]
     private var codexFloor: [Int: TokenCount] = [:]  // on-disk counts may include deleted logs
     private var saved: [Int: DayTokens]?
     private var savedAt: Date?
@@ -356,6 +358,7 @@ actor TokenScanner {
             } else {
                 history = [:]
             }
+            claudeFloor = history?.mapValues { $0[.claude] } ?? [:]
             codexFloor = history?.mapValues { $0[.codex] } ?? [:]
             saved = history
         }
@@ -776,9 +779,12 @@ actor TokenScanner {
         guard let entry = try? decoder.decode(ClaudeLine.self, from: line), entry.type == "assistant",
               let message = entry.message,
               let usage = message.usage, message.model != "<synthetic>",
+              usage.input_tokens != nil || usage.output_tokens != nil ||
+                usage.cache_read_input_tokens != nil || usage.cache_creation_input_tokens != nil,
               let time = entry.timestamp.flatMap(LocalDay.seconds(iso:))
         else { return }
-        let counts = Reply(time: time, input: usage.input_tokens ?? 0, cacheWrite: usage.cache_creation_input_tokens ?? 0,
+        let counts = Reply(time: time, creditedDay: day(of: time), input: usage.input_tokens ?? 0,
+                           cacheWrite: usage.cache_creation_input_tokens ?? 0,
                            cacheRead: usage.cache_read_input_tokens ?? 0, output: usage.output_tokens ?? 0)
         guard [counts.input, counts.cacheWrite, counts.cacheRead, counts.output].allSatisfy({ (0...Int.max / 4).contains($0) })
         else { return }
@@ -804,7 +810,22 @@ actor TokenScanner {
             add(TokenCount(input: counts.input + counts.cacheWrite, cached: counts.cacheRead, output: counts.output), .claude,
                 at: time)
         } else if var known = recent[key] {
-            // A later line of the same reply: count whatever it adds, on the reply's own day.
+            // A copied or delayed fragment can predate the first line we saw. Move the
+            // already counted portion once, then add only growth on the earliest day.
+            if time < known.time {
+                let oldDay = known.creditedDay
+                if oldDay != counts.creditedDay {
+                    let prior = TokenCount(input: known.input + known.cacheWrite, cached: known.cacheRead,
+                                           output: known.output)
+                    counted[oldDay, default: DayTokens()][.claude] -= prior
+                    // Drop this process's provisional maximum, preserving pre-existing history.
+                    history?[oldDay]?[.claude] = claudeFloor[oldDay] ?? TokenCount()
+                    known.creditedDay = counts.creditedDay
+                    counted[known.creditedDay, default: DayTokens()][.claude] += prior
+                }
+                known.time = time
+                recent[key] = known
+            }
             let grown = TokenCount(input: max(0, counts.input - known.input) + max(0, counts.cacheWrite - known.cacheWrite),
                                    cached: max(0, counts.cacheRead - known.cacheRead), output: max(0, counts.output - known.output))
             guard grown.total > 0 else { return }
@@ -813,7 +834,7 @@ actor TokenScanner {
             known.cacheRead = max(known.cacheRead, counts.cacheRead)
             known.output = max(known.output, counts.output)
             recent[key] = known
-            add(grown, .claude, at: known.time)
+            counted[known.creditedDay, default: DayTokens()][.claude] += grown
         }
     }
 
