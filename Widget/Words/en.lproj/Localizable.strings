@@ -674,3 +674,4 @@
 "Last event %@" = "Last event %@";
 "No event in the current report" = "No event in the current report";
 "These switches control work status only. Set token counts and plan limits separately." = "These switches control work status only. Set token counts and plan limits separately.";
+"%d sessions" = "%d sessions";

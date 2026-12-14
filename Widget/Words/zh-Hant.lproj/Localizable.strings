@@ -677,3 +677,4 @@
 "Last event %@" = "上次事件 %@";
 "No event in the current report" = "本次回報沒有事件";
 "These switches control work status only. Set token counts and plan limits separately." = "這些開關只控制工作狀態。Token 用量和方案額度可分別設定。";
+"%d sessions" = "%d 個工作";

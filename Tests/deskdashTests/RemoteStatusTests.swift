@@ -559,3 +559,42 @@ extension ReportSummaryTests {
         XCTAssertEqual(total.excluded, 4)
     }
 }
+
+extension ReportSummaryTests {
+    func testWorkWithPrivateTitles() {
+        var privateMac = mac("a", "Sample Mac")
+        privateMac.agents = .init(waiting: 3, working: 2, idle: 1)
+        var publicMac = mac("b", "Another Mac")
+        publicMac.agents = .init(waiting: 1)
+        publicMac.sessions = [.init(kind: "codex", name: "Draft", project: "", state: "waiting", since: now - 100)]
+        var stale = mac("c", age: 86400)
+        stale.agents = .init(waiting: 5)
+        let rows = ReportedWork.rows([privateMac, publicMac, stale, mac("d")], at: now)
+        XCTAssertEqual(rows.map(\.state), ["waiting", "waiting", "working", "idle"])
+        XCTAssertEqual(rows.map(\.count), [1, 3, 2, 1])
+        XCTAssertEqual(ReportedWork.total(rows), 7)
+        XCTAssertNil(rows[1].detail)
+        XCTAssertEqual(rows[1].reported, now)
+        XCTAssertEqual(rows[0].detail?.since, now - 100)
+    }
+
+    func testWaitingReplays() {
+        var tracker = WaitingTracker()
+        var sample = mac("a")
+        let events: [(Int, Int, Bool)] = [(0, 1, false), (1, 1, false), (2, 2, true), (2, 2, false),
+                                          (1, 5, false), (3, 0, false), (4, 1, true)]
+        for (time, count, expected) in events {
+            sample.written = now + Double(time)
+            sample.agents = .init(waiting: count)
+            sample.name = "Mac \(time)"
+            XCTAssertEqual(tracker.observe([sample], at: now + 5), expected)
+            XCTAssertFalse(tracker.observe([], at: now + 5))
+        }
+        for (time, start, expected) in [(5, 3, false), (6, 3, false), (7, 6, true)] {
+            sample.written = now + Double(time)
+            sample.sessions = [.init(kind: "codex", name: "Draft \(time)", project: "", state: "waiting",
+                                     since: now + Double(start))]
+            XCTAssertEqual(tracker.observe([sample], at: now + 8), expected)
+        }
+    }
+}

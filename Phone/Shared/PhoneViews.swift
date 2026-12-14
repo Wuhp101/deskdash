@@ -273,3 +273,15 @@ struct MeterBar: View {
         }
     }
 }
+
+extension ReportedWork {
+    func subtitle(now: Date) -> String {
+        guard let detail else { return Words.t("Last report %@", Say.ago(reported, now: now)) }
+        return detail.project.isEmpty ? mac : "\(mac) · \(detail.project)"
+    }
+
+    func trailing(now: Date) -> String {
+        if let detail { return Say.ago(detail.since, now: now) }
+        return Words.t("%d sessions", count)
+    }
+}

@@ -94,8 +94,8 @@ final class PhoneModel: ObservableObject {
     @Published private(set) var settings: PhoneSettings
 
     private var timer: Timer?
-    /// What has already called for the person: each waiting session and each tight meter, so each calls once.
-    private var called: Set<String>?
+    private var waits = WaitingTracker()
+    private var tightMeters: Set<String>?
     private var lastRead = Date.distantPast
     private var lastTurn = Date()
     private var lastWidgetPresence: [String] = []
@@ -239,15 +239,12 @@ final class PhoneModel: ObservableObject {
     /// on, a short sound plays. What was already so when the app opened calls nothing.
     func callForAttention(_ s: PhoneSnapshot) {
         let now = Date()
-        let waiting = s.sessions(at: now).filter { $0.session.state == "waiting" }
-            .map { "wait \($0.mac) \($0.session.name) \($0.session.since.timeIntervalSince1970)" }
-        let tight = s.meters.filter { $0.reading(at: now).level >= .runningOut }.map { "meter \($0.id)" }
-        let current = Set(waiting + tight)
-        defer { called = current }
-        guard let called else { return }
-        let new = current.subtracting(called)
-        guard inspected == nil, !paused, !new.isEmpty else { return }
-        let kind: Alert.Kind = new.contains { $0.hasPrefix("wait ") } ? .waiting : .limit
+        let waiting = waits.observe(s.shown(at: now), at: now)
+        let tight = Set(s.meters.filter { $0.reading(at: now).level >= .runningOut }.map(\.id))
+        defer { tightMeters = tight }
+        guard let previous = tightMeters, inspected == nil, !paused, !showSettings,
+              waiting || !tight.isSubset(of: previous) else { return }
+        let kind: Alert.Kind = waiting ? .waiting : .limit
         alert = Alert(kind: kind, until: now.addingTimeInterval(20))
         if let i = pages.firstIndex(of: kind == .waiting ? .agents : .limits) {
             page = i
@@ -304,7 +301,7 @@ final class PhoneModel: ObservableObject {
         for page in settings.shown {
             switch page {
             case "overview": out.append(.overview)
-            case "agents": if !snapshot.sessions(at: now).isEmpty { out.append(.agents) }
+            case "agents": if !snapshot.work(at: now).isEmpty { out.append(.agents) }
             case "limits": if !snapshot.meters.isEmpty { out.append(.limits) }
             case "tokens": if snapshot.tokens(at: now).week > 0 { out.append(.tokens) }
             case "macs":
@@ -424,7 +421,7 @@ struct DisplayView: View {
                         if let snapshot = model.snapshot {
                             if target == .agents {
                                 Text(Words.t("Agents")).font(.dash(26, .heavy))
-                                if snapshot.sessions(at: model.now).isEmpty {
+                                if snapshot.work(at: model.now).isEmpty {
                                     Text(Words.t("No session details available")).foregroundStyle(Ink.muted)
                                     PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
                                 } else { PortraitWork(snapshot: snapshot, now: model.now) }
@@ -504,31 +501,31 @@ struct AgentsPage: View {
     let short: Bool
 
     var body: some View {
-        let sessions = snapshot.sessions(at: now)
+        let sessions = snapshot.work(at: now)
         let rows = short ? 3 : 4
         VStack(spacing: 0) {
             ForEach(Array(sessions.prefix(rows).enumerated()), id: \.offset) { i, item in
                 if i > 0 { Rectangle().fill(Tint.faint).frame(height: 1) }
                 HStack(spacing: 14) {
-                    Circle().fill(Ink.tone(item.session.state)).frame(width: 9, height: 9)
+                    Circle().fill(Ink.tone(item.state)).frame(width: 9, height: 9)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.session.name).font(.dash(short ? 18 : 21, .heavy)).foregroundStyle(Tint.text)
+                        Text(item.detail?.name ?? item.mac).font(.dash(short ? 18 : 21, .heavy)).foregroundStyle(Tint.text)
                             .lineLimit(2).minimumScaleFactor(0.83)
-                        Text("\(item.mac) · \(item.session.project)").font(.dash(short ? 13 : 15, .medium))
+                        Text(item.subtitle(now: now)).font(.dash(short ? 13 : 15, .medium))
                             .foregroundStyle(Tint.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(Say.state(item.session.state)).font(.dash(short ? 16 : 18, .heavy))
-                            .foregroundStyle(Ink.tone(item.session.state))
-                        Text(Say.ago(item.session.since, now: now)).font(.dash(13, .medium)).foregroundStyle(Tint.secondary)
+                        Text(Say.state(item.state)).font(.dash(short ? 16 : 18, .heavy))
+                            .foregroundStyle(Ink.tone(item.state))
+                        Text(item.trailing(now: now)).font(.dash(13, .medium)).foregroundStyle(Tint.secondary)
                     }
                 }
                 .padding(.vertical, 3)
                 .frame(maxHeight: .infinity)
             }
             if sessions.count > rows {
-                Text(Words.t("+%d more", sessions.count - rows)).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
+                Text(Words.t("+%d more", ReportedWork.total(Array(sessions.dropFirst(rows))))).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
             }
         }
     }

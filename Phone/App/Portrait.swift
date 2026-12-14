@@ -87,7 +87,7 @@ struct PortraitHeading: View {
                         Text(Words.t("%d recent reports", online))
                     }.foregroundStyle(Ink.muted)
                 } else if page == .agents {
-                    Text(Words.t("[portrait] Sessions · %d", snapshot?.sessions(at: now).count ?? 0))
+                    Text(Words.t("[portrait] Sessions · %d", ReportedWork.total(snapshot?.work(at: now) ?? [])))
                         .foregroundStyle(Ink.muted)
                 }
             }
@@ -242,9 +242,9 @@ struct PortraitWork: View {
     let now: Date
 
     var body: some View {
-        let sessions = snapshot.sessions(at: now)
+        let sessions = snapshot.work(at: now)
         let states = WidgetFeed.Session.states
-        let groups = Dictionary(grouping: sessions) { states.contains($0.session.state) ? $0.session.state : "unknown" }
+        let groups = Dictionary(grouping: sessions) { states.contains($0.state) ? $0.state : "unknown" }
         ScrollView {
             VStack(spacing: 22) {
                 ForEach(states, id: \.self) { state in
@@ -254,7 +254,7 @@ struct PortraitWork: View {
                             HStack(spacing: 8) {
                                 Image(systemName: symbol(state))
                                 Text(state == "waiting" ? Words.t("[portrait] Needs attention") : Say.state(state))
-                                Text("\(items.count)").font(.dash(13))
+                                Text("\(ReportedWork.total(items))").font(.dash(13))
                                     .padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(tone.opacity(0.12), in: Capsule())
                             }
@@ -263,7 +263,7 @@ struct PortraitWork: View {
                             VStack(spacing: 0) {
                                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                                     if index > 0 { Rectangle().fill(Ink.line).frame(height: 1).padding(.leading, 48) }
-                                    row(item.mac, item.session, tone: tone)
+                                    row(item, tone: tone)
                                 }
                             }
                             .padding(.horizontal, 15).plate(tone)
@@ -290,21 +290,21 @@ struct PortraitWork: View {
         }
     }
 
-    private func row(_ mac: String, _ session: WidgetFeed.Session, tone: Color) -> some View {
+    private func row(_ item: ReportedWork, tone: Color) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: session.kind == "claude" ? "sparkles" : "terminal")
+            Image(systemName: item.detail == nil ? "desktopcomputer" : item.detail?.kind == "claude" ? "sparkles" : "terminal")
                 .font(.system(size: 17, weight: .semibold)).foregroundStyle(tone)
                 .frame(width: 36, height: 36).background(tone.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityLabel(session.kind)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(session.name).font(.dash(18)).foregroundStyle(Tint.text)
+                Text(item.detail?.name ?? item.mac).font(.dash(18)).foregroundStyle(Tint.text)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                Text(session.project.isEmpty ? mac : "\(mac) · \(session.project)")
+                Text(item.subtitle(now: now))
                     .font(.dash(14, .medium)).foregroundStyle(Ink.muted).lineLimit(2)
             }
             Spacer(minLength: 0)
-            Text(Say.ago(session.since, now: now)).font(.dash(13, .semibold))
-                .foregroundStyle(session.state == "waiting" ? tone : Ink.muted).fixedSize()
+            Text(item.trailing(now: now)).font(.dash(13, .semibold))
+                .foregroundStyle(item.state == "waiting" ? tone : Ink.muted).fixedSize()
         }
         .padding(.vertical, 17)
         .accessibilityElement(children: .combine)

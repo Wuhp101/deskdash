@@ -63,6 +63,12 @@ If reports stop advancing, compare the status timestamps in both folders. On a f
 the folder and existing file again and retries on its next publishing pass. The relay requests missing downloads
 and waits to compare their timestamps before replacing files.
 
+With session names off, the work page groups counts by Mac and state. The time shown is
+the report time. It cannot tell when each individual wait began. An increase in waits on
+one Mac triggers attention even if the total across all Macs stayed the same. A repeat
+delivery or rename does not. Without details, a replacement wait at the same count
+cannot be distinguished. When details are shared the app can also compare wait start times.
+
 As the Mac's dashboard does, it calls you when a session starts to wait for you, or a plan limit becomes tight: it goes
 to the sessions' or the limits' page, holds it for a minute, and an amber (or red) frame blinks around the screen for 20
 seconds. A manual turn ends it. Paused pages and opened reports stay in place. What was already so when the app opened calls nothing. Settings adds a

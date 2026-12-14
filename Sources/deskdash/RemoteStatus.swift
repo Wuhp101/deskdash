@@ -736,3 +736,72 @@ struct TokenTotals: Equatable {
             .compactMap { a in counts[a].flatMap { $0 > 0 ? (a, $0) : nil } }
     }
 }
+
+/// Names are optional. Never expand a count into invented sessions or use report time as wait time.
+struct ReportedWork {
+    let mac: String
+    let state: String
+    let count: Int
+    let detail: WidgetFeed.Session?
+    let reported: Date
+
+    static func rows(_ visible: [RemoteStatus], at now: Date) -> [Self] {
+        var rows: [Self] = []
+        for mac in visible where !mac.offline(at: now) {
+            if let details = mac.sessions, !details.isEmpty {
+                rows += details.map {
+                    Self(mac: mac.name, state: $0.state, count: 1, detail: $0, reported: mac.written)
+                }
+            } else if let a = mac.agents {
+                for (state, count) in [("waiting", a.waiting), ("working", a.working), ("done", a.done),
+                                       ("unknown", a.other), ("idle", a.idle)] where count > 0 {
+                    rows.append(Self(mac: mac.name, state: state, count: count, detail: nil, reported: mac.written))
+                }
+            }
+        }
+        return rows.sorted { a, b in
+            let order = WidgetFeed.Session.states
+            if a.state != b.state {
+                return (order.firstIndex(of: a.state) ?? order.count) < (order.firstIndex(of: b.state) ?? order.count)
+            }
+            if let left = a.detail, let right = b.detail { return WidgetFeed.Session.comesFirst(left, right) }
+            if a.detail != nil || b.detail != nil { return a.detail != nil }
+            if a.count != b.count { return a.count > b.count }
+            return a.mac < b.mac
+        }
+    }
+
+    static func total(_ rows: [Self]) -> Int {
+        rows.reduce(0) { $0 + min(Int.max - $0, $1.count) }
+    }
+}
+
+/// Local-only, per-device waiting evidence. A missing file, rename or relay replay is not a new wait.
+struct WaitingTracker {
+    private struct Sample {
+        let written: Date
+        let count: Int
+        let starts: Set<Date>?
+    }
+    private var seen: [String: Sample] = [:]
+    private var started = false
+
+    mutating func observe(_ visible: [RemoteStatus], at now: Date) -> Bool {
+        seen = seen.filter { now.timeIntervalSince($0.value.written) < RemoteStatus.forgetAfter }
+        var increased = false
+        for mac in visible where !mac.offline(at: now) {
+            let starts = mac.sessions?.filter { $0.state == "waiting" }.map(\.since)
+            guard let count = mac.agents?.waiting ?? starts?.count, count >= 0 else { continue }
+            let before = seen[mac.id]
+            if let before, before.written >= mac.written { continue }
+            let dates = starts.flatMap { $0.count == count ? Set($0) : nil }
+            if started && count > 0 {
+                if count > (before?.count ?? 0) { increased = true }
+                if let previous = before?.starts, let dates, !dates.isSubset(of: previous) { increased = true }
+            }
+            seen[mac.id] = Sample(written: mac.written, count: count, starts: dates)
+        }
+        started = true
+        return increased
+    }
+}

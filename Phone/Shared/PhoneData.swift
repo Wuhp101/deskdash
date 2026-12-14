@@ -42,6 +42,10 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
         ReportSummary(shown(at: now), at: now).waiting
     }
 
+    func work(at now: Date) -> [ReportedWork] {
+        ReportedWork.rows(shown(at: now), at: now)
+    }
+
     /// Every Mac's sessions, with its Mac's name, the ones waiting first, then working, done, idle; newest first.
     func sessions(at now: Date) -> [(mac: String, session: WidgetFeed.Session)] {
         return shown(at: now).filter { !offline($0, at: now) }
