@@ -578,3 +578,64 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testDamagedUsageStaysUnverifiedUntilRepairWithoutDoubleCounting() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = root.appendingPathComponent("sessions")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let start = Calendar.current.startOfDay(for: Date()) + 7200
+        let stamp = ISO8601DateFormatter().string(from: start)
+        let file = dir.appendingPathComponent("rollout-repair.jsonl")
+        let other = dir.appendingPathComponent("rollout-good.jsonl")
+        let cfg = Config.Tokens(claude: "", codex: root.path, gemini: "", muse: "", history: "")
+        let scanner = TokenScanner(cfg)
+        // Anonymous records must be counted once even when another file needs replay.
+        let valid = #"{"timestamp":"\#(stamp)","type":"token_usage_record","payload":{"usage":{"input_tokens":7,"output_tokens":3}}}"# + "\n"
+        let damaged = valid.replacingOccurrences(of: ":7,", with: ":-1,")
+        try Data(valid.utf8).write(to: other)
+        try Data((valid + damaged).utf8).write(to: file)
+        for (offset, expected, complete) in [(0, 20, false), (10, 20, false), (320, 20, false),
+                                              (330, 30, false), (335, 30, false), (340, 30, false),
+                                              (345, 40, true), (650, 40, true)] {
+            if offset == 330 {
+                let handle = try FileHandle(forWritingTo: file)
+                try handle.seekToEnd()
+                try handle.write(contentsOf: Data(valid.utf8))
+                try handle.close()
+            }
+            if offset == 335 { try Data().write(to: file, options: .atomic) }
+            if offset == 340 { try Data((valid + valid + "{").utf8).write(to: file, options: .atomic) }
+            if offset == 345 {
+                let handle = try FileHandle(forWritingTo: file)
+                try handle.seekToEnd()
+                try handle.write(contentsOf: Data(valid.dropFirst().utf8))
+                try handle.close()
+            }
+            let now = start + Double(offset)
+            let scan = await scanner.refresh(now: now, save: false)
+            XCTAssertEqual(scan.on(LocalDay.of(now)).total, expected, "local at \(offset)")
+            XCTAssertEqual(scan.unreadLogs, complete ? 0 : 1, "at \(offset)")
+            XCTAssertEqual(scan.verified(at: now), complete)
+            XCTAssertEqual(scan.report(at: now)?.today, complete ? expected : nil)
+        }
+    }
+
+    func testDamagedUsageWindowIncludesWeekButNotOlderHistory() async throws {
+        let start = Calendar.current.startOfDay(for: Date()) + 7200
+        for (age, available) in [(0, false), (6, false), (7, true)] {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let dir = root.appendingPathComponent("project")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let stamp = ISO8601DateFormatter()
+            let when = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -age, to: start))
+            let bad = #"{"type":"assistant","timestamp":"\#(stamp.string(from: when))","message":{"usage":{"input_tokens":-1}}}"#
+            let good = #"{"type":"assistant","timestamp":"\#(stamp.string(from: start))","message":{"usage":{"input_tokens":8}}}"#
+            try Data((bad + "\n" + good + "\n").utf8).write(to: dir.appendingPathComponent("sample.jsonl"))
+            let scanner = TokenScanner(.init(claude: root.path, codex: "", gemini: "", muse: "", history: ""))
+            let scan = await scanner.refresh(now: start, save: false)
+            XCTAssertEqual(scan.unreadLogs, 1)
+            XCTAssertEqual(scan.report(at: start)?.week, available ? 8 : nil, "age \(age)")
+        }
+    }
+}

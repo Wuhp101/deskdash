@@ -42,6 +42,19 @@ without usage and checks again within a minute while awake. If a file that contr
 to today's total disappears or cannot be read, deskdash keeps its local cursor and
 withholds current usage until the evidence can be checked again.
 
+A malformed Claude, Codex or Muse usage row can leave a readable file with a partial
+count. The Mac retains readable history and withholds the current usage report if
+the affected day falls within the last seven calendar days, including today. When
+the timestamp cannot be decoded, it uses the file modification day as a proxy.
+Older damage can still affect longer historical totals. A provider comparison
+rejects a damaged scan regardless of the selected dates.
+
+Appending another valid record does not clear a skipped row. A nonempty replacement
+or a same-size or shorter rewrite with a new file version triggers a full replay
+to rebuild response IDs and cumulative counters. An empty replacement or unfinished
+last record cannot establish a repair. A growing in-place rewrite can look like
+an append and may need a fresh scanner to recognize the repair.
+
 A folder that cannot be listed may contain previously unseen activity. A failed directory
 read blocks current usage and provider comparisons, even when other logs still load.
 Restoring directory access triggers a full pass at the next scan. A directory enumeration

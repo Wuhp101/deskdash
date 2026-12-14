@@ -363,9 +363,12 @@ actor TokenScanner {
     private let decoder = JSONDecoder()
 
     private let comparisonZone: TimeZone?
-    // The comparison is a single isolated scan. An undecodable usage row has no
-    // trustworthy day, so do not certify any totals from that scan.
-    private var invalidComparisonRow = false
+    // A skipped JSONL row is still missing on the next incremental read. Keep
+    // the affected log through the seven-day window sent to other devices.
+    private var damaged: [String: (lastDay: Int, file: Transcript)] = [:]
+    private var pendingRepair = Set<String>()
+    private var invalidDay: Int?
+    private var fileDay = 0
     private var comparisonEvents: [Int: (day: Int, tokens: TokenCount)] = [:]
 
     // Only final response IDs and sequence numbers are immutable. Claude
@@ -374,14 +377,25 @@ actor TokenScanner {
         guard comparisonZone != nil else { return }
         let date = day(of: time)
         if let previous = comparisonEvents[key] {
-            if previous.day != date || previous.tokens != tokens { rejectComparisonRow() }
+            if previous.day != date || previous.tokens != tokens { rejectUsageRow() }
         } else {
             comparisonEvents[key] = (date, tokens)
         }
     }
 
-    private func rejectComparisonRow() {
-        if comparisonZone != nil { invalidComparisonRow = true }
+    private func rejectUsageRow(at time: Int? = nil) {
+        let date = time.map { day(of: $0) } ?? fileDay
+        invalidDay = max(date, invalidDay ?? date)
+    }
+
+    // A repair can change IDs, anonymous records and cumulative baselines.
+    // Rebuild the live index together so replay cannot add to the old counts.
+    // Keep retained history and today's required files across the rebuild.
+    private func needsReplay(_ file: Transcript) -> Bool {
+        guard file.size > 0, let previous = damaged[file.key]?.file,
+              previous.modified != file.modified else { return false }
+        return previous.modified.inode != file.modified.inode || file.size <= previous.size ||
+            file.path.hasSuffix(".zst")
     }
 
     init(_ cfg: Config.Tokens, comparisonZone: TimeZone? = nil) {
@@ -414,12 +428,24 @@ actor TokenScanner {
         let started = Date()
         let clock = Int(now.timeIntervalSince1970)
         let today = LocalDay.of(now, zone: comparisonZone ?? .current)
-        let thorough = (walkedAt.map { clock < $0 || clock - $0 >= 300 } ?? true)
+        var thorough = (walkedAt.map { clock < $0 || clock - $0 >= 300 } ?? true)
             || inaccessible.contains { path in
                 var info = stat()
                 return stat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR && access(path, R_OK | X_OK) == 0
             }
-        let (transcripts, present) = find(now: clock, thorough: thorough, today: today)
+        var (transcripts, present) = find(now: clock, thorough: thorough, today: today)
+        if transcripts.contains(where: needsReplay) {
+            places.removeAll()
+            sessions.removeAll()
+            recent.removeAll()
+            counted.removeAll()
+            seen.removeAll()
+            comparisonEvents.removeAll()
+            if !thorough {
+                thorough = true
+                (transcripts, present) = find(now: clock, thorough: true, today: today)
+            }
+        }
         var bytes = 0
         var failed = Set<String>()
         // Each file's reads in a pool of its own: FileHandle's chunks are autoreleased, and a first pass over every
@@ -429,10 +455,26 @@ actor TokenScanner {
             // wait for the next thorough pass without declaring the scan complete.
             if !thorough, transcript.path.hasSuffix(".zst"), let old = retry[transcript.key],
                old.path == transcript.path, old.modified == transcript.modified, old.size == transcript.size { continue }
+            // Truncation while a writer replaces a file isn't proof of repair.
+            if damaged[transcript.key] != nil && transcript.size == 0 {
+                failed.insert(transcript.key)
+                continue
+            }
             let before = counted[today]?[transcript.agent]
-            invalidComparisonRow = false
+            invalidDay = nil
+            fileDay = day(of: transcript.modified.seconds)
+            if damaged[transcript.key] != nil && places[transcript.key] == nil {
+                pendingRepair.insert(transcript.key)
+            }
             let result = autoreleasepool { read(transcript) }
-            if invalidComparisonRow { failed.insert(transcript.key) }
+            if let date = invalidDay {
+                let previous = pendingRepair.remove(transcript.key) == nil ? damaged[transcript.key]?.lastDay : nil
+                damaged[transcript.key] = (max(previous ?? date, date), transcript)
+            } else if result >= 0 && pendingRepair.remove(transcript.key) != nil {
+                damaged[transcript.key] = nil
+            } else {
+                damaged[transcript.key]?.file = transcript
+            }
             if before != counted[today]?[transcript.agent] {
                 contributions[today, default: []].insert(transcript.key)
             }
@@ -456,7 +498,9 @@ actor TokenScanner {
                 continue
             }
         }
-        let complete = unreadFolders.isEmpty && retry.isEmpty && failed.isDisjoint(with: required)
+        let affected = damaged.values.contains { $0.lastDay >= today - 6 }
+        let complete = unreadFolders.isEmpty && retry.isEmpty && !affected && failed.isDisjoint(with: required)
+        failed.formUnion(damaged.keys)
         if thorough {
             walkedAt = clock
             contributions = contributions.filter { (today - 6...today + 1).contains($0.key) }
@@ -633,6 +677,9 @@ actor TokenScanner {
                     walk(String(key.dropLast("session.jsonl".count)) + "subagent", .muse, depth: 4, where: session)
                 }
             }
+        }
+        for (_, file) in damaged.values where !keys.contains(file.key) {
+            add(file.path, file.key, file.agent)
         }
         for file in retry.values where !keys.contains(file.key) {
             add(file.path, file.key, file.agent)
@@ -890,18 +937,18 @@ actor TokenScanner {
     }
 
     private func countClaude(_ line: Data) {
-        guard let entry = try? decoder.decode(ClaudeLine.self, from: line) else { return rejectComparisonRow() }
+        guard let entry = try? decoder.decode(ClaudeLine.self, from: line) else { return rejectUsageRow() }
         guard entry.type == "assistant", let message = entry.message,
               let usage = message.usage, message.model != "<synthetic>" else { return }
+        guard let time = entry.timestamp.flatMap(LocalDay.seconds(iso:)) else { return rejectUsageRow() }
         guard usage.input_tokens != nil || usage.output_tokens != nil ||
-                usage.cache_read_input_tokens != nil || usage.cache_creation_input_tokens != nil,
-              let time = entry.timestamp.flatMap(LocalDay.seconds(iso:))
-        else { return rejectComparisonRow() }
+                usage.cache_read_input_tokens != nil || usage.cache_creation_input_tokens != nil
+        else { return rejectUsageRow(at: time) }
         let counts = Reply(time: time, creditedDay: day(of: time), input: usage.input_tokens ?? 0,
                            cacheWrite: usage.cache_creation_input_tokens ?? 0,
                            cacheRead: usage.cache_read_input_tokens ?? 0, output: usage.output_tokens ?? 0)
         guard [counts.input, counts.cacheWrite, counts.cacheRead, counts.output].allSatisfy({ (0...Int.max / 4).contains($0) })
-        else { return rejectComparisonRow() }
+        else { return rejectUsageRow(at: time) }
         // Message IDs remain stable when only some streamed rows include the request ID.
         // Keep each fallback in its own namespace. Do not retain provider identifiers.
         var hasher = Hasher()
@@ -982,14 +1029,14 @@ actor TokenScanner {
     }
 
     private func countCodex(_ line: Data, _ place: inout Place, _ totals: inout [(TokenCount, Int)]) {
-        guard let entry = try? decoder.decode(CodexLine.self, from: line) else { return rejectComparisonRow() }
+        guard let entry = try? decoder.decode(CodexLine.self, from: line) else { return rejectUsageRow() }
         // Startup token_count events can carry only rate limits, without any usage.
         guard entry.type == "token_usage_record" ||
                 (entry.payload?.type == "token_count" && entry.payload?.info?.total_token_usage != nil) else { return }
         guard let payload = entry.payload, let time = entry.timestamp.flatMap(LocalDay.seconds(iso:))
-        else { return rejectComparisonRow() }
+        else { return rejectUsageRow() }
         if entry.type == "token_usage_record" {
-            guard let tokens = payload.usage?.tokens else { return rejectComparisonRow() }
+            guard let tokens = payload.usage?.tokens else { return rejectUsageRow(at: time) }
             guard tokens.total > 0 else { return }
             // A response record supersedes the entire rollout's cumulative fallback, even across
             // refreshes or read chunks. Never subtract a different rollout or a prior archive.
@@ -1009,7 +1056,7 @@ actor TokenScanner {
             }
             add(tokens, .codex, at: time)
         } else {
-            guard let total = payload.info?.total_token_usage?.tokens else { return rejectComparisonRow() }
+            guard let total = payload.info?.total_token_usage?.tokens else { return rejectUsageRow(at: time) }
             guard time >= place.codexTime else { return }
             let before = place.codexTotal
             // A cache reclassification can decrease the uncached part without resetting the session.
@@ -1138,22 +1185,22 @@ actor TokenScanner {
     /// One `model_completed` event: one model call. A parent session's `workflow_child_lifecycle` totals repeat its
     /// subagents' calls, which their own logs count, so they are left out.
     private func countMuse(_ line: Data) {
-        guard let entry = try? decoder.decode(MuseLine.self, from: line) else { return rejectComparisonRow() }
+        guard let entry = try? decoder.decode(MuseLine.self, from: line) else { return rejectUsageRow() }
         guard entry.payload_type == "runtime.session", let event = entry.payload?.event,
               event.kind == "model_completed", let usage = event.usage else { return }
         guard let recorded = entry.recorded_at,
               usage.input_tokens != nil || usage.output_tokens != nil || usage.cache_write_tokens != nil
-        else { return rejectComparisonRow() }
+        else { return rejectUsageRow() }
         let time = recorded >= 1_000_000_000_000_000 ? recorded / 1_000_000  // microseconds
             : recorded >= 1_000_000_000_000 ? recorded / 1000  // milliseconds
             : recorded
-        guard time >= 1_000_000_000 else { return rejectComparisonRow() }
+        guard time >= 1_000_000_000 else { return rejectUsageRow() }
         // A malformed first copy must not consume the sequence of a later valid event.
         let input = usage.input_tokens ?? 0, output = usage.output_tokens ?? 0
         let cached = usage.cache_read_tokens ?? usage.cached_tokens ?? 0
         let written = usage.cache_write_tokens ?? 0
         guard [input, output, written].allSatisfy({ (0...Int.max / 4).contains($0) }),
-              (0...input).contains(cached) else { return rejectComparisonRow() }
+              (0...input).contains(cached) else { return rejectUsageRow(at: time) }
         let tokens = TokenCount(input: input - cached + written, cached: cached, output: output)
         guard tokens.total > 0 else { return }
         if let session = entry.stream?.id, let sequence = entry.sequence {  // an event written twice counts once
