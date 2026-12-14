@@ -271,7 +271,9 @@ active-generation count can trigger a reminder. A drop to zero says nothing abou
 
 The first valid observation establishes a baseline. A later positive-to-zero transition requires
 two measurements no more than 45 seconds apart and no more than 45 seconds between observations.
-A failed check, a missing count, a pause or a changed rule breaks continuity. Identical events in
+On wake, the Mac cancels outstanding probes, clears cached readings and starts a new check
+for each enabled source. The first post-wake reading establishes a new baseline, even after
+a brief sleep. A failed check, a missing count, a pause or a changed rule breaks continuity. Identical events in
 one polling round produce one notice. Quiet hours suppress notices without replaying them later.
 
 Mac notifications use the existing Script Editor notification channel. The local reminder requests

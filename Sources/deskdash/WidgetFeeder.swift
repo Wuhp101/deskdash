@@ -142,6 +142,7 @@ final class WidgetFeeder {
                 MainActor.assumeIsolated {
                     if name == NSWorkspace.didWakeNotification {
                         self?.agents.scan(alerts: false)
+                        self?.agents.resumeTools()
                         self?.tokens.resume()
                         self?.share.resume()
                     }

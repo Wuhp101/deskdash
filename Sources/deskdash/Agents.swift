@@ -110,13 +110,16 @@ final class AgentsService {
     private var task: Task<Void, Never>?
     private var tracker = SessionTracker()
     private var registries = Registries()
-    private var probing: Task<Void, Never>?
+    typealias ToolProbe = @Sendable (LocalTool, LocalTool.Reading?) async -> LocalTool.Reading
+    private let probe: ToolProbe
+    private(set) var probing: Task<Void, Never>?
     private var tools: [LocalTool] = []
     private var toolAlerts = LocalToolAlerts()
     private var lastSources: Config.Agents?
 
-    init(dash: Dashboard) {
+    init(dash: Dashboard, probe: @escaping ToolProbe = { await $0.probe(previous: $1) }) {
         self.dash = dash
+        self.probe = probe
     }
 
     func start() {
@@ -139,20 +142,28 @@ final class AgentsService {
         monitorTools()
     }
 
-    private func monitorTools() {
+    /// A short sleep can fit inside the normal polling and freshness windows.
+    /// Never carry an in-flight response or a zero-crossing baseline across wake.
+    func resumeTools() {
+        toolAlerts = LocalToolAlerts()
+        monitorTools(restart: true)
+    }
+
+    private func monitorTools(restart: Bool = false) {
         let sources = dash.config.agents.localTools.prefix(8).filter(\.enabled).map(\.probeConfiguration)
-        guard sources != tools else { return }
+        guard restart || sources != tools else { return }
         tools = sources
         probing?.cancel()
+        probing = nil
         dash.toolReadings = []
         guard !sources.isEmpty else { return }
-        probing = Task { [weak self, dash] in
+        probing = Task { [weak self, dash, probe] in
             while !Task.isCancelled {
                 let previous = dash.toolReadings
                 let readings = await withTaskGroup(of: LocalTool.Reading.self) { group in
                     for source in sources {
                         let old = previous.first { $0.matches(source) }
-                        group.addTask { await source.probe(previous: old) }
+                        group.addTask { await probe(source, old) }
                     }
                     var results = [LocalTool.Reading]()
                     for await result in group { results.append(result) }

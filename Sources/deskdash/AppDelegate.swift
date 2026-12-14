@@ -90,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.agents.scan(alerts: false)
+                self?.agents.resumeTools()
                 self?.tokens.resume()
                 self?.share.resume()
             }

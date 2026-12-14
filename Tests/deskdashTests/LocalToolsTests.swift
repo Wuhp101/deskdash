@@ -317,7 +317,15 @@ private final class LocalModelFixture: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 
     override func startLoading() {
-        guard let url = request.url, url.host == "127.0.0.1", url.path == "/api/ps",
+        let fixture = request.value(forHTTPHeaderField: "X-Test-Case")
+        let path: String = switch fixture {
+        case "studio": "/api/v1/models"
+        case "llama": "/metrics"
+        case "custom": "/deskdash/status"
+        default: "/api/ps"
+        }
+        guard let url = request.url, url.host == "127.0.0.1", url.path == path,
+              url.query == nil, url.user == nil, url.password == nil,
               request.httpMethod == "GET", request.httpBody == nil,
               request.value(forHTTPHeaderField: "Cookie") == nil,
               request.value(forHTTPHeaderField: "Authorization") == nil else {
@@ -328,7 +336,16 @@ private final class LocalModelFixture: URLProtocol, @unchecked Sendable {
         var headers = [String: String]()
         var data = Data(#"{"models":[{"name":"sample"}]}"#.utf8)
         var origin = url
-        switch request.value(forHTTPHeaderField: "X-Test-Case") {
+        switch fixture {
+        case "studio":
+            code = 200
+            data = Data(#"{"models":[{"key":"private-a","loaded_instances":[]},{"key":"private-b","loaded_instances":[{"id":"private-instance"}]}]}"#.utf8)
+        case "llama":
+            code = 200
+            data = Data("llamacpp:requests_processing 2\n".utf8)
+        case "custom":
+            code = 200
+            data = Data(#"{"timestamp":\#(Date().timeIntervalSince1970 - 2),"generating":1,"processing":3,"name":"private-model"}"#.utf8)
         case "ok": code = 200
         case "forbidden": code = 403
         case "auth": code = 401
@@ -377,6 +394,104 @@ extension LocalToolsTests {
             if expected != nil { XCTAssertEqual(result.sample, previous?.sample, fixture) }
             XCTAssertEqual(LocalTool.shared([tool], [result], at: Date()) != nil, expected == nil, fixture)
             previous = result
+        }
+    }
+}
+
+private actor SuspendedModelProbe {
+    private var pending: [Int: CheckedContinuation<Int, Never>] = [:]
+    private(set) var calls = 0
+    private(set) var inheritedSample = false
+
+    func run(_ source: LocalTool, _ previous: LocalTool.Reading?) async -> LocalTool.Reading {
+        calls += 1
+        let key = calls
+        inheritedSample = inheritedSample || previous != nil
+        // Simulate a response that ignores cancellation until the test releases it.
+        let count = await withCheckedContinuation { pending[key] = $0 }
+        return LocalTool.Reading(id: source.id, provider: source.provider, port: source.port,
+                                 sample: ModelSample(provider: source.provider, sampled: Date(), loaded: count))
+    }
+
+    func finish(_ index: Int, count: Int) { pending.removeValue(forKey: index)?.resume(returning: count) }
+}
+
+extension LocalToolsTests {
+    @MainActor
+    func testWakeAndRevocationDiscardLateProbes() async throws {
+        var source = LocalTool(.ollama)
+        source.enabled = true
+        source[sharing: .loaded] = true
+        var cfg = Config()
+        cfg.agents.localTools = [source]
+        let dashboard = Dashboard(config: cfg)
+        let gate = SuspendedModelProbe()
+        let service = AgentsService(dash: dashboard) { await gate.run($0, $1) }
+        func waitForProbe(_ n: Int) async throws {
+            for _ in 0..<200 {
+                if await gate.calls >= n { return }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTFail("Missing probe \(n)")
+        }
+        service.reconfigure(from: cfg.agents)
+        try await waitForProbe(1)
+        let old = try XCTUnwrap(service.probing)
+        dashboard.toolReadings = [.init(id: source.id, provider: source.provider, port: source.port,
+                                        sample: ModelSample(provider: source.provider, sampled: Date(), loaded: 4))]
+        service.resumeTools()
+        XCTAssertTrue(dashboard.toolReadings.isEmpty)
+        try await waitForProbe(2)
+        await gate.finish(2, count: 1)
+        for _ in 0..<200 where dashboard.toolReadings.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        await gate.finish(1, count: 5)
+        await old.value
+        let inherited = await gate.inheritedSample
+        XCTAssertFalse(inherited)
+        XCTAssertEqual(LocalTool.shared([source], dashboard.toolReadings, at: Date())?.first?.loaded, 1)
+        service.resumeTools()
+        try await waitForProbe(3)
+        let active = try XCTUnwrap(service.probing)
+        dashboard.config.agents.localTools = []
+        service.reconfigure(from: cfg.agents)
+        await gate.finish(3, count: 2)
+        await active.value
+        XCTAssertTrue(dashboard.toolReadings.isEmpty)
+        service.resumeTools()
+        XCTAssertNil(service.probing)
+    }
+}
+
+extension LocalToolsTests {
+    @MainActor
+    func testProviderResponsesOnlyPublishSelectedEvidence() async throws {
+        let rows: [(ModelProvider, String, ModelProvider.Count, Int)] = [
+            (.ollama, "ok", .loaded, 1), (.studio, "studio", .available, 2),
+            (.studio, "studio", .loaded, 1), (.llama, "llama", .processing, 2),
+            (.custom, "custom", .generating, 1)
+        ]
+        for (provider, fixture, field, count) in rows {
+            var source = LocalTool(provider)
+            source.alias = "private-alias"
+            source.enabled = true
+            let config = LocalTool.sessionConfiguration()
+            config.protocolClasses = [LocalModelFixture.self]
+            config.httpAdditionalHeaders = ["X-Test-Case": fixture]
+            let transport = URLSession(configuration: config, delegate: ProviderRequest.NoRedirect(), delegateQueue: nil)
+            defer { transport.invalidateAndCancel() }
+            let reading = await source.probe(previous: nil, using: transport)
+            let clock = Date()
+            XCTAssertNil(reading.failure, fixture)
+            XCTAssertNil(LocalTool.shared([source], [reading], at: clock))
+            source[sharing: field] = true
+            let sample = try XCTUnwrap(LocalTool.shared([source], [reading], at: clock)?.first)
+            let bytes = try JSONEncoder().encode(sample)
+            let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+            XCTAssertEqual(Set(fields.keys), ["provider", "sampled", field.rawValue])
+            XCTAssertEqual(fields[field.rawValue] as? Int, count)
+            XCTAssertFalse(String(decoding: bytes, as: UTF8.self).contains("private-"))
+            source[sharing: field] = false
+            XCTAssertNil(LocalTool.shared([source], [reading], at: clock))
         }
     }
 }
