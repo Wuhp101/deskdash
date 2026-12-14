@@ -96,6 +96,22 @@ During continuous use each process writes about every five minutes, or after a m
 when the counts change. A failed write is retried on the next read. Settings › Data
 on the iPhone shows when it last read the folder and when each Mac last wrote.
 
+## My board
+
+The board is optional and starts off. Open My board in iPhone settings or Other Macs → iPhone on
+a Mac. Both edit the same card order, chosen Mac, visibility and layout preferences. Picking a Mac
+board copies supported card kinds once in their original order. It never copies the board name,
+account identifiers, meter arguments, symbols, or endpoint details. Later edits to the original Mac
+widget board are independent. A blank board is skipped. The iPhone can override the shared column
+counts locally. Narrow screens and accessibility text can reduce the number of columns.
+
+Automatic chooses a recently reporting Mac when available, preferring a stable device ID. A pinned
+Mac is never silently replaced. The name and age above the grid identify the source. Device values
+become unavailable when the source stops reporting. The time and date cards use the phone's clock.
+Waiting counts in the heading refer to all visible Macs. The card counts refer only to the selected
+Mac. Tap a device card for its report. A legacy client can still update the old fields. A current
+client that retains the board revisions will merge them back on its next sync.
+
 ## Token coverage
 
 The totals describe recent reports. If a Mac stops reporting, its counts leave the total

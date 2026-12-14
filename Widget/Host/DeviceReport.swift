@@ -75,6 +75,13 @@ struct DeviceReport: View {
                                 fact(Words.t("Agents"), value: Words.t("%d waiting", a.waiting) + " · " + Words.t("%d working", a.working))
                             }
                         }.monospacedDigit()
+                        if let tokens = mac.currentTokens(at: now) {
+                            HStack {
+                                Text(Words.t("Tokens today")).foregroundStyle(.secondary)
+                                Spacer()
+                                Text(tokens.today.formatted(.number.locale(Words.locale))).monospacedDigit()
+                            }.font(.callout)
+                        }
                         ForEach(Array((mac.models ?? []).prefix(8).enumerated()), id: \.offset) { _, sample in
                             let title = HStack {
                                 Text(verbatim: sample.provider.rawValue).bold()
@@ -151,5 +158,81 @@ struct DeviceReport: View {
         }
         .frame(minWidth: 176, maxWidth: .infinity, alignment: .leading)
         .padding(compact ? 9 : 15).background(color.opacity(0.09), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+/// Both editors send field changes to the live settings store, never a captured copy of the form.
+struct ReportBoardControls: View {
+    let settings: PhoneSettings
+    let macs: [RemoteStatus]
+    let change: (@escaping (inout PhoneSettings) -> Void) -> Void
+
+    private func field<T>(_ path: WritableKeyPath<PhoneSettings, T>) -> Binding<T> {
+        Binding(get: { settings[keyPath: path] }, set: { value in change { $0[keyPath: path] = value } })
+    }
+
+    var body: some View {
+        Section(Words.t("My board")) {
+            Toggle(Words.t("Show board first"), isOn: field(\.boardEnabled))
+            Picker(Words.t("Source Mac"), selection: field(\.boardSource)) {
+                Text(Words.t("Automatic")).tag("")
+                ForEach(macs.filter { !settings.hidden.contains($0.id) }) { mac in
+                    Text(mac.name).tag(mac.id)
+                }
+                if !settings.boardSource.isEmpty,
+                   !macs.contains(where: { $0.id == settings.boardSource && !settings.hidden.contains($0.id) }) {
+                    Text(Words.t("Source unavailable")).tag(settings.boardSource)
+                }
+            }
+            Picker(Words.t("Portrait columns"), selection: field(\.portraitColumns)) {
+                ForEach(1...2, id: \.self) { Text(String($0)).tag($0) }
+            }
+            Picker(Words.t("Landscape columns"), selection: field(\.landscapeColumns)) {
+                ForEach(1...3, id: \.self) { Text(String($0)).tag($0) }
+            }
+        }
+
+        Section {
+            Menu(Words.t("Replace cards")) {
+                ForEach(BoardPreset.allCases.filter { $0 != .finance }, id: \.self) { value in
+                    Button(value == .tracking ? Words.t("Blank board") : value.title) {
+                        change { $0.boardCards = ReportCard.template(value) }
+                    }
+                }
+                Button(Words.t("Restore default cards")) { change { $0.boardCards = ReportCard.standard } }
+            }
+            ForEach(settings.boardCards, id: \.self) { card in
+                HStack {
+                    Text(card.title)
+                    Spacer()
+                    Menu {
+                        Button(Words.t("Move up")) { move(card, -1) }.disabled(settings.boardCards.first == card)
+                        Button(Words.t("Move down")) { move(card, 1) }.disabled(settings.boardCards.last == card)
+                        Button(Words.t("Remove"), role: .destructive) {
+                            change { $0.boardCards.removeAll { $0 == card } }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").frame(minWidth: 32, minHeight: 30)
+                    }.fixedSize().accessibilityLabel(Words.t("Edit %@", card.title))
+                }
+            }
+            Menu(Words.t("Add card")) {
+                ForEach(ReportCard.allCases.filter { !settings.boardCards.contains($0) }, id: \.self) { card in
+                    Button(card.title) {
+                        change { if !$0.boardCards.contains(card) { $0.boardCards.append(card) } }
+                    }
+                }
+            }.disabled(settings.boardCards.count == ReportCard.allCases.count)
+        } footer: {
+            Text(Words.t("An empty board is skipped. Automatic selects a Mac with a recent report when possible."))
+        }
+    }
+
+    private func move(_ card: ReportCard, _ offset: Int) {
+        change { s in
+            guard let index = s.boardCards.firstIndex(of: card),
+                  s.boardCards.indices.contains(index + offset) else { return }
+            s.boardCards.swapAt(index, index + offset)
+        }
     }
 }

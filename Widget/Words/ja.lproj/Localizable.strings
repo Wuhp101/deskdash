@@ -729,3 +729,24 @@
 "Finance" = "マネー";
 "Custom tracking" = "カスタム追跡";
 "New from preset" = "テンプレートから作成";
+
+/* Shared report board */
+"My board" = "マイボード";
+"Show board first" = "ボードを最初に表示";
+"Source Mac" = "参照する Mac";
+"Automatic" = "自動選択";
+"Source unavailable" = "指定したデバイスの報告がありません";
+"Portrait columns" = "縦向きの列数";
+"Landscape columns" = "横向きの列数";
+"Replace cards" = "カードを入れ替える";
+"Blank board" = "空のボード";
+"Restore default cards" = "標準のカードに戻す";
+"Edit %@" = "%@を編集";
+"Add card" = "カードを追加";
+"An empty board is skipped. Automatic selects a Mac with a recent report when possible." = "空のボードはスキップされます。自動選択では最近報告した Mac を優先します。";
+"Copy cards from a Mac board" = "Mac のボードからカードをコピー";
+"Copies supported card types in order, once each. Local names, symbols and account settings stay on this Mac." = "対応するカードを順番に各種類 1 枚ずつコピーします。ボード名、銘柄、アカウント設定はこの Mac に残ります。";
+"This iPhone only" = "この iPhone のみ";
+"Use shared layout" = "共有レイアウトを使用";
+"View my board" = "マイボードを表示";
+"All Macs · %d waiting" = "全 Mac · %d 件待機中";

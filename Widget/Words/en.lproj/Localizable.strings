@@ -719,3 +719,24 @@
 "Finance" = "Finance";
 "Custom tracking" = "Custom tracking";
 "New from preset" = "New from preset";
+
+/* Shared report board */
+"My board" = "My board";
+"Show board first" = "Show board first";
+"Source Mac" = "Source Mac";
+"Automatic" = "Automatic";
+"Source unavailable" = "Source unavailable";
+"Portrait columns" = "Portrait columns";
+"Landscape columns" = "Landscape columns";
+"Replace cards" = "Replace cards";
+"Blank board" = "Blank board";
+"Restore default cards" = "Restore default cards";
+"Edit %@" = "Edit %@";
+"Add card" = "Add card";
+"An empty board is skipped. Automatic selects a Mac with a recent report when possible." = "An empty board is skipped. Automatic selects a Mac with a recent report when possible.";
+"Copy cards from a Mac board" = "Copy cards from a Mac board";
+"Copies supported card types in order, once each. Local names, symbols and account settings stay on this Mac." = "Copies supported card types in order, once each. Local names, symbols and account settings stay on this Mac.";
+"This iPhone only" = "This iPhone only";
+"Use shared layout" = "Use shared layout";
+"View my board" = "View my board";
+"All Macs · %d waiting" = "All Macs · %d waiting";

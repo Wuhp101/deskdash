@@ -722,3 +722,24 @@
 "Finance" = "財經";
 "Custom tracking" = "自訂追蹤";
 "New from preset" = "從範本新增";
+
+/* Shared report board */
+"My board" = "我的看板";
+"Show board first" = "優先顯示看板";
+"Source Mac" = "資料來源 Mac";
+"Automatic" = "自動選擇";
+"Source unavailable" = "無法取得指定裝置的回報";
+"Portrait columns" = "直式欄數";
+"Landscape columns" = "橫式欄數";
+"Replace cards" = "替換卡片組合";
+"Blank board" = "空白看板";
+"Restore default cards" = "還原預設卡片";
+"Edit %@" = "編輯%@";
+"Add card" = "加入卡片";
+"An empty board is skipped. Automatic selects a Mac with a recent report when possible." = "空白看板不會顯示。自動選擇會優先採用近期有回報的 Mac。";
+"Copy cards from a Mac board" = "從 Mac 看板複製卡片";
+"Copies supported card types in order, once each. Local names, symbols and account settings stay on this Mac." = "依原順序複製支援的卡片，每種一張。看板名稱、行情代號和帳號設定會留在這台 Mac。";
+"This iPhone only" = "只套用在這支 iPhone";
+"Use shared layout" = "沿用共用配置";
+"View my board" = "查看我的看板";
+"All Macs · %d waiting" = "全部 Mac · %d 個等你";

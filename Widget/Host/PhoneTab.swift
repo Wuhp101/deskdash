@@ -85,6 +85,19 @@ struct PhoneTab: View {
             } else {
                 status
                 pages
+                ReportBoardControls(settings: store.settings, macs: store.macs) { edit in change(edit) }
+                Section {
+                    Menu(Words.t("Copy cards from a Mac board")) {
+                        ForEach(WidgetBoards.read().boards) { board in
+                            let cards = ReportCard.imported(board)
+                            Button(board.name + " · " + board.size.name + " (\(cards.count)/\(board.tiles.count))") {
+                                change { $0.boardCards = cards; $0.boardEnabled = true }
+                            }.disabled(cards.isEmpty)
+                        }
+                    }
+                } footer: {
+                    Text(Words.t("Copies supported card types in order, once each. Local names, symbols and account settings stay on this Mac."))
+                }
                 display
                 macs
             }

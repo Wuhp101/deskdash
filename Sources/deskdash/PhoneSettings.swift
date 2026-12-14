@@ -32,6 +32,11 @@ struct PhoneSettings: Codable, Equatable, Sendable {
     var language = ""
     /// "HH:MM-HH:MM": the hours the display dims, red, as StandBy does at night; "" never.
     var night = ""
+    var boardEnabled = false
+    var boardSource = ""
+    var boardCards = ReportCard.standard
+    var portraitColumns = 2
+    var landscapeColumns = 3
 
     // Keep the legacy ISO date for older readers. The logical clock also orders edits in the
     // same second. Concurrent edits to one field converge using a random, non-device identifier.
@@ -167,9 +172,11 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         let original = self
         var result = self
         var stamps = [String: Revision]()
-        func merge<T: Codable & Equatable>(_ key: String, _ path: WritableKeyPath<Self, T>) {
-            let left = original.revisions?[key] ?? original.fallback
-            let right = other.revisions?[key] ?? other.fallback
+        func merge<T: Codable & Equatable>(_ key: String, _ path: WritableKeyPath<Self, T>, legacy: Bool = true) {
+            // A client with no board editor cannot have explicitly reset a board.
+            let absent = Revision(time: Date.distantPast.timeIntervalSince1970, nonce: "")
+            let left = original.revisions?[key] ?? (legacy ? original.fallback : absent)
+            let right = other.revisions?[key] ?? (legacy ? other.fallback : absent)
             let a = original[keyPath: path], b = other[keyPath: path]
             if let edit {
                 stamps[key] = a != b ? edit : right
@@ -194,6 +201,11 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         merge("hidden", \.hidden)
         merge("language", \.language)
         merge("night", \.night)
+        merge("boardEnabled", \.boardEnabled, legacy: false)
+        merge("boardSource", \.boardSource, legacy: false)
+        merge("boardCards", \.boardCards, legacy: false)
+        merge("portraitColumns", \.portraitColumns, legacy: false)
+        merge("landscapeColumns", \.landscapeColumns, legacy: false)
         result.revisions = stamps
         self = result
     }
@@ -225,6 +237,14 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         hidden = get(.hidden, d.hidden)
         language = get(.language, d.language)
         night = get(.night, d.night)
+        boardEnabled = get(.boardEnabled, d.boardEnabled)
+        boardSource = get(.boardSource, d.boardSource)
+        portraitColumns = min(2, max(1, get(.portraitColumns, d.portraitColumns)))
+        landscapeColumns = min(3, max(1, get(.landscapeColumns, d.landscapeColumns)))
+        if let kinds = try? c.decode([String].self, forKey: .boardCards) {
+            var seen = Set<ReportCard>()
+            boardCards = kinds.compactMap(ReportCard.init(rawValue:)).filter { seen.insert($0).inserted }
+        }
         revisions = try? c.decodeIfPresent([String: Revision].self, forKey: .revisions)
     }
 }
@@ -288,5 +308,56 @@ struct PhoneSeen: Codable, Equatable, Sendable {
         let dir = folder.appendingPathComponent(PhoneSettings.folder, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try PhoneSettings.coder().0.encode(self).write(to: Self.url(in: folder), options: .atomic)
+    }
+}
+
+/// Only fixed card kinds cross devices. No local alias, symbol, file path, endpoint or account.
+enum ReportCard: String, Codable, CaseIterable, Sendable {
+    case cpu, memory, gpu, temperature, storage, battery, network
+    case agents = "agents-summary", tokens = "tokens-today", models, clock, date
+
+    var title: String {
+        if self == .models { return Words.t("Local models") }
+        return BoardTileKind.named(rawValue)?.name ?? rawValue
+    }
+
+    static let standard: [Self] = [.cpu, .memory, .temperature, .storage, .agents, .tokens]
+
+    static func template(_ preset: BoardPreset) -> [Self] {
+        switch preset {
+        case .focus: [.clock, .agents, .tokens, .battery]
+        case .maintenance: [.cpu, .memory, .storage, .temperature, .gpu, .network]
+        case .work: [.agents, .tokens, .models, .gpu]
+        case .travel: [.date, .clock, .battery, .network]
+        case .bedside: [.clock, .date, .battery]
+        case .tracking: []
+        case .finance: [] // No market service in the phone report.
+        }
+    }
+
+    static func imported(_ board: WidgetBoard) -> [Self] {
+        var seen = Set<Self>()
+        return board.tiles.compactMap { tile in
+            guard let card = Self(rawValue: tile.kind), seen.insert(card).inserted else { return nil }
+            return card
+        }
+    }
+}
+
+extension PhoneSettings {
+    /// A pinned Mac never falls back to another machine after a missed report.
+    func boardMac(in macs: [RemoteStatus], at now: Date) -> RemoteStatus? {
+        let visible = macs.filter { !hidden.contains($0.id) && now.timeIntervalSince($0.written) < RemoteStatus.forgetAfter }
+        if !boardSource.isEmpty { return visible.first { $0.id == boardSource } }
+        return visible.sorted {
+            if $0.offline(at: now) != $1.offline(at: now) { return !$0.offline(at: now) }
+            return $0.id < $1.id
+        }.first
+    }
+
+    func boardColumns(wide: Bool, override: Int, width: Double, accessible: Bool) -> Int {
+        let wanted = override == 0 ? (wide ? landscapeColumns : portraitColumns) : override
+        if accessible || width < 290 { return 1 }
+        return min(wide && width >= 420 ? 3 : 2, max(1, wanted))
     }
 }

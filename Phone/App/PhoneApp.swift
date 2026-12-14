@@ -62,6 +62,12 @@ final class PhoneModel: ObservableObject {
     @Published var snapshot: PhoneSnapshot?
     @Published var now = Date()
     @Published var page = 0
+    @Published var customPortrait = UserDefaults.standard.integer(forKey: "board.portrait") {
+        didSet { UserDefaults.standard.set(customPortrait, forKey: "board.portrait") }
+    }
+    @Published var customLandscape = UserDefaults.standard.integer(forKey: "board.landscape") {
+        didSet { UserDefaults.standard.set(customLandscape, forKey: "board.landscape") }
+    }
     @Published var inspected: DisplayPage?
     @Published var paused = false
     private var history: [DisplayPage] = []
@@ -295,7 +301,7 @@ final class PhoneModel: ObservableObject {
     /// together, the sessions, the plan limits, the tokens, each Mac on its own. Every Mac together when all are off.
     var pages: [DisplayPage] {
         guard let snapshot else { return [] }
-        var out: [DisplayPage] = []
+        var out: [DisplayPage] = settings.boardEnabled && !settings.boardCards.isEmpty ? [.board] : []
         for page in settings.shown {
             switch page {
             case "overview": out.append(.overview)
@@ -312,7 +318,7 @@ final class PhoneModel: ObservableObject {
 }
 
 enum DisplayPage: Hashable {
-    case overview, agents, limits, tokens
+    case board, overview, agents, limits, tokens
     case mac(String)
 }
 
@@ -448,6 +454,7 @@ struct DisplayView: View {
                 Group {
                     if let snapshot = model.snapshot {
                         switch page {
+                        case .board: PhoneBoardPage(model: model, snapshot: snapshot, wide: false)
                         case .overview: PortraitMacs(snapshot: snapshot, now: model.now, open: model.inspect)
                         case .agents: PortraitWork(snapshot: snapshot, now: model.now)
                         case .limits: PortraitLimits(snapshot: snapshot, now: model.now)
@@ -625,6 +632,7 @@ struct SettingsView: View {
                 if !PhoneShared.demo, PhoneShared.hasFolder { status }
                 display
                 Section {
+                    NavigationLink(Words.t("My board")) { PhoneBoardEditor(model: model) }
                     NavigationLink(Words.t("Pages")) { PagesSettings(model: model) }
                     NavigationLink(Words.t("Macs")) { MacsSettings(model: model) }
                     Picker(Words.t("Language"), selection: model.binding(\.language)) {
@@ -821,9 +829,10 @@ struct StandByView: View {
     var body: some View {
         GeometryReader { g in
             let gap: CGFloat = 12
+            let board = model.pages.indices.contains(model.page) && model.pages[model.page] == .board
             HStack(spacing: gap) {
-                clock(height: g.size.height)
-                    .frame(width: (g.size.width - gap) * 0.44)
+                clock(height: g.size.height, board: board)
+                    .frame(width: (g.size.width - gap) * (board ? 0.31 : 0.44))
                     .contentShape(Rectangle())
 
                 card(short: g.size.height < 355)
@@ -835,7 +844,7 @@ struct StandByView: View {
         .padding(.horizontal, 6)
     }
 
-    private func clock(height: CGFloat) -> some View {
+    private func clock(height: CGFloat, board: Bool) -> some View {
         let s = model.snapshot
         let waiting = s?.waiting(at: model.now) ?? 0
         let online = s.map { snap in snap.shown(at: model.now).filter { !snap.offline($0, at: model.now) }.count } ?? 0
@@ -864,8 +873,9 @@ struct StandByView: View {
             if s != nil {
                 if waiting > 0 {
                     Button { model.inspect(.agents) } label: {
-                        Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
-                            .font(.dash(26, .heavy)).foregroundStyle(Tint.waiting)
+                        Label(board ? Words.t("All Macs · %d waiting", waiting) : Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
+                            .font(.dash(board ? 18 : 26, .heavy)).foregroundStyle(Tint.waiting)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }.buttonStyle(.plain)
                 } else {
                     Label(Words.t("%d recent reports", online), systemImage: "desktopcomputer")
@@ -885,6 +895,7 @@ struct StandByView: View {
             Group {
                 if let snapshot = model.snapshot {
                     switch page {
+                    case .board: PhoneBoardPage(model: model, snapshot: snapshot, wide: true)
                     case .overview: MacList(open: model.inspect, snapshot: snapshot, now: model.now)
                     case .agents: AgentsPage(snapshot: snapshot, now: model.now, short: short)
                     case .limits: LimitsPage(snapshot: snapshot, now: model.now, short: short)
@@ -909,7 +920,7 @@ struct StandByView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if pages.count > 1 { PortraitPager(model: model, count: pages.count) }
         }
-        .padding(18)
+        .padding(page == .board ? 10 : 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 28).fill(Tint.panel))
     }

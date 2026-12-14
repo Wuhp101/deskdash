@@ -37,6 +37,7 @@ struct PortraitHeading: View {
 
     private var title: String {
         switch page {
+        case .board: Words.t("My board")
         case .overview: Words.t("Your Macs")
         case .agents: Words.t("Agents")
         case .tokens: Words.t("Tokens")
@@ -77,7 +78,7 @@ struct PortraitHeading: View {
                 Spacer(minLength: 0)
                 if waiting > 0 && page != .agents {
                     Button { model.inspect(.agents) } label: {
-                        Label(Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
+                        Label(page == .board ? Words.t("All Macs · %d waiting", waiting) : Words.t("%d waiting", waiting), systemImage: "hand.raised.fill")
                             .foregroundStyle(Ink.amber)
                     }.buttonStyle(.plain)
                 }

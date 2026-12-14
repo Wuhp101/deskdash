@@ -149,3 +149,75 @@ extension PhoneSettingsTests {
         }
     }
 }
+
+extension PhoneSettingsTests {
+    func testBoardSourceDoesNotSubstituteAnotherMac() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let recent = RemoteStatus(id: "b", name: "Example B", written: now)
+        let late = RemoteStatus(id: "a", name: "Example A", written: now - 500)
+        let forgotten = RemoteStatus(id: "c", name: "Example C", written: now - RemoteStatus.forgetAfter)
+        for (pin, hidden, expected) in [
+            ("", [String](), "b" as String?), ("a", [], "a"), ("c", [], nil), ("missing", [], nil),
+            ("a", ["a"], nil), ("", ["b"], "a"), ("", ["a", "b"], nil)
+        ] {
+            var settings = PhoneSettings()
+            settings.boardSource = pin
+            settings.hidden = hidden
+            XCTAssertEqual(settings.boardMac(in: [late, recent, forgotten], at: now)?.id, expected)
+        }
+    }
+
+    func testLegacyPhoneCannotResetBoardOnNewerDevice() throws {
+        let board = PhoneSettings().editing(by: "Mac", at: Date(timeIntervalSince1970: 1_800_000_000)) {
+            $0.boardEnabled = true
+            $0.boardCards = [.battery, .clock]
+            $0.boardSource = "studio"
+            $0.portraitColumns = 1
+        }
+        let legacy = try PhoneSettings.coder().1.decode(PhoneSettings.self, from:
+            Data(#"{"changed":"2030-01-02T03:04:05Z","changedBy":"Phone","sound":true}"#.utf8))
+        let updated = try XCTUnwrap(PhoneSettings.newer(board, legacy))
+        XCTAssertEqual(updated, PhoneSettings.newer(legacy, board))
+        XCTAssertTrue(updated.sound)
+        XCTAssertTrue(updated.boardEnabled)
+        XCTAssertEqual(updated.boardSource, "studio")
+        XCTAssertEqual(updated.boardCards, [.battery, .clock])
+        XCTAssertEqual(updated.portraitColumns, 1)
+    }
+
+    func testBoardColumnsAndImport() throws {
+        var s = PhoneSettings()
+        s.landscapeColumns = 3
+        for (wide, override, width, large, expected) in [
+            (false, 0, 360.0, false, 2), (true, 0, 600, false, 3), (true, 0, 330, false, 2),
+            (false, 1, 390, false, 1), (true, 2, 580, false, 2), (true, 3, 600, true, 1),
+            (false, 2, 255, false, 1)
+        ] {
+            XCTAssertEqual(s.boardColumns(wide: wide, override: override, width: width, accessible: large), expected)
+        }
+        let board = WidgetBoard(name: "sample-private", size: .large, tiles: [
+            BoardTile("cpu"), BoardTile("ticker", .unit, "sample-private"),
+            BoardTile("meter", .unit, "sample-private"), BoardTile("memory"), BoardTile("cpu")
+        ])
+        let mac = s.editing(by: "Mac") {
+            $0.boardCards = ReportCard.imported(board)
+            $0.boardEnabled = true
+        }
+        let phone = s.editing(by: "Phone") { $0.portraitColumns = 1; $0.boardSource = "studio" }
+        let merged = try XCTUnwrap(PhoneSettings.newer(mac, phone))
+        XCTAssertEqual(merged.boardCards, [.cpu, .memory])
+        XCTAssertTrue(merged.boardEnabled)
+        XCTAssertEqual(merged.portraitColumns, 1)
+        XCTAssertEqual(merged.boardSource, "studio")
+        let (encoder, decoder) = PhoneSettings.coder()
+        let data = try encoder.encode(merged)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("sample-private"))
+        XCTAssertEqual(try decoder.decode(PhoneSettings.self, from: data), merged)
+        for (raw, expected) in [
+            (#"{"boardCards":["cpu","unknown","clock","cpu"]}"#, [ReportCard.cpu, .clock]),
+            (#"{"boardCards":[]}"#, []), ("{}", ReportCard.standard)
+        ] {
+            XCTAssertEqual(try decoder.decode(PhoneSettings.self, from: Data(raw.utf8)).boardCards, expected)
+        }
+    }
+}
