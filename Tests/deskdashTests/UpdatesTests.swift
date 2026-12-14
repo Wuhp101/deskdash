@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import UpdateCore
 @testable import deskdash
@@ -60,6 +61,127 @@ final class UpdatesTests: XCTestCase {
                 try release.verify(Data("abc".utf8))
                 XCTAssertThrowsError(try release.verify(Data("xyz".utf8)))
             }
+        }
+    }
+
+    func testIndexArrivesBeforeImage() throws {
+        for (mode, expectedWaits, failure): (String, [TimeInterval], Problem?) in [
+            ("ready", [], nil), ("later", [10, 30], nil), ("paused", [10], nil),
+            ("missing", [10, 30, 90], .downloading), ("invalid", [], .invalid),
+            ("service", [], .unavailable), ("busy", [], .busy)
+        ] {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try Enrollment.Intent.enabled.write(in: root)
+            var waits = [TimeInterval]()
+            var checks = 0
+            var ready = false
+            do {
+                try ReleaseChannel.retryDelivery(wait: { delay in
+                    waits.append(delay)
+                    if mode == "paused" {
+                        do { try Enrollment.Intent.paused.write(in: root) } catch { XCTFail("Pause failed") }
+                    }
+                }) {
+                    checks += 1
+                    guard try Enrollment.Intent.read(in: root) != .paused else { return }
+                    switch mode {
+                    case "ready": ready = true
+                    case "later" where checks == 3: ready = true
+                    case "invalid": throw Problem.invalid
+                    case "service": throw Problem.unavailable
+                    case "busy": throw Problem.busy
+                    default: throw Problem.downloading
+                    }
+                }
+                XCTAssertNil(failure)
+            } catch {
+                XCTAssertEqual(error as? Problem, failure)
+            }
+            XCTAssertEqual(waits, expectedWaits, mode)
+            XCTAssertEqual(checks, waits.count + 1, mode)
+            XCTAssertEqual(ready, ["ready", "later"].contains(mode))
+        }
+    }
+
+    func testPrivateChannelStaging() throws {
+        let fm = FileManager.default
+        let payload = Data(repeating: 7, count: 2 * 1024 * 1024 + 3)
+        let digest = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+        let release = Release(build: 23, sha256: digest)
+        for kind in ["complete", "missing", "channelLink", "indexLink", "imageLink", "fifo", "oversizedIndex",
+                     "oversizedImage", "truncated", "corrupt", "noImage", "wrongPublisher"] {
+            let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let folder = root.appendingPathComponent("updates")
+            let cache = root.appendingPathComponent("cache")
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+            let index = folder.appendingPathComponent("latest.json")
+            let image = folder.appendingPathComponent(release.filename)
+            let local = cache.appendingPathComponent("release.dmg")
+            let old = Data("previous".utf8)
+            try old.write(to: local)
+            let data = try JSONEncoder().encode(release)
+            var source = ReleaseChannel(directory: folder)
+            switch kind {
+            case "missing": break
+            case "indexLink":
+                let other = root.appendingPathComponent("index")
+                try data.write(to: other)
+                try fm.createSymbolicLink(at: index, withDestinationURL: other)
+            case "oversizedIndex":
+                try (data + Data(repeating: 32, count: 4096)).write(to: index)
+            case "channelLink":
+                let link = root.appendingPathComponent("link")
+                try fm.createSymbolicLink(at: link, withDestinationURL: folder)
+                try data.write(to: index)
+                source = ReleaseChannel(directory: link)
+            default: try data.write(to: index)
+            }
+            if ["missing", "channelLink", "indexLink", "oversizedIndex"].contains(kind) {
+                XCTAssertThrowsError(try source.latest(), kind) { error in
+                    XCTAssertEqual(error as? Problem, kind == "missing" ? .downloading : .invalid)
+                }
+                continue
+            }
+            let parsed = try source.latest()
+            switch kind {
+            case "complete", "wrongPublisher": try payload.write(to: image)
+            case "truncated": try payload.dropLast().write(to: image)
+            case "corrupt": try Data(repeating: 8, count: payload.count).write(to: image)
+            case "fifo": XCTAssertEqual(mkfifo(image.path, 0o600), 0)
+            case "imageLink":
+                let other = root.appendingPathComponent("other")
+                try payload.write(to: other)
+                try fm.createSymbolicLink(at: image, withDestinationURL: other)
+            case "oversizedImage":
+                try Data().write(to: image)
+                let handle = try FileHandle(forWritingTo: image)
+                try handle.truncate(atOffset: 512 * 1024 * 1024 + 1)
+                try handle.close()
+            default: break
+            }
+            var checks = 0
+            func stage() throws -> URL {
+                try source.stage(parsed, in: cache) { staged in
+                    checks += 1
+                    XCTAssertEqual(staged.pathExtension, "dmg")
+                    XCTAssertEqual(try Data(contentsOf: staged), payload)
+                    XCTAssertEqual(try Data(contentsOf: local), old)
+                    if kind == "wrongPublisher" { throw Problem.invalid }
+                }
+            }
+            if kind == "complete" {
+                XCTAssertEqual(try stage(), local)
+                XCTAssertEqual(try Data(contentsOf: local), payload)
+            } else {
+                XCTAssertThrowsError(try stage(), kind) { error in
+                    XCTAssertEqual(error as? Problem, kind == "noImage" ? .downloading : .invalid)
+                }
+                XCTAssertEqual(try Data(contentsOf: local), old, kind)
+            }
+            XCTAssertEqual(checks, ["complete", "wrongPublisher"].contains(kind) ? 1 : 0)
+            XCTAssertEqual(try fm.contentsOfDirectory(atPath: cache.path), ["release.dmg"])
         }
     }
 

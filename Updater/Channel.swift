@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-enum Problem: Error { case invalid, unavailable, restart, busy, noService }
+enum Problem: Error { case invalid, unavailable, downloading, restart, busy, noService }
 
 struct Release: Codable {
     let build: Int
@@ -16,8 +16,104 @@ struct Release: Codable {
     }
 
     func verify(_ data: Data) throws {
-        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        try verify(SHA256.hash(data: data))
+    }
+
+    func verify(_ hash: SHA256.Digest) throws {
+        let digest = hash.map { String(format: "%02x", $0) }.joined()
         guard digest == sha256 else { throw Problem.invalid }
+    }
+}
+
+/// The remote index chooses a build number and digest only. Read through pinned
+/// descriptors and copy a verified image into a local cache before mounting.
+struct ReleaseChannel {
+    let directory: URL
+
+    /// A changed index can wake launchd before the corresponding image arrives.
+    /// Release the check lock during waits and re-evaluate pause, version and index.
+    static func retryDelivery(wait: (TimeInterval) -> Void, check: () throws -> Void) throws {
+        for delay: TimeInterval in [10, 30, 90] {
+            do {
+                try check()
+                return
+            } catch Problem.downloading {
+                wait(delay)
+            }
+        }
+        try check()
+    }
+
+    func latest() throws -> Release {
+        var data = Data()
+        try stream("latest.json", limit: 4095) { data.append($0) }
+        return try Release.parse(data)
+    }
+
+    func stage(_ release: Release, in cache: URL, verifyPublisher: (URL) throws -> Void) throws -> URL {
+        guard try cache.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else { throw Problem.invalid }
+        let image = cache.appendingPathComponent("release.dmg")
+        let scratch = cache.appendingPathComponent(".download-" + UUID().uuidString + ".dmg")
+        let fd = open(scratch.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { throw Problem.invalid }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var published = false
+        defer {
+            if !published {
+                try? handle.close()
+                unlink(scratch.path) // Just this invocation's unverified temporary file.
+            }
+        }
+        var hash = SHA256()
+        try stream(release.filename, limit: 512 * 1024 * 1024) { chunk in
+            hash.update(data: chunk)
+            try handle.write(contentsOf: chunk)
+        }
+        try handle.close()
+        try release.verify(hash.finalize())
+        try verifyPublisher(scratch)
+        guard rename(scratch.path, image.path) == 0 else { throw Problem.invalid }
+        published = true
+        return image
+    }
+
+    private func stream(_ name: String, limit: Int, consume: (Data) throws -> Void) throws {
+        let dir = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard dir >= 0 else { throw errno == ENOENT ? Problem.downloading : Problem.invalid }
+        defer { close(dir) }
+        let url = directory.appendingPathComponent(name)
+        var info = stat()
+        if fstatat(dir, name, &info, AT_SYMLINK_NOFOLLOW) != 0 {
+            guard errno == ENOENT else { throw Problem.invalid }
+            let placeholder = "." + name + ".icloud"
+            if fstatat(dir, placeholder, &info, AT_SYMLINK_NOFOLLOW) == 0 {
+                guard info.st_mode & S_IFMT == S_IFREG else { throw Problem.invalid }
+                try? FileManager.default.startDownloadingUbiquitousItem(at: directory.appendingPathComponent(placeholder))
+            } else {
+                try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            }
+            throw Problem.downloading
+        }
+        guard info.st_mode & S_IFMT == S_IFREG else { throw Problem.invalid }
+        let status = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+        if let status, status != .current {
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            throw Problem.downloading
+        }
+        let fd = openat(dir, name, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW)
+        guard fd >= 0 else { throw errno == ENOENT ? Problem.downloading : Problem.invalid }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size > 0, info.st_size <= limit else { throw Problem.invalid }
+        var remaining = Int(info.st_size)
+        while remaining > 0 {
+            let chunk = try autoreleasepool { try handle.read(upToCount: min(remaining, 1024 * 1024)) }
+            guard let chunk, !chunk.isEmpty else { throw Problem.downloading }
+            try consume(chunk)
+            remaining -= chunk.count
+        }
+        guard try handle.read(upToCount: 1)?.isEmpty != false else { throw Problem.invalid }
     }
 }
 

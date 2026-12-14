@@ -156,18 +156,6 @@ private struct Target {
     }
 }
 
-private func cloudData(_ url: URL, limit: Int) throws -> Data {
-    let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey, .fileSizeKey, .isRegularFileKey])
-    if values?.ubiquitousItemDownloadingStatus == .notDownloaded || values?.isRegularFile != true {
-        try? fm.startDownloadingUbiquitousItem(at: url)
-        let placeholder = url.deletingLastPathComponent().appendingPathComponent("." + url.lastPathComponent + ".icloud")
-        if fm.fileExists(atPath: placeholder.path) { try? fm.startDownloadingUbiquitousItem(at: placeholder) }
-        throw Problem.unavailable
-    }
-    guard let size = values?.fileSize, size <= limit else { throw Problem.invalid }
-    return try Data(contentsOf: url)
-}
-
 private func report(_ outcome: UpdateReceipt.Outcome, _ build: Int) {
     let receipt = UpdateReceipt(outcome: outcome, build: Int64(build), checked: Date())
     guard let data = try? JSONEncoder().encode(receipt) else { return }
@@ -186,7 +174,8 @@ private func check() throws {
     do {
         let targets = try Target.discover()
         for target in targets { try target.transaction.recover() }
-        let release = try Release.parse(cloudData(channel.appendingPathComponent("latest.json"), limit: 4096))
+        let source = ReleaseChannel(directory: channel)
+        let release = try source.latest()
         build = release.build
         var needed: [Target] = []
         for target in targets {
@@ -208,12 +197,11 @@ private func check() throws {
         }
         if !needed.isEmpty {
             guard build >= (try version(agent)) else { throw Problem.invalid }
-            let data = try cloudData(channel.appendingPathComponent(release.filename), limit: 512 * 1024 * 1024)
-            try release.verify(data)
             let cache = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(label)
             try make(cache)
-            let image = cache.appendingPathComponent("release.dmg")
-            try data.write(to: image, options: .atomic)
+            let image = try source.stage(release, in: cache) { staged in
+                try verify(staged, identifier: "local.deskdash.release")
+            }
             try verify(image, identifier: "local.deskdash.release")
             let volume = cache.appendingPathComponent("mount-" + UUID().uuidString)
             try make(volume)
@@ -225,7 +213,7 @@ private func check() throws {
     } catch Problem.restart {
         report(.restored, build)
     } catch {
-        let deferred = error as? Problem == .unavailable || error as? Problem == .busy
+        let deferred = (error as? Problem).map { [.downloading, .unavailable, .busy].contains($0) } ?? false
         report(deferred ? .waiting : .failed, build)
         throw error
     }
@@ -317,7 +305,10 @@ private func enable(automatic: Bool = false) throws {
                 }
                 return
             }
-            if background { try check(); return }
+            if background {
+                try ReleaseChannel.retryDelivery(wait: { Thread.sleep(forTimeInterval: $0) }, check: check)
+                return
+            }
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.accessory)
             NSApp.activate(ignoringOtherApps: true)
