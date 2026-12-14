@@ -28,6 +28,12 @@ Start with one Mac. Verify that its original settings, widgets and status surviv
 
 ## Operation and recovery
 
+- The updater writes local `enrollment.json` under Application Support/deskdash Updates. If setup
+  stops after copying the helper but before registering the job, the next signed service launch
+  retries an interrupted installation. An explicit pause prevents both enrollment and scheduled
+  checks, even if the job still exists. A legacy installation with a helper and no job remains
+  paused because its previous intent is unknown. Use **Enable and check now** to resume.
+
 - The per-user job `local.deskdash.updates` checks at login, on a change to the local index and hourly. iCloud can deliver the index first. A missing image triggers a download request and a later retry. A Mac with an unmounted installation volume or an intentionally quit service should be brought online before checking again.
 - The index carries only the numeric build and SHA-256. The agent derives the filename, checks the hash and verifies the signed disk image against the publisher team pinned in the local updater before mounting read-only. It verifies each staged app’s Developer ID, identifier, nested signatures, Gatekeeper assessment and signed release number. A build below the installed or recorded version cannot replace it.
 - An atomic exchange on the destination volume leaves the old app in a unique sibling `.deskdash-history` subdirectory. Keep these archives private. The previous app returns automatically if restart or the initial process stability check fails. A local journal allows recovery on the next check after interruption. Each component updates separately. A failure later in normal use needs a corrected release with a higher build. The process check cannot establish that every widget rendered or iCloud delivered data.

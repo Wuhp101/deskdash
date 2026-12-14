@@ -148,3 +148,27 @@ final class UpdatesTests: XCTestCase {
         }
     }
 }
+
+extension UpdatesTests {
+    func testInterruptedEnrollmentAndExplicitPause() throws {
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: false)
+        XCTAssertNil(try Enrollment.Intent.read(in: support))
+        let cases: [(Enrollment.Intent, Int?, Bool, Bool, Bool)] = [
+            (.installing, 2, false, false, true), (.installing, 2, true, true, true),
+            (.installing, 3, false, false, false), (.enabled, 2, true, true, false),
+            (.enabled, 2, true, false, true), (.enabled, 2, false, false, false),
+            (.paused, 1, true, false, false), (.paused, nil, false, false, false),
+            (.paused, 2, false, false, false)
+        ]
+        for (intent, local, registered, loaded, expected) in cases {
+            try intent.write(in: support)
+            let actual = try Enrollment.Intent.read(in: support)
+            XCTAssertEqual(actual, intent)
+            XCTAssertEqual(Enrollment.needed(embedded: 2, local: local, registered: registered, loaded: loaded,
+                                              intent: actual), expected)
+        }
+        try Data("unknown".utf8).write(to: support.appendingPathComponent("enrollment.json"))
+        XCTAssertThrowsError(try Enrollment.Intent.read(in: support))
+    }
+}

@@ -184,6 +184,7 @@ private func check() throws {
     guard fd >= 0 else { throw Problem.busy }
     defer { close(fd) }
     guard flock(fd, LOCK_EX) == 0 else { throw Problem.busy }
+    guard try Enrollment.Intent.read(in: support) != .paused else { return }
     var build = 0
     do {
         let targets = try Target.discover()
@@ -240,7 +241,8 @@ private func enable(automatic: Bool = false) throws {
         let embedded = try version(Bundle.main.bundleURL)
         let registered = fm.fileExists(atPath: job.path)
         let loaded = registered && (try? run("/bin/launchctl", ["print", domain + "/" + label])) != nil
-        guard Enrollment.needed(embedded: embedded, local: current, registered: registered, loaded: loaded)
+        let intent = try Enrollment.Intent.read(in: support)
+        guard Enrollment.needed(embedded: embedded, local: current, registered: registered, loaded: loaded, intent: intent)
             else { return }
         guard let target = targets.first(where: {
             $0.live.appendingPathComponent("Contents/Helpers/deskdash Updates.app").standardizedFileURL.path
@@ -250,6 +252,12 @@ private func enable(automatic: Bool = false) throws {
         _ = try target.runningPID()
     }
     try verify(Bundle.main.bundleURL, identifier: label)
+    // Write intent only after trust checks. A crash between copying the helper and
+    // creating its job is recoverable on the next signed service launch.
+    if fm.fileExists(atPath: agent.path) {
+        guard try version(Bundle.main.bundleURL) >= version(agent) else { throw Problem.invalid }
+    }
+    try Enrollment.Intent.installing.write(in: support)
     let local = agent.appendingPathComponent("Contents/MacOS/updates")
     if Bundle.main.bundleURL.standardizedFileURL.path != agent.standardizedFileURL.path {
         let stage = support.appendingPathComponent(UUID().uuidString + ".app")
@@ -271,6 +279,7 @@ private func enable(automatic: Bool = false) throws {
     } else if !automatic {
         try run("/bin/launchctl", ["kickstart", domain + "/" + label])
     }
+    try Enrollment.Intent.enabled.write(in: support)
 }
 
 @main enum Updates {
@@ -318,7 +327,12 @@ private func enable(automatic: Bool = false) throws {
             if fm.fileExists(atPath: job.path) { alert.addButton(withTitle: Words.t("Pause updates")) }
             switch alert.runModal() {
             case .alertFirstButtonReturn:
+                let lock = open(support.appendingPathComponent("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+                guard lock >= 0 else { throw Problem.busy }
+                defer { close(lock) }
+                guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw Problem.busy }
                 try enable()
+                flock(lock, LOCK_UN)
                 let done = NSAlert()
                 done.messageText = Words.t("Updates enabled. See Other Macs for results.")
                 done.runModal()
@@ -327,6 +341,7 @@ private func enable(automatic: Bool = false) throws {
                 guard lock >= 0 else { throw Problem.busy }
                 defer { close(lock) }
                 guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw Problem.busy }
+                try Enrollment.Intent.paused.write(in: support)
                 if (try? run("/bin/launchctl", ["print", domain + "/" + label])) != nil {
                     try run("/bin/launchctl", ["bootout", domain + "/" + label])
                 }

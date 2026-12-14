@@ -124,15 +124,31 @@ struct Transaction {
     }
 }
 
-// A missing job alongside a previously installed updater means the owner paused it.
+// Legacy helpers have no intent file. In that case keep treating a missing job as a pause.
 // Never re-enable it on login, after a rollback, or on another component's restart.
 enum Enrollment {
-    static func needed(embedded: Int, local: Int?, registered: Bool, loaded: Bool) -> Bool {
-        guard embedded > 0 else { return false }
+    enum Intent: String, Codable {
+        case installing, enabled, paused
+
+        static func read(in directory: URL) throws -> Self? {
+            let url = directory.appendingPathComponent("enrollment.json")
+            do { return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url)) }
+            catch CocoaError.fileReadNoSuchFile { return nil }
+        }
+
+        func write(in directory: URL) throws {
+            try JSONEncoder().encode(self).write(to: directory.appendingPathComponent("enrollment.json"), options: .atomic)
+        }
+    }
+
+    static func needed(embedded: Int, local: Int?, registered: Bool, loaded: Bool, intent: Intent? = nil) -> Bool {
+        guard embedded > 0, intent != .paused else { return false }
         // A job file can outlive a failed launchctl bootstrap. Retry that registration
         // using the verified embedded helper, without overriding a pause or a newer helper.
         guard let local else { return true }
-        return registered && (embedded > local || (embedded == local && !loaded))
+        guard embedded >= local else { return false }
+        if intent == .installing { return true }
+        return registered && (embedded > local || !loaded)
     }
 
     static func standalone(home: String, report: String) -> URL? {
