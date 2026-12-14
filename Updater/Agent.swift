@@ -169,7 +169,7 @@ private func cloudData(_ url: URL, limit: Int) throws -> Data {
 }
 
 private func report(_ outcome: UpdateReceipt.Outcome, _ build: Int) {
-    let receipt = UpdateReceipt(outcome: outcome, build: build, checked: Date())
+    let receipt = UpdateReceipt(outcome: outcome, build: Int64(build), checked: Date())
     guard let data = try? JSONEncoder().encode(receipt) else { return }
     try? data.write(to: support.appendingPathComponent("last.json"), options: .atomic)
     guard let id = try? String(contentsOfFile: home + "/.local/state/deskdash/machine-id", encoding: .utf8) else { return }

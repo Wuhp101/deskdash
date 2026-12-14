@@ -5,7 +5,7 @@ import Foundation
 struct UpdateReceipt: Codable, Equatable, Sendable {
     enum Outcome: String, Codable { case installed, restored, failed, waiting, paused }
     let outcome: Outcome
-    let build: Int
+    let build: Int64
     let checked: Date
 
     static func channel(home: String) -> URL {

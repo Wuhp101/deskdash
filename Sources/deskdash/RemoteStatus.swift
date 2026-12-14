@@ -89,14 +89,14 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     struct Build: Codable, Equatable, Sendable {
         var commit: String
         var date: Date
-        var release: Int? = nil  // private signed bundles only, comparable with updates' receipts
+        var release: Int64? = nil  // private signed bundles only, comparable with updates' receipts
 
         /// The running bundle's; nil when it was not stamped.
         static var current: Build? {
             let info = Bundle.main.infoDictionary ?? [:]
             guard let commit = info["DeskdashCommit"] as? String, !commit.isEmpty,
                   let seconds = Double(info["DeskdashCommitDate"] as? String ?? "") else { return nil }
-            return Build(commit: commit, date: Date(timeIntervalSince1970: seconds), release: info["DeskdashRelease"] as? Int)
+            return Build(commit: commit, date: Date(timeIntervalSince1970: seconds), release: info["DeskdashRelease"] as? Int64)
         }
 
         /// An older commit than `other`'s: a Mac on it lacks what `other` has.

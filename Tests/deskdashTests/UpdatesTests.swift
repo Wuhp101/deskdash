@@ -247,17 +247,19 @@ extension UpdatesTests {
             (.failed, 0, 0, true), (.waiting, 0, 0, true), (.paused, 0, 0, true),
             (.paused, 3, 0, false), (.installed, 100_000_000_000_000, 0, false)
         ] {
-            let receipt = UpdateReceipt(outcome: outcome, build: build, checked: now + offset)
+            let receipt = UpdateReceipt(outcome: outcome, build: Int64(build), checked: now + offset)
             XCTAssertEqual(receipt.valid(at: now), valid)
         }
         let installed = UpdateReceipt(outcome: .installed, build: 23, checked: now - 3600)
-        let rows: [(Int?, Double, Bool)] = [(nil, 0, false), (23, 0, true), (22, 0, false),
-                                          (24, 0, false), (23, -301, false), (23, 121, false)]
+        let rows: [(Int64?, Double, Bool)] = [(nil, 0, false), (23, 0, true), (22, 0, false),
+                                             (20300101120000, 0, false), (24, 0, false),
+                                             (23, -301, false), (23, 121, false)]
         for (release, offset, expected) in rows {
             let status = RemoteStatus(id: "example", name: "Sample", written: now + offset,
                                       build: .init(commit: "example", date: now - 7200, release: release))
             let (encoder, decoder) = RemoteStatus.coder()
             let decoded = try decoder.decode(RemoteStatus.self, from: encoder.encode(status))
+            XCTAssertEqual(decoded.build?.release, release)
             XCTAssertEqual(decoded.confirms(installed, at: now), expected)
             XCTAssertFalse(decoded.confirms(.init(outcome: .failed, build: 23, checked: now), at: now))
         }
