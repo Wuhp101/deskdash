@@ -135,7 +135,10 @@ The iPhone and Mac also share layout settings in `settings/phone.json`. The iPho
 build and aggregate device, delivery, delay, download and error counts in `settings/phone-seen.json`.
 The receipt contains no device identifiers, names, paths or error descriptions. The last 300 diagnostic lines in `.deskdash-iphone.log`
 can include app or widget read times, access results, counts and error codes. Older versions could include
-folder names or system error descriptions. Widgets can use the last snapshot stored in the local app group.
+folder names or system error descriptions. The app and widgets can share a local snapshot
+through their app group or shared keychain. An opaque local generation identifies the selected
+folder configuration. Changing that selection invalidates the old snapshot. Widget views omit
+task titles, including when the Mac shares them with the app.
 
 The status file holds (`RemoteStatus` in `Sources/deskdash/RemoteStatus.swift`, built by `SharePublisher.build` in
 `Sources/deskdash/Share.swift`; `deskdash share` prints exactly what this Mac would write):

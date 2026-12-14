@@ -351,7 +351,7 @@ struct PortraitLimits: View {
     let now: Date
 
     var body: some View {
-        let meters = snapshot.meters.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
+        let meters = snapshot.meters(at: now).sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
         ScrollView {
             VStack(spacing: 12) {
                 ForEach(Array(meters.enumerated()), id: \.offset) { _, meter in

@@ -531,9 +531,9 @@
 /* deskdash for iPhone (Phone/) */
 "The folder could not be read. Choose it again in Settings." = "The folder could not be read. Choose it again in Settings.";
 "Your Macs, on your iPhone" = "Your Macs, on your iPhone";
-"deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud." = "deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud.";
+"Open deskdash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder." = "Open deskdash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder.";
 "Choose the deskdash folder" = "Choose the deskdash folder";
-"In Files: iCloud Drive › deskdash, then Open." = "In Files: iCloud Drive › deskdash, then Open.";
+"Only choose a folder you trust. Shared settings are also written there." = "Only choose a folder you trust. Shared settings are also written there.";
 "Look first, with sample Macs" = "Look first, with sample Macs";
 "Reading the folder…" = "Reading the folder…";
 "%d waiting" = "%d waiting";
@@ -756,3 +756,4 @@
 "Share loaded model count" = "Share loaded model count";
 "Share active request count" = "Share active request count";
 "Share generation count" = "Share generation count";
+"Cannot read reports right now. Retrying automatically." = "Cannot read reports right now. Retrying automatically.";

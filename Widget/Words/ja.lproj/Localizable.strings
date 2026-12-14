@@ -541,9 +541,9 @@
 /* deskdash for iPhone (Phone/) */
 "The folder could not be read. Choose it again in Settings." = "フォルダを読めません。設定でもう一度選んでください。";
 "Your Macs, on your iPhone" = "あなたの Mac を iPhone で";
-"deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud." = "各 Mac の deskdash は状態を iCloud Drive の deskdash フォルダに書き込みます（deskdash Widgets › ほかの Mac）。この iPhone は同じフォルダを読むだけ。ほかの設定は不要で、データは iCloud の外に出ません。";
+"Open deskdash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder." = "同じ iCloud アカウントの各 Mac で deskdash を開いてください。自動的に iCloud を確認します。共有フォルダも選択できます。";
 "Choose the deskdash folder" = "deskdash フォルダを選ぶ";
-"In Files: iCloud Drive › deskdash, then Open." = "「ファイル」で iCloud Drive › deskdash を選び、「開く」。";
+"Only choose a folder you trust. Shared settings are also written there." = "共有設定も書き込まれるため、信頼できるフォルダだけを選択してください。";
 "Look first, with sample Macs" = "サンプルの Mac で試す";
 "Reading the folder…" = "フォルダを読み込み中…";
 "%d waiting" = "%d 件待ち";
@@ -766,3 +766,4 @@
 "Share loaded model count" = "読み込み済みのモデル数を共有";
 "Share active request count" = "処理中のリクエスト数を共有";
 "Share generation count" = "生成中のタスク数を共有";
+"Cannot read reports right now. Retrying automatically." = "現在レポートを読み込めません。自動的に再試行します。";

@@ -35,10 +35,9 @@ final class PhoneAppDelegate: NSObject, UIApplicationDelegate {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
             Self.schedule()
             let work = Task.detached(priority: .utility) {
-                if !PhoneShared.demo, PhoneShared.current(readFolder: true) != nil {
-                    WidgetCenter.shared.reloadAllTimelines()
-                }
-                task.setTaskCompleted(success: true)
+                let fresh = PhoneShared.backgroundRefresh()
+                if fresh { WidgetCenter.shared.reloadAllTimelines() }
+                task.setTaskCompleted(success: fresh && !Task.isCancelled)
             }
             task.expirationHandler = { work.cancel() }
         }
@@ -112,7 +111,6 @@ final class PhoneModel: ObservableObject {
         Words.use(settings.language)
         if ProcessInfo.processInfo.arguments.contains("-demo") {
             PhoneShared.demo = true
-            PhoneShared.write(.demo(Date()))
         }
         snapshot = PhoneShared.demo ? .demo(Date()) : PhoneShared.readSnapshot()
     }
@@ -147,19 +145,7 @@ final class PhoneModel: ObservableObject {
     // MARK: running
 
     func start() {
-        // Whether the app's own iCloud folder is there (it blocks, so not here): with it, nobody chooses a folder.
-        Task.detached(priority: .userInitiated) {
-            let had = PhoneShared.usesCloud
-            let has = PhoneShared.cloudFolder() != nil
-            await MainActor.run {
-                let model = PhoneModel.shared
-                if has != had { model.objectWillChange.send() }
-                if has, !had {
-                    PhoneShared.demo = false
-                    model.refresh()
-                }
-            }
-        }
+        // refresh() discovers the container off the main thread, including after a temporary outage.
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             Task { @MainActor in PhoneModel.shared.tick() }
@@ -172,7 +158,7 @@ final class PhoneModel: ObservableObject {
         timer?.invalidate()
         timer = nil
         UIApplication.shared.isIdleTimerDisabled = false
-        PhoneAppDelegate.schedule()
+        if !PhoneShared.demo { PhoneAppDelegate.schedule() }
     }
 
     private func applyAwake() { UIApplication.shared.isIdleTimerDisabled = settings.keepAwake && hasSource }
@@ -183,9 +169,8 @@ final class PhoneModel: ObservableObject {
         if settings.turns, !paused, inspected == nil, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= settings.seconds {
             step(1, user: false)
         }
-        // Every 15 s; every 3 s while files are still coming down from iCloud.
-        let every: TimeInterval = (snapshot?.downloading?.isEmpty == false) ? 3 : 15
-        if now.timeIntervalSince(lastRead) >= every { refresh() }
+        if PhoneReportScope.due(at: now, lastRead: lastRead, hasSource: hasSource,
+                                pending: snapshot?.downloading?.isEmpty == false) { refresh() }
     }
 
     func deferTurn() { lastTurn = Date() }
@@ -200,28 +185,31 @@ final class PhoneModel: ObservableObject {
 
     /// Reads the folder off the main thread; the widgets are asked to redraw when what they show changed.
     func refresh() {
+        guard !reading else { return }
         lastRead = Date()
         if PhoneShared.demo {
             snapshot = .demo(Date())
             return
         }
-        guard PhoneShared.hasFolder, !reading else { return }
+        let hadFolder = PhoneShared.hasFolder
         reading = true
+        let active = PhoneShared.scope
         let previous = snapshot
         Task.detached(priority: .userInitiated) {
-            let fresh = PhoneShared.read(after: previous)
-            if let fresh { PhoneShared.write(fresh) }
+            let fresh = PhoneShared.read(after: previous).flatMap(PhoneShared.save)
             await MainActor.run {
                 let model = PhoneModel.shared
                 model.reading = false
+                guard PhoneShared.scope == active else { model.sourceChanged(); return }
+                model.applyAwake()
                 if let fresh {
                     model.snapshot = fresh
                     model.problem = nil
                     model.apply(PhoneShared.settings)
                     model.reloadWidgets(fresh)
                     model.callForAttention(fresh)
-                } else {
-                    model.problem = Words.t("The folder could not be read. Choose it again in Settings.")
+                } else if hadFolder || PhoneShared.hasFolder || previous != nil {
+                    model.problem = Words.t("Cannot read reports right now. Retrying automatically.")
                 }
             }
         }
@@ -232,7 +220,7 @@ final class PhoneModel: ObservableObject {
     private var lastWidgetReload = Date.distantPast
     private func reloadWidgets(_ s: PhoneSnapshot) {
         let presence = s.shown(at: now).map { "\($0.id) \(s.offline($0, at: now)) \($0.reportedActivity?.waiting ?? 0)" }
-        if presence != lastWidgetPresence || now.timeIntervalSince(lastWidgetReload) > 60 {
+        if presence != lastWidgetPresence || now < lastWidgetReload || now.timeIntervalSince(lastWidgetReload) > 60 {
             lastWidgetPresence = presence
             lastWidgetReload = now
             WidgetCenter.shared.reloadAllTimelines()
@@ -247,7 +235,7 @@ final class PhoneModel: ObservableObject {
     func callForAttention(_ s: PhoneSnapshot) {
         let now = Date()
         let waiting = waits.observe(s.shown(at: now), at: now) && settings.waitingAlerts
-        let tight = meterAlerts.observe(s.meters, at: now) && settings.planAlerts
+        let tight = meterAlerts.observe(s.meters(at: now), at: now) && settings.planAlerts
         let crossings = boardAlerts.observe(s.macs, settings: settings, at: now)
         guard inspected == nil, !paused, !showSettings, UIApplication.shared.applicationState == .active,
               waiting || tight || !crossings.isEmpty else { return }
@@ -273,30 +261,36 @@ final class PhoneModel: ObservableObject {
     func chose(_ url: URL) {
         do {
             try PhoneShared.remember(folder: url)
-            PhoneShared.demo = false
-            snapshot = nil
-            problem = nil
-            applyAwake()
-            refresh()
+            sourceChanged()
         } catch {
             problem = Words.t("The folder could not be read. Choose it again in Settings.")
         }
     }
 
+    func sourceChanged() {
+        history = []
+        origin = nil
+        inspected = nil
+        page = 0
+        alert = nil
+        problem = nil
+        waits = WaitingTracker()
+        meterAlerts = MeterAlertTracker()
+        boardAlerts = BoardAlertTracker()
+        snapshot = PhoneShared.demo ? .demo(Date()) : PhoneShared.readSnapshot()
+        applyAwake()
+        WidgetCenter.shared.reloadAllTimelines()
+        refresh()
+    }
+
     func lookFirst() {
         PhoneShared.demo = true
-        snapshot = .demo(Date())
-        applyAwake()
-        PhoneShared.write(snapshot!)
-        WidgetCenter.shared.reloadAllTimelines()
-        objectWillChange.send()
+        sourceChanged()
     }
 
     func stopDemo() {
         PhoneShared.demo = false
-        snapshot = PhoneShared.readSnapshot()
-        objectWillChange.send()
-        refresh()
+        sourceChanged()
     }
 
     // MARK: pages
@@ -310,7 +304,7 @@ final class PhoneModel: ObservableObject {
             switch page {
             case "overview": out.append(.overview)
             case "agents": if !snapshot.work(at: now).isEmpty { out.append(.agents) }
-            case "limits": if !snapshot.meters.isEmpty { out.append(.limits) }
+            case "limits": if !snapshot.meters(at: now).isEmpty { out.append(.limits) }
             case "tokens": if snapshot.tokens(at: now).week > 0 { out.append(.tokens) }
             case "macs":
                 out += snapshot.shown(at: now).filter { !snapshot.offline($0, at: now) && $0.system != nil }.map { .mac($0.id) }
@@ -381,7 +375,7 @@ struct WelcomeView: View {
                         Image(systemName: "macbook.and.iphone").font(.system(size: wide ? 44 : 64)).foregroundStyle(Ink.mint)
                         Text(Words.t("Your Macs, on your iPhone")).font(.dash(wide ? 27 : 32, .heavy)).foregroundStyle(Tint.text)
                             .lineLimit(1).minimumScaleFactor(0.65)
-                        Text(Words.t("deskdash on each Mac writes its status into iCloud Drive's deskdash folder (deskdash Widgets › Other Macs). This iPhone reads the same folder: nothing else is needed, and nothing leaves your iCloud."))
+                        Text(Words.t("Open deskdash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder."))
                             .font(.dash(wide ? 15 : 17, .medium)).foregroundStyle(Ink.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -391,7 +385,7 @@ struct WelcomeView: View {
                                 .font(.dash(wide ? 17 : 19)).frame(maxWidth: .infinity).padding(.vertical, 14)
                         }
                         .buttonStyle(.borderedProminent).tint(Ink.mint).foregroundStyle(.black)
-                        Text(Words.t("In Files: iCloud Drive › deskdash, then Open."))
+                        Text(Words.t("Only choose a folder you trust. Shared settings are also written there."))
                             .font(.dash(14, .medium)).foregroundStyle(Tint.secondary)
                         Button { model.lookFirst() } label: {
                             Text(Words.t("Look first, with sample Macs")).font(.dash(17)).frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -547,7 +541,7 @@ struct LimitsPage: View {
     let short: Bool
 
     var body: some View {
-        let meters = snapshot.meters.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
+        let meters = snapshot.meters(at: now).sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
         let rows = short ? 3 : 4
         VStack(spacing: short ? 12 : 16) {
             ForEach(Array(meters.prefix(rows).enumerated()), id: \.offset) { _, m in
@@ -676,8 +670,7 @@ struct SettingsView: View {
                 LabeledContent(Words.t("Also reads"), value: name)
                 Button(Words.t("Stop reading this folder"), role: .destructive) {
                     PhoneShared.forgetFolder()
-                    model.snapshot = nil  // its Macs are no longer read: not kept from before either
-                    model.refresh()
+                    model.sourceChanged()
                 }
             }
             if PhoneShared.demo {
@@ -689,7 +682,7 @@ struct SettingsView: View {
             if PhoneShared.usesCloud {
                 Text(Words.t("Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it."))
             } else {
-                Text(Words.t("In Files: iCloud Drive › deskdash, then Open."))
+                Text(Words.t("Only choose a folder you trust. Shared settings are also written there."))
             }
         }
     }
@@ -698,6 +691,7 @@ struct SettingsView: View {
     private var status: some View {
         Section {
             if let s = model.snapshot {
+                if let problem = model.problem { Text(problem).foregroundStyle(Tint.down) }
                 LabeledContent(Words.t("Last read"), value: Self.ago(s.written, now: model.now))
                 ForEach(s.macs.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }, id: \.id) { mac in
                     VStack(alignment: .leading, spacing: 2) {

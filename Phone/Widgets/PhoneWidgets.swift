@@ -136,10 +136,12 @@ private struct Column: View {
                 Spacer(minLength: 0)
                 Text(Say.stale(mac, at: now)).font(.dash(16)).foregroundStyle(Tint.secondary)
                 Text(Say.ago(mac.written, now: now)).font(.dash(11, .medium)).foregroundStyle(Tint.secondary)
-            } else if let s = mac.system {
+            } else {
                 Spacer(minLength: 0)
-                row("CPU", s.cpu, ReportSignal.load(s.cpu).tint)
-                row(Words.t("MEM"), s.reportedMemory, s.memorySignal.tint)
+                if let s = mac.system {
+                    row("CPU", s.cpu, ReportSignal.load(s.cpu).tint)
+                    row(Words.t("MEM"), s.reportedMemory, s.memorySignal.tint)
+                }
                 if let waiting = mac.reportedActivity?.waiting, waiting > 0 {
                     Text(Words.t("%d waiting", waiting)).font(.dash(12, .heavy)).foregroundStyle(Tint.waiting).lineLimit(1)
                 } else if let b = mac.battery {
@@ -171,7 +173,7 @@ private struct Large: View {
 
     var body: some View {
         let macs = Array(snapshot.shown(at: now).prefix(4))
-        let waiting = snapshot.sessions(at: now).filter { $0.session.state == "waiting" }
+        let waiting = snapshot.waiting(at: now)
         VStack(alignment: .leading, spacing: 8) {
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 ForEach(0..<Int(ceil(Double(macs.count) / 2)), id: \.self) { r in
@@ -183,19 +185,12 @@ private struct Large: View {
                     }
                 }
             }
-            if !waiting.isEmpty {
-                ForEach(Array(waiting.prefix(2).enumerated()), id: \.offset) { _, item in
-                    HStack(spacing: 8) {
-                        RoundedRectangle(cornerRadius: 2).fill(Tint.waiting).frame(width: 4, height: 26)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(item.session.name).font(.dash(13, .heavy)).foregroundStyle(Tint.text).lineLimit(1)
-                            Text(item.mac).font(.dash(11, .medium)).foregroundStyle(Tint.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                        Text(Say.ago(item.session.since, now: now)).font(.dash(11, .medium)).foregroundStyle(Tint.waiting)
-                    }
-                }
-            } else if let meter = snapshot.meters.min(by: { $0.reading(at: now).tightness < $1.reading(at: now).tightness }) {
+            if waiting > 0 {
+                // A shared title is for the app. The widget only needs the reconciled count.
+                Label(Words.t("All Macs · %d waiting", waiting), systemImage: "hand.raised.fill")
+                    .font(.dash(15, .heavy)).foregroundStyle(Tint.waiting)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            } else if let meter = snapshot.meters(at: now).min(by: { $0.reading(at: now).tightness < $1.reading(at: now).tightness }) {
                 MeterBar(meter: meter, now: now, size: 13)
             }
         }

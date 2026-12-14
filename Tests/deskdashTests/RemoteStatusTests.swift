@@ -790,3 +790,48 @@ extension ReportSummaryTests {
         }
     }
 }
+
+extension ReportSummaryTests {
+    func testPhoneCacheIsolationAndReportAge() {
+        let current = PhoneReportScope(generation: Data([1]), demo: false)
+        let previous = PhoneReportScope(generation: Data([2]), demo: false)
+        let demo = PhoneReportScope(generation: Data([1]), demo: true)
+        let rows: [(PhoneReportScope?, Double, Bool)] = [
+            (current, 0, true), (current, 3600, true), (current, RemoteStatus.forgetAfter, false),
+            (current, -121, false), (previous, 0, false), (demo, 0, false), (nil, 0, false)
+        ]
+        for (source, age, kept) in rows {
+            let cached = mac("sample", age: age)
+            let result = current.reports([], cached: [cached], from: source, at: now)
+            XCTAssertEqual(result.first, kept ? cached : nil)
+        }
+        XCTAssertFalse(demo.accepts(demo))
+        XCTAssertFalse(current.accepts(previous))
+        XCTAssertFalse(current.accepts(demo))
+    }
+
+    func testLatePhoneReadsCannotResurrectRedactedDetails() {
+        let scope = PhoneReportScope(generation: Data([3]), demo: false)
+        var old = mac("a", age: 60)
+        old.sessions = [.init(kind: "codex", name: "Example", project: "Sample", state: "waiting", since: now - 90)]
+        let fresh = mac("a")
+        for (incoming, stored) in [([old], [fresh]), ([fresh], [old]), ([old, fresh], []), ([], [fresh, old])] {
+            let result = scope.reports(incoming, cached: stored, from: scope, at: now)
+            XCTAssertEqual(result, [fresh])
+            XCTAssertEqual(ReportSummary(result, at: now).waiting, 0)
+        }
+    }
+}
+
+extension ReportSummaryTests {
+    func testPhoneReconnectCadence() {
+        for (age, configured, downloading, due) in [
+            (59.0, false, true, false), (60, false, false, true), (60, false, true, true),
+            (14, true, false, false), (15, true, false, true),
+            (2, true, true, false), (3, true, true, true), (-3600, false, false, true)
+        ] {
+            XCTAssertEqual(PhoneReportScope.due(at: now, lastRead: now - age,
+                                                 hasSource: configured, pending: downloading), due)
+        }
+    }
+}

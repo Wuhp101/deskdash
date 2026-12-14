@@ -4,29 +4,30 @@ Your Macs on your iPhone: widgets for the Home Screen, StandBy and the Lock Scre
 standing on the desk into a second screen for them. It reads the same folder the Macs already share
 ([other-macs.md](other-macs.md)): no server, no account, nothing listening on the Macs.
 
-What it shows, per Mac: online or offline (and since when), CPU and memory with the last minutes of CPU, temperature,
-battery, how many agent sessions are working, and how many wait for you. Then the sessions themselves (their names only
-if the Mac shares them) and the plan limits the Macs know.
+Each Mac shows when it last reported, CPU, memory, temperature, battery and agent counts when
+shared. A delayed report cannot establish whether the Mac is asleep, disconnected or powered off.
+Open the app for task names if the source Mac shares them.
 
 ## Setting it up
 
-1. On every Mac, share its status into iCloud Drive: deskdash Widgets → **Other Macs** → **Use iCloud Drive**
-   ([other-macs.md](other-macs.md)). The iPhone can read a folder another app syncs too, as long as the Files app
-   shows it.
-2. On the iPhone, open deskdash and press **Choose the deskdash folder**. In Files, open iCloud Drive › deskdash and
-   press **Open**. Or press **Look first, with sample Macs** to see it with made-up ones.
-3. Add the widgets: touch and hold the Home Screen or the Lock Screen → Edit → Add Widget → deskdash.
+1. Open deskdash on the iPhone with iCloud Drive enabled. Run deskdash on each Mac signed in to
+   the same iCloud account with publishing enabled. The app discovers its own container automatically.
+2. When the container is unavailable, the foreground app checks again every minute. You can also
+   choose a trusted folder in Files that the Macs publish to, or preview sample Macs. End the
+   preview in Settings to return to real reports.
+3. Add widgets from the Home Screen or Lock Screen widget gallery.
 
-The app keeps the folder through a bookmark, so it asks only once. Settings (the gear) changes the folder or goes back
-to the samples.
+The app remembers an optional Files selection with a bookmark. Choosing or forgetting it invalidates
+the previous report cache and resets alert baselines. An in-flight read from that selection cannot
+populate the new selection. Demo reports stay separate. A normal foreground read runs every 15 seconds,
+or every 3 seconds during downloads. A widget can fall back to cached data if iCloud is unavailable.
+Background refresh only reports success after a new read. Local reads never advance a Mac's report time.
 
-**With nothing to choose.** A build whose App IDs have an iCloud container (see "On a real iPhone") uses the app's own
-iCloud folder instead, and skips step 2: iOS lets an app into its own container without asking. macOS keeps every
+**Automatic discovery.** With the iCloud entitlement (see "On a real iPhone"), macOS keeps every
 container of the iCloud account in `~/Library/Mobile Documents`, also those of apps the Mac does not have, so once the
 iPhone app has opened, each Mac finds `iCloud~<app ID with ~ for .>/Documents` there by itself
 (`RemoteFolder.phoneFolder`, for an app ID ending in `.deskdash`). It writes its status into it beside `share.folder`,
-reads the other Macs from it while `share.folder` is "", and its iPhone tab edits the settings there. So step 1 is not
-needed either, as long as the Macs and the iPhone share an iCloud account. A Mac on an older deskdash does not write
+reads the other Macs from it while `share.folder` is "", and its iPhone tab edits the settings there. A Mac on an older deskdash does not write
 there: update it. Until then an updated Mac copies the others' files from `share.folder` into the iPhone's folder
 where its copy is older (`RemoteFolder.relay`), and an iPhone that had a folder chosen in Files reads that one too while
 iOS still opens it, each Mac's newest file winning (`PhoneShared.folders`; Settings shows it under "Also reads"). Once
@@ -137,14 +138,15 @@ One widget, **Your Macs**, in every size:
 | --- | --- |
 | Small | how many sessions wait for you and on which Macs, or the first Mac's CPU and memory |
 | Medium | three Macs side by side |
-| Large | four Macs, then the sessions waiting for you, or the tightest plan limit |
+| Large | four Macs and the total waiting across all visible Macs, or the tightest plan limit |
 | Lock Screen, circular | waiting sessions or Macs with recent reports |
 | Lock Screen, rectangular | counts of recent and delayed reports and known waiting sessions |
 | Lock Screen, inline | waiting sessions or Macs with recent reports |
 
 Lock Screen accessories receive aggregate counts only. They omit device names, task titles,
 usage and plan details. The rectangular view omits zero waiting when activity counts are missing.
-Home Screen and StandBy widgets can show names and are marked privacy sensitive.
+Home Screen and StandBy widgets can show device names and are marked privacy sensitive.
+Task names are omitted from iPhone widgets even when the app can show them.
 The timeline includes freshness transitions and fallback entries for 30 minutes. These
 re-evaluate the same snapshot without claiming a new sync. iOS decides when a widget redraws: usually every 15 to 30 minutes, sooner after the app has been open. The app asks
 iOS for background time to reread the folder, which iOS gives when it sees fit. For figures by the second, open the

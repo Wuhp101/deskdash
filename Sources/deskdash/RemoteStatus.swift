@@ -663,6 +663,29 @@ enum RemoteFolder {
     #endif
 }
 
+/// Local generation for a chosen-folder change. Never put a bookmark or a path in the cache.
+struct PhoneReportScope: Codable, Equatable, Sendable {
+    let generation: Data
+    let demo: Bool
+
+    static func due(at now: Date, lastRead: Date, hasSource: Bool, pending: Bool) -> Bool {
+        let interval: TimeInterval = !hasSource ? 60 : pending ? 3 : 15
+        return now < lastRead || now.timeIntervalSince(lastRead) >= interval
+    }
+
+    func accepts(_ stored: Self?) -> Bool { !demo && stored == self }
+
+    /// Reconcile reads finished out of order by the app, background task and widget.
+    func reports(_ incoming: [RemoteStatus], cached: [RemoteStatus], from source: Self?, at now: Date) -> [RemoteStatus] {
+        var latest = [String: RemoteStatus]()
+        for mac in (accepts(source) ? cached : []) + incoming
+        where mac.plausible(at: now) && now.timeIntervalSince(mac.written) < RemoteStatus.forgetAfter {
+            latest[mac.id] = mac.combined(with: latest[mac.id], at: now)
+        }
+        return latest.values.sorted { $0.id < $1.id }
+    }
+}
+
 /// Widget links only select an existing device. They never name a file to open.
 struct DeviceLink: Identifiable, Equatable, Sendable {
     let id: String

@@ -15,6 +15,7 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
     var macs: [RemoteStatus]
     /// Made-up Macs, for a first look before a folder is chosen.
     var demo: Bool? = nil
+    var scope: PhoneReportScope? = nil
     /// What the last pass over the folder saw, to say why no Mac shows: how many items it lists, the files still
     /// coming down from iCloud, and the files that could not be read, with why.
     var items: Int? = nil
@@ -46,16 +47,8 @@ struct PhoneSnapshot: Codable, Equatable, Sendable {
         ReportedWork.rows(shown(at: now), at: now)
     }
 
-    /// Every Mac's sessions, with its Mac's name, the ones waiting first, then working, done, idle; newest first.
-    func sessions(at now: Date) -> [(mac: String, session: WidgetFeed.Session)] {
-        return shown(at: now).filter { !offline($0, at: now) }
-            .flatMap { mac in (mac.sessions ?? []).map { (mac: mac.name, session: $0) } }
-            .sorted { WidgetFeed.Session.comesFirst($0.session, $1.session) }
-    }
-
     /// The plan meters every Mac reports, merged (the newest reading of each wins), as the Macs' own widgets do.
-    var meters: [Meter] {
-        let now = Date()
+    func meters(at now: Date) -> [Meter] {
         return RemoteStatus.merge([], shown(at: now), now: now)
     }
 
@@ -134,16 +127,37 @@ enum PhoneShared {
 
     // MARK: the snapshot
 
-    static func readSnapshot() -> PhoneSnapshot? {
-        let (_, decoder) = RemoteStatus.coder()
-        guard let data = SharedStore.data("snapshot") else { return nil }
-        return try? decoder.decode(PhoneSnapshot.self, from: data)
+    static var scope: PhoneReportScope {
+        PhoneReportScope(generation: SharedStore.data("folderGeneration") ?? Data(), demo: demo)
     }
 
-    static func write(_ snapshot: PhoneSnapshot) {
+    private static let snapshotLock = NSLock()
+
+    static func readSnapshot() -> PhoneSnapshot? {
+        let (_, decoder) = RemoteStatus.coder()
+        guard let data = SharedStore.data("snapshot"),
+              let saved = try? decoder.decode(PhoneSnapshot.self, from: data),
+              saved.demo != true, scope.accepts(saved.scope) else { return nil }
+        return saved
+    }
+
+    private static func invalidateFolder() {
+        SharedStore.set(Data(UUID().uuidString.utf8), "folderGeneration")
+        SharedStore.set(nil, "snapshot")
+    }
+
+    static func save(_ incoming: PhoneSnapshot) -> PhoneSnapshot? {
+        snapshotLock.lock()
+        defer { snapshotLock.unlock() }
+        let active = scope
+        guard active.accepts(incoming.scope), incoming.demo != true, !Task.isCancelled else { return nil }
+        let saved = readSnapshot()
+        var result = incoming
+        result.macs = active.reports(incoming.macs, cached: saved?.macs ?? [], from: saved?.scope, at: Date())
         let (encoder, _) = RemoteStatus.coder()
-        guard let data = try? encoder.encode(snapshot) else { return }
+        guard let data = try? encoder.encode(result), scope == active else { return nil }
         SharedStore.set(data, "snapshot")
+        return result
     }
 
     // MARK: the folder
@@ -157,12 +171,14 @@ enum PhoneShared {
         let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
         SharedStore.set(bookmark, "folder")
         SharedStore.set(Data(url.lastPathComponent.utf8), "folderName")
+        invalidateFolder()
         demo = false
     }
 
     static func forgetFolder() {
         SharedStore.set(nil, "folder")
         SharedStore.set(nil, "folderName")
+        invalidateFolder()
     }
 
     static var hasFolder: Bool { usesCloud || SharedStore.data("folder") != nil }
@@ -269,17 +285,19 @@ enum PhoneShared {
     /// first folder only. Nil when there is no folder or none can be listed. Call it off the main thread: iCloud may be
     /// asked to bring a file down.
     static func read(after previous: PhoneSnapshot?) -> PhoneSnapshot? {
+        let active = scope
+        guard !active.demo else { return nil }
         let all = folders()
-        guard let primary = all.first else { return nil }
+        guard let primary = all.first, scope == active else { return nil }
         let observed = Date()
-        var byID = Dictionary((previous?.demo == true ? [] : previous?.macs ?? []).filter { $0.plausible(at: observed) }.map { ($0.id, $0) },
-                              uniquingKeysWith: { a, _ in a })
+        var reports: [RemoteStatus] = []
         var listed = false, items = 0
         var downloading: [String] = [], problems: [String: String] = [:]
         for folder in all {
             let accessing = folder.startAccessingSecurityScopedResource()
             defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
             let late = bringDown(folder)
+            guard !Task.isCancelled, scope == active else { return nil }
             let scan = RemoteFolder.scan(folder, ownID: nil, now: observed)
             let name = folder == primary && usesCloud ? "iCloud folder" : "chosen folder"
             guard scan.listed else {
@@ -292,12 +310,11 @@ enum PhoneShared {
                  + "\(scan.downloading.count + late.count) downloading, \(scan.problems.count) problems")
             listed = true
             if folder == primary {
-                syncSettings(folder)
+                syncSettings(folder, in: active)
+                guard scope == active else { return nil }
                 markSeen(folder, scan: scan, pending: late)
             }
-            for mac in scan.macs {
-                byID[mac.id] = mac.combined(with: byID[mac.id], at: observed)
-            }
+            reports += scan.macs
             items += (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0
             downloading += scan.downloading + late
             problems.merge(scan.problems) { a, _ in a }
@@ -307,8 +324,9 @@ enum PhoneShared {
             defer { if accessing { primary.stopAccessingSecurityScopedResource() } }
             writeTrace(to: primary)
         }
-        guard listed else { return nil }
-        return PhoneSnapshot(written: Date(), macs: Array(byID.values), items: items,
+        guard listed, scope == active else { return nil }
+        let macs = active.reports(reports, cached: previous?.macs ?? [], from: previous?.scope, at: observed)
+        return PhoneSnapshot(written: Date(), macs: macs, scope: active, items: items,
                              downloading: Array(Set(downloading)).sorted(), problems: problems)
     }
 
@@ -369,16 +387,17 @@ enum PhoneShared {
     @discardableResult
     static func change(_ edit: (inout PhoneSettings) -> Void) -> PhoneSettings {
         let s = keep(settings.editing(by: "iPhone", edit))
+        let active = scope
         writes.async {
-            guard let folder = folder() else { return }
+            guard !active.demo, let folder = folder(), scope == active else { return }
             let accessing = folder.startAccessingSecurityScopedResource()
             defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
-            if let saved = try? s.write(to: folder) { keep(saved) }
+            if let saved = try? s.write(to: folder), scope == active { keep(saved) }
         }
         return s
     }
 
-    private static func syncSettings(_ folder: URL) {
+    private static func syncSettings(_ folder: URL, in active: PhoneReportScope) {
         let url = PhoneSettings.url(in: folder)
         try? FileManager.default.startDownloadingUbiquitousItem(at: url)
         let until = Date().addingTimeInterval(3)
@@ -390,9 +409,10 @@ enum PhoneShared {
             Thread.sleep(forTimeInterval: 0.2)
         }
         let there = PhoneSettings.read(from: folder)
+        guard !Task.isCancelled, scope == active else { return }
         let mine = settings
         let merged = keep(there ?? mine)
-        if merged != there, merged.changed > .distantPast, let saved = try? merged.write(to: folder) {
+        if merged != there, merged.changed > .distantPast, let saved = try? merged.write(to: folder), scope == active {
             keep(saved)
         }
     }
@@ -470,6 +490,14 @@ enum PhoneShared {
         if done.wait(timeout: .now() + 10) == .timedOut { coordinator.cancel() }
     }
 
+    /// Unlike a widget rendering from cache, the background task must report an actual read.
+    static func backgroundRefresh() -> Bool {
+        guard !Task.isCancelled, !demo else { return false }
+        reloadSettings()
+        guard let fresh = read(after: readSnapshot()) else { return false }
+        return save(fresh) != nil
+    }
+
     /// What to show now: made-up Macs, the folder read now, or the last snapshot.
     /// Also takes up the settings as the app last kept them, and their language (for the widgets, whose process may
     /// outlive a change in the app).
@@ -479,9 +507,8 @@ enum PhoneShared {
         if demo { return .demo(Date()) }
         let last = readSnapshot()
         if readFolder, let fresh = read(after: last) {
-            write(fresh)
-            return fresh
+            return save(fresh)
         }
-        return last
+        return scope.accepts(last?.scope) ? last : nil
     }
 }
