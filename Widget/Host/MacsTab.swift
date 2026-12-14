@@ -66,9 +66,9 @@ final class MacsFinder: ObservableObject {
         }
         var updates: [String: UpdateReceipt] = [:]
         for id in scan.macs.map(\.id) + [ownID].compactMap({ $0 }) {
-            updates[id] = UpdateReceipt.read(home: WidgetFeed.home, id: id)
+            updates[id] = UpdateReceipt.read(home: WidgetFeed.home, id: id, request: RemoteFolder.requestDownload)
         }
-        return (scan, own, updates, UpdateReceipt.target(home: WidgetFeed.home))
+        return (scan, own, updates, UpdateReceipt.target(home: WidgetFeed.home, request: RemoteFolder.requestDownload))
     }
 }
 

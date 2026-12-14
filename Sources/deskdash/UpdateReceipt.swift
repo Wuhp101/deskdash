@@ -54,27 +54,43 @@ struct UpdateReceipt: Codable, Equatable, Sendable {
         return data
     }
 
+    typealias Request = (URL, URL?) -> Void
+
     /// A stale local receipt can still say installed after a rollback.
-    private static func current(_ url: URL, in dir: Int32) -> Bool {
+    private static func current(_ url: URL, in dir: Int32, request: Request?) -> Bool {
         var info = stat()
-        guard fstatat(dir, "." + url.lastPathComponent + ".icloud", &info, AT_SYMLINK_NOFOLLOW) != 0,
-              errno == ENOENT,
+        let marker = "." + url.lastPathComponent + ".icloud"
+        if fstatat(dir, marker, &info, AT_SYMLINK_NOFOLLOW) == 0 {
+            guard info.st_mode & S_IFMT == S_IFREG else { return false }
+            if fstatat(dir, url.lastPathComponent, &info, AT_SYMLINK_NOFOLLOW) == 0 {
+                guard info.st_mode & S_IFMT == S_IFREG else { return false }
+            } else if errno != ENOENT { return false }
+            request?(url, url.deletingLastPathComponent().appendingPathComponent(marker))
+            return false
+        }
+        guard errno == ENOENT,
               fstatat(dir, url.lastPathComponent, &info, AT_SYMLINK_NOFOLLOW) == 0,
-              info.st_mode & S_IFMT == S_IFREG,
-              let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]) else { return false }
-        return values.ubiquitousItemDownloadingStatus.map { $0 == .current } ?? true
+              info.st_mode & S_IFMT == S_IFREG else { return false }
+        var probe = url
+        probe.removeAllCachedResourceValues()
+        guard let values = try? probe.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]) else { return false }
+        if let state = values.ubiquitousItemDownloadingStatus, state != .current {
+            request?(url, nil)
+            return false
+        }
+        return true
     }
 
     /// Display only. The updater independently verifies the downloaded image and publisher.
-    static func target(home: String) -> Int64? {
+    static func target(home: String, request: Request? = nil) -> Int64? {
         struct Index: Decodable { let build: Int64; let sha256: String }
         let folder = channel(home: home)
         let dir = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard dir >= 0 else { return nil }
         defer { close(dir) }
         let url = folder.appendingPathComponent("latest.json")
-        guard current(url, in: dir),
-              let data = readRegular(dir, "latest.json"), data.count < 4096,
+        guard current(url, in: dir, request: request),
+              let data = readRegular(dir, "latest.json"), data.count < 4096, current(url, in: dir, request: request),
               let index = try? JSONDecoder().decode(Index.self, from: data),
               (1...99_999_999_999_999).contains(index.build), index.sha256.utf8.count == 64,
               index.sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
@@ -82,10 +98,11 @@ struct UpdateReceipt: Codable, Equatable, Sendable {
         return index.build
     }
 
-    static func read(home: String, id: String, now: Date = Date()) -> Self? {
+    static func read(home: String, id: String, now: Date = Date(), request: Request? = nil) -> Self? {
         guard let url = file(home: home, id: id) else { return nil }
         return withFolder(home: home, create: false) { dir in
-            guard current(url, in: dir), let data = readRegular(dir, url.lastPathComponent),
+            guard current(url, in: dir, request: request), let data = readRegular(dir, url.lastPathComponent),
+                  current(url, in: dir, request: request),
                   let receipt = try? JSONDecoder().decode(Self.self, from: data), receipt.valid(at: now) else { return nil }
             return receipt
         }

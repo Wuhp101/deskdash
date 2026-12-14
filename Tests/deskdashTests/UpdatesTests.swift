@@ -432,6 +432,35 @@ extension UpdatesTests {
 }
 
 extension UpdatesTests {
+    func testPrivateChannelDownloadsOnlyPendingRegularFiles() throws {
+        let fm = FileManager.default
+        let id = "0000000000000001"
+        for index in [true, false] {
+            for mode in ["missing", "placeholder", "both", "linkedMarker", "linkedTarget"] {
+                let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                let url = index ? UpdateReceipt.channel(home: root.path).appendingPathComponent("latest.json")
+                    : try XCTUnwrap(UpdateReceipt.file(home: root.path, id: id))
+                let folder = url.deletingLastPathComponent()
+                try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                let marker = folder.appendingPathComponent("." + url.lastPathComponent + ".icloud")
+                if mode == "linkedMarker" {
+                    try fm.createSymbolicLink(at: marker, withDestinationURL: url)
+                } else if mode != "missing" { try Data().write(to: marker) }
+                if mode == "linkedTarget" { try fm.createSymbolicLink(at: url, withDestinationURL: marker) }
+                if mode == "both" { try Data().write(to: url) }
+                var calls = 0
+                let fetch: UpdateReceipt.Request = { file, placeholder in
+                    calls += 1
+                    XCTAssertEqual(file, url)
+                    XCTAssertEqual(placeholder, marker)
+                }
+                if index { XCTAssertNil(UpdateReceipt.target(home: root.path, request: fetch)) }
+                else { XCTAssertNil(UpdateReceipt.read(home: root.path, id: id, request: fetch)) }
+                XCTAssertEqual(calls, ["both", "placeholder"].contains(mode) ? 1 : 0, mode)
+            }
+        }
+    }
+
     func testChannelTargetMatchesUpdaterAndRejectsLinkedIndexes() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
