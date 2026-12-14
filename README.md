@@ -246,7 +246,7 @@ for shared fields and controls.
   the earliest timestamp with usage fields determines the local day even if the final fragment arrives first.
   Existing historical maxima are preserved when their source cannot be reconstructed.
 - **Codex** writes each session to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (`archived_sessions/` once archived), with a `token_usage_record` per response, counted once by its id. Older versions wrote only the session's running total (`token_count`), which deskdash counts by its differences.
-- **Gemini CLI** keeps each session as one JSON file in `~/.gemini/tmp/<project>/chats/`, with each reply's `tokens`, and writes it over as the session grows. deskdash reads a session again whenever it changes, and its count replaces the one before.
+- **Gemini CLI** keeps each session as one JSON file in `~/.gemini/tmp/<project>/chats/`, with each reply's `tokens`, and writes it over as the session grows. deskdash reads a session again whenever it changes, and its count replaces the one before. Across files it counts matching session and message IDs once. Copies with conflicting usage or dates suppress live reporting while the conflict affects the last seven days. A nonzero cache count needs a total to establish whether input includes it. Without both IDs, separate files are counted independently.
 - **Muse Code** writes each session to `~/.local/share/muse/sessions/YYYY/MM/DD/<session>/session.jsonl`, and each subagent's to its own `subagent/<id>/session.jsonl` below it. Every model call there is a `model_completed` event with its usage.
 - **Not counted**: Cursor and MiniMax Code keep no token counts on the Mac. Cursor's are on Cursor's servers, and MiniMax Code's are only in the output of a run. DeepSeek Harness compresses its sessions with zstd, which macOS has no built-in decoder for.
 - **What counts**: every token the models took in or wrote: new input, cache writes, cache reads, and output, reasoning included, as ccusage and tokscale total them. Cache reads are the conversation so far, read again on every turn, so they are most of it: 98% of a busy day of Claude Code. The Claude app's own stats leave the cache out, so its total is far smaller. `deskdash tokens` prints each kind, day by day.
@@ -293,7 +293,7 @@ retained history. Each difference subtracts the supplied number from the readabl
 Exit codes are 0 for equal fields across all supplied days, 1 for a difference, 2 for invalid
 input and 3 if any day lacks evidence or a log could not be read. A malformed usage record
 can have an unknown date. The comparison withholds all daily matches and differences for
-that scan. It also withholds them when the same Codex response ID or Muse session sequence
+that scan. It also withholds them when the same Codex response ID, Gemini session and message ID pair, or Muse session sequence
 has conflicting counts or reporting days. Identical copies count once. The command does not infer
 zero from missing logs. It cannot detect a deleted transcript, identify the account behind a
 record, or validate an invoice. Do not compare account-wide totals against a subset of devices.

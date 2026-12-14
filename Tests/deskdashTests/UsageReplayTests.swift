@@ -639,3 +639,43 @@ extension UsageReplayTests {
         }
     }
 }
+
+extension UsageReplayTests {
+    func testGeminiLiveCopyConflictAndRepair() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let chats = root.appendingPathComponent("tmp/demo/chats")
+        try FileManager.default.createDirectory(at: chats, withIntermediateDirectories: true)
+        let start = Calendar.current.startOfDay(for: Date()) + 7200
+        let stamp = ISO8601DateFormatter().string(from: start)
+        func session(_ output: Int) -> Data {
+            Data(#"{"sessionId":"example","startTime":"\#(stamp)","messages":[{"id":"reply","model":"demo","tokens":{"input":4,"output":\#(output)}}]}"#.utf8)
+        }
+        let scanner = TokenScanner(.init(claude: "", codex: "", gemini: root.path, muse: "", history: ""))
+        let main = chats.appendingPathComponent("main.json")
+        let copy = chats.appendingPathComponent("copy.json")
+        try session(3).write(to: main)
+        for (offset, output, expected): (Double, Int?, Int?) in [(0, 3, 7), (5, 5, nil), (10, 3, 7),
+                                                                 (15, 8, nil), (330, nil, 7)] {
+            if let output { try session(output).write(to: copy, options: .atomic) }
+            else { try FileManager.default.moveItem(at: copy, to: root.appendingPathComponent("prior")) }
+            let date = start + offset
+            let result = await scanner.refresh(now: date, save: false)
+            XCTAssertEqual(result.report(at: date)?.today, expected, "offset \(offset)")
+            XCTAssertEqual(result.on(LocalDay.of(date))[.gemini].total, 7)
+            XCTAssertEqual(result.unreadLogs == 0, expected != nil)
+        }
+        for daysAgo in [6, 7] {
+            let prior = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -daysAgo, to: start)!)
+            for index in 1...3 {
+                let row = String(decoding: session(index == 2 ? 2 : 1), as: UTF8.self)
+                    .replacingOccurrences(of: stamp, with: prior)
+                    .replacingOccurrences(of: "example", with: "older")
+                try Data(row.utf8).write(to: chats.appendingPathComponent("old-\(index).json"), options: .atomic)
+            }
+            let date = start + Double(daysAgo * 600)
+            let result = await scanner.refresh(now: date, save: false)
+            XCTAssertEqual(result.report(at: date)?.today, daysAgo == 6 ? nil : 7)
+            XCTAssertEqual(result.unreadLogs, 3)
+        }
+    }
+}

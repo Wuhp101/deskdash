@@ -112,3 +112,34 @@ final class UsageComparisonTests: XCTestCase {
         }
     }
 }
+
+extension UsageComparisonTests {
+    func testGeminiCopiedSessionsAndCacheAmbiguity() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let chats = root.appendingPathComponent("tmp/demo/chats")
+        try FileManager.default.createDirectory(at: chats, withIntermediateDirectories: true)
+        let cfg = Config.Tokens(claude: "", codex: "", gemini: root.path, muse: "", history: "")
+        let command = try UsageComparison(source: "gemini", zone: "UTC")
+        let reply = #"{"id":"reply","model":"demo","timestamp":"2026-03-08T23:59:59Z","tokens":{"input":10,"cached":7,"output":4,"total":14}}"#
+        func session(_ id: String, _ rows: String) -> Data {
+            Data(#"{"sessionId":"\#(id)","messages":[\#(rows)]}"#.utf8)
+        }
+        try session("sample", reply).write(to: chats.appendingPathComponent("first.json"))
+        let copy = chats.appendingPathComponent("other.json")
+        let next = reply.replacingOccurrences(of: "08T23:59:59", with: "09T00:00:00")
+        let cases = [
+            ("sample", reply, 0),
+            ("sample", next, 3),
+            ("sample", reply.replacingOccurrences(of: "10,", with: "9,").replacingOccurrences(of: ":14", with: ":13"), 3),
+            ("sample", reply + "," + next.replacingOccurrences(of: "reply", with: "later"), 0),
+            ("independent", reply, 1),
+            ("independent", reply.replacingOccurrences(of: ",\"total\":14", with: ""), 3)
+        ]
+        for (id, row, expected) in cases {
+            try session(id, row).write(to: copy)
+            let result = try await command.compare(table("2026-03-08,3,7,4,14"), config: cfg)
+            XCTAssertEqual(Int(result.status), expected, result.report)
+            XCTAssertEqual(result.report.contains("logs-minus-provider"), expected != 3)
+        }
+    }
+}

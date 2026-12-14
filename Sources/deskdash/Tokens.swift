@@ -351,7 +351,16 @@ actor TokenScanner {
     private var archiveInsertions: [Int]?  // rollback only the new IDs if decompression fails
     private var seen = Set<Int>()  // counted already: Claude replies, Codex responses and Muse calls, by id, hashed
     private var recent: [Int: Reply] = [:]  // the last day's Claude replies, whose later lines may say more
-    private var sessions: [String: [Int: TokenCount]] = [:]  // each Gemini session's count by day, as last read
+    private struct GeminiReading: Equatable {
+        let day: Int
+        let tokens: TokenCount
+    }
+    // Keep only hashed session/message identities and measurements, never prompts.
+    private var sessions: [String: [Int: GeminiReading]] = [:]
+    private var geminiDirty = false
+    private var geminiConflicts = Set<String>()
+    private var lastGeminiConflictDay = Int.min
+    private var geminiTotal: [Int: TokenCount] = [:]
     private var counted: [Int: DayTokens] = [:]  // what the logs on disk hold, by day
     private var history: [Int: DayTokens]?  // the history file, and what has been added to it since
     private var claudeFloor: [Int: TokenCount] = [:]
@@ -437,6 +446,9 @@ actor TokenScanner {
         if transcripts.contains(where: needsReplay) {
             places.removeAll()
             sessions.removeAll()
+            geminiTotal.removeAll()
+            geminiConflicts.removeAll()
+            lastGeminiConflictDay = Int.min
             recent.removeAll()
             counted.removeAll()
             seen.removeAll()
@@ -490,6 +502,17 @@ actor TokenScanner {
                 bytes += result
             }
         }
+        if thorough && unreadFolders.isEmpty {
+            // A renamed or removed copy must no longer vote against a repaired session.
+            for key in sessions.keys where !present.contains(key) {
+                sessions[key] = nil
+                geminiDirty = true
+            }
+        }
+        if geminiDirty {
+            reconcileGemini(today: today)
+            geminiDirty = false
+        }
         retry = retry.filter { $0.value.modified.seconds >= clock - 86_400 }
         let required = contributions[today] ?? []
         for key in required {
@@ -499,7 +522,9 @@ actor TokenScanner {
             }
         }
         let affected = damaged.values.contains { $0.lastDay >= today - 6 }
-        let complete = unreadFolders.isEmpty && retry.isEmpty && !affected && failed.isDisjoint(with: required)
+        let complete = unreadFolders.isEmpty && retry.isEmpty && !affected
+            && lastGeminiConflictDay < today - 6 && failed.isDisjoint(with: required)
+        failed.formUnion(geminiConflicts)
         failed.formUnion(damaged.keys)
         if thorough {
             walkedAt = clock
@@ -1106,20 +1131,67 @@ actor TokenScanner {
         for message in messages where message.tokens != nil && !(message.model ?? "").isEmpty {
             if let id = message.id, !id.isEmpty { replies[id] = message } else { unnamed.append(message) }
         }
-        var byDay: [Int: TokenCount] = [:]
-        for message in Array(replies.values) + unnamed {
+        var readings = [Int: GeminiReading]()
+        for (index, message) in (Array(replies.values) + unnamed).enumerated() {
             guard let tokens = message.tokens?.count,
                   let time = (message.timestamp ?? session.startTime).flatMap(LocalDay.seconds(iso:))
             else { return -1 }
-            if tokens.total > 0 { byDay[day(of: time), default: TokenCount()] += tokens }
+            var key = Hasher()
+            if let sessionID = session.sessionId, !sessionID.isEmpty, let id = message.id, !id.isEmpty {
+                key.combine("gemini.reply")
+                key.combine(sessionID)
+                key.combine(id)
+            } else {
+                // Without both identifiers, equal amounts do not establish a duplicate.
+                key.combine("gemini.file")
+                key.combine(transcript.key)
+                key.combine(index)
+            }
+            let date = day(of: time)
+            readings[key.finalize()] = GeminiReading(day: date, tokens: tokens)
         }
         // Only a fully validated session can replace the previous sample or advance its cursor.
         places[transcript.key] = Place(path: transcript.path, agent: .gemini, modified: transcript.modified,
                                        offset: transcript.size)
-        for (day, tokens) in sessions[transcript.key] ?? [:] { counted[day, default: DayTokens()][.gemini] -= tokens }
-        for (day, tokens) in byDay { counted[day, default: DayTokens()][.gemini] += tokens }
-        sessions[transcript.key] = byDay
+        sessions[transcript.key] = readings
+        geminiDirty = true
         return data.count
+    }
+
+    /// Reconcile once per changed batch. Never add a second copy to retained
+    /// history, even temporarily. A conflicting pair has no authoritative winner.
+    private func reconcileGemini(today: Int) {
+        var unique = [Int: GeminiReading]()
+        var conflicts = Set<Int>()
+        geminiConflicts.removeAll()
+        lastGeminiConflictDay = Int.min
+        for day in contributions.keys {
+            contributions[day] = contributions[day]?.filter { places[$0]?.agent != .gemini }
+        }
+        for (path, readings) in sessions {
+            for (id, reading) in readings {
+                if reading.day == today { contributions[today, default: []].insert(path) }
+                if let prior = unique[id] {
+                    if prior != reading {
+                        conflicts.insert(id)
+                        lastGeminiConflictDay = max(lastGeminiConflictDay, prior.day, reading.day)
+                    }
+                } else {
+                    unique[id] = reading
+                }
+            }
+        }
+        if !conflicts.isEmpty {
+            for (path, readings) in sessions where !conflicts.isDisjoint(with: readings.keys) {
+                geminiConflicts.insert(path)
+            }
+        }
+        for day in geminiTotal.keys { counted[day]?[.gemini] = TokenCount() }
+        geminiTotal.removeAll()
+        for (id, reading) in unique where !conflicts.contains(id) && reading.tokens.total > 0 {
+            geminiTotal[reading.day, default: TokenCount()] += reading.tokens
+        }
+        for (day, value) in geminiTotal { counted[day, default: DayTokens()][.gemini] = value }
     }
 
     private struct GeminiSession: Decodable {
@@ -1143,6 +1215,7 @@ actor TokenScanner {
                 let input = input ?? 0, cached = cached ?? 0, output = output ?? 0
                 let thoughts = thoughts ?? 0, tool = tool ?? 0
                 guard [input, cached, output, thoughts, tool].allSatisfy({ (0...Int.max / 5).contains($0) }) else { return nil }
+                guard cached == 0 || total != nil else { return nil }
                 let base = input + output + thoughts + tool
                 // Both formats occur. A conflicting total cannot establish cache inclusion.
                 if let total, total != base && total != base + cached { return nil }
@@ -1151,6 +1224,7 @@ actor TokenScanner {
                 return TokenCount(input: input - included + tool, cached: cached, output: output + thoughts)
             }
         }
+        let sessionId: String?
         let startTime: String?
         let messages: [Message]?
     }
