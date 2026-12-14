@@ -143,6 +143,9 @@ discards unsaved changes. A deliberately removed configuration is treated as a n
 on the next launch. To keep publishing off across launches, save `share.publish` as `false`.
 
 A Mac can relay older clients’ reports from the custom folder into iCloud, keeping the original report time.
+When the feeder detects a sharing change, it cancels the previous relay. The relay checks for cancellation
+after reading each folder and before writing each report. A write that already started may finish.
+Turning off publication does not erase earlier reports or clear copies cached on other devices.
 
 The iPhone, iPad and Mac also share layout settings in `settings/phone.json`.
 The hidden list contains the IDs of hidden Macs. Each visibility edit also records a revision keyed by a

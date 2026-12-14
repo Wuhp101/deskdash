@@ -147,6 +147,33 @@ final class PhoneFolderTests: XCTestCase {
         }
     }
 
+    @MainActor func testCancelledRelayDoesNotPublishAfterCloudWait() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        for cancelAt in ["source", "target", "neither"] {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let source = root.appendingPathComponent("source", isDirectory: true)
+            let target = root.appendingPathComponent("target", isDirectory: true)
+            for dir in [source, target] {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let mac = RemoteStatus(id: "desk", name: "Example", written: dir == source ? now : now - 300)
+                try mac.encodedReport(delivery: .direct).write(to: dir.appendingPathComponent("desk.json"))
+            }
+            let copied = await Task.detached {
+                RemoteFolder.relay(from: source, to: target, ownID: "local", now: now) { url, _ in
+                    if url.deletingLastPathComponent().lastPathComponent == cancelAt {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                    return .current
+                }
+            }.value
+            let allowed = cancelAt == "neither"
+            XCTAssertEqual(copied, allowed ? ["desk"] : [])
+            let scan = RemoteFolder.scan(target, ownID: nil, download: false, now: now)
+            XCTAssertEqual(scan.macs.first?.written, allowed ? now : now - 300)
+            XCTAssertEqual(scan.macs.first?.phoneDelivery, allowed ? .relayed : .direct)
+        }
+    }
+
     func testPendingVersionsDoNotRefreshOrOverwriteReports() throws {
         let fm = FileManager.default
         let now = Date(timeIntervalSince1970: 1_800_000_000)

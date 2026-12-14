@@ -520,6 +520,7 @@ enum RemoteFolder {
         scan.listed = true
         var byID: [String: RemoteStatus] = [:]
         for name in names.sorted() {
+            if Task.isCancelled { return Scan() }
             switch entry(name) {
             case nil:
                 continue
@@ -803,10 +804,11 @@ enum RemoteFolder {
     @discardableResult
     static func relay(from source: URL, to phone: URL, ownID: String, now: Date? = nil,
                       status: DownloadStatus = { _, values in values?.ubiquitousItemDownloadingStatus }) -> [String] {
+        guard !Task.isCancelled else { return [] }
         let there = scan(source, ownID: ownID, download: true, now: now, status: status)
-        guard there.listed, !there.macs.isEmpty else { return [] }
+        guard !Task.isCancelled, there.listed, !there.macs.isEmpty else { return [] }
         let here = scan(phone, ownID: ownID, download: true, now: now, status: status)
-        guard here.listed else { return [] }
+        guard !Task.isCancelled, here.listed else { return [] }
         let written = Dictionary(here.macs.map { ($0.id, $0.written) }, uniquingKeysWith: { max($0, $1) })
         let unsure = Set(here.downloading).union(here.problems.keys)
         var copied: [String] = []
@@ -817,6 +819,8 @@ enum RemoteFolder {
                   let data = try? mac.encodedReport(delivery: .relayed) else { continue }
             let url = phone.appendingPathComponent(name)
             do {
+                // Permission or the source folder can change while waiting on iCloud.
+                guard !Task.isCancelled else { break }
                 try publishReport(data, to: url)
                 copied.append(mac.id)
             } catch {

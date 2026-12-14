@@ -178,6 +178,7 @@ final class SharePublisher {
     var every: TimeInterval { PublicationSchedule.interval(slow: slow, config: dash.config) }
 
     func configurationChanged(from old: Config) {
+        if old.share != dash.config.share { relayTask?.cancel() }
         if PublicationSchedule.needsRefresh(from: old, to: dash.config) { resume() }
     }
     /// Whether there is somewhere to write: `share.folder`, or the iPhone app's folder (a directory listing: not every second).
@@ -204,18 +205,22 @@ final class SharePublisher {
     }
 
     private var relaySchedule = RelaySchedule()
+    private var relayTask: Task<Void, Never>?
 
     func relayTick(_ now: Date = Date()) {
         let share = dash.config.share
         guard share.publish, !share.folder.isEmpty, relaySchedule.begin(at: now) else { return }
         let source = URL(fileURLWithPath: RemoteFolder.expand(share.folder), isDirectory: true)
         let own = MachineID.current(create: keepsID)
+        let work = Task.detached(priority: .utility) {
+            guard !Task.isCancelled, let phone = RemoteFolder.phoneFolder,
+                  source.standardizedFileURL != phone.standardizedFileURL else { return }
+            RemoteFolder.relay(from: source, to: phone, ownID: own)
+        }
+        relayTask = work
         Task { [weak self] in
-            await Task.detached(priority: .utility) {
-                guard let phone = RemoteFolder.phoneFolder,
-                      source.standardizedFileURL != phone.standardizedFileURL else { return }
-                RemoteFolder.relay(from: source, to: phone, ownID: own)
-            }.value
+            await work.value
+            self?.relayTask = nil
             self?.relaySchedule.finish()
         }
     }
