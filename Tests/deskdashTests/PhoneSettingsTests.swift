@@ -8,6 +8,71 @@ import XCTest
 // two changes wins. Every value here is made up.
 
 final class PhoneSettingsTests: XCTestCase {
+    func testSharedFileBoundaries() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        for count in [0, 1, RemoteFolder.maxBytes, RemoteFolder.maxBytes + 1] {
+            let url = root.appendingPathComponent("sample-\(count).json")
+            let data = Data(repeating: 65, count: count)
+            try data.write(to: url)
+            if count <= RemoteFolder.maxBytes {
+                XCTAssertEqual(try RemoteFolder.contents(url), data)
+            } else {
+                XCTAssertThrowsError(try RemoteFolder.contents(url))
+            }
+        }
+        let link = root.appendingPathComponent("linked.json")
+        try fm.createSymbolicLink(at: link, withDestinationURL: root.appendingPathComponent("sample-1.json"))
+        XCTAssertThrowsError(try RemoteFolder.contents(link))
+        XCTAssertThrowsError(try RemoteFolder.contents(root))
+    }
+
+    func testOversizedPublicationPreservesPreviousSample() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let original = PhoneSettings()
+        try original.write(to: root)
+        var next = original
+        next.changed = Date(timeIntervalSince1970: 1800000000)
+        next.changedBy = String(repeating: "x", count: RemoteFolder.maxBytes)
+        XCTAssertThrowsError(try next.write(to: root))
+        XCTAssertEqual(PhoneSettings.read(from: root), original)
+        let report = RemoteStatus(id: "sample", name: next.changedBy, written: next.changed)
+        for route in [RemoteStatus.PhoneDelivery.direct, .relayed] {
+            XCTAssertThrowsError(try report.encodedReport(delivery: route))
+        }
+    }
+
+    func testNoSettingsOrReceiptsThroughLinks() throws {
+        let fm = FileManager.default
+        for linkDirectory in [true, false] {
+            let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let other = root.appendingPathComponent("other")
+            let shared = root.appendingPathComponent("shared")
+            try fm.createDirectory(at: shared, withIntermediateDirectories: true)
+            let settings = PhoneSettings()
+            try settings.write(to: other)
+            let receipt = PhoneSeen(read: Date(timeIntervalSince1970: 1800000000), macs: 2)
+            try receipt.write(to: other)
+            let dir = PhoneSettings.url(in: shared).deletingLastPathComponent()
+            if linkDirectory {
+                try fm.createSymbolicLink(at: dir, withDestinationURL: PhoneSettings.url(in: other).deletingLastPathComponent())
+            } else {
+                try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                for file in [PhoneSettings.url(in: shared), PhoneSeen.url(in: shared)] {
+                    try fm.createSymbolicLink(at: file, withDestinationURL: PhoneSettings.url(in: other)
+                        .deletingLastPathComponent().appendingPathComponent(file.lastPathComponent))
+                }
+            }
+            XCTAssertNil(PhoneSettings.read(from: shared))
+            XCTAssertNil(PhoneSeen.read(from: shared))
+            XCTAssertThrowsError(try settings.write(to: shared))
+            XCTAssertThrowsError(try receipt.write(to: shared))
+            XCTAssertEqual(PhoneSeen.read(from: other), receipt)
+            XCTAssertEqual(PhoneSettings.read(from: other), settings)
+        }
+    }
+
     func testShownPages() {
         let cases: [(order: [String], off: [String], shown: [String], line: UInt)] = [
             (PhoneSettings.allPages, [], ["overview", "agents", "limits", "tokens", "macs"], #line),

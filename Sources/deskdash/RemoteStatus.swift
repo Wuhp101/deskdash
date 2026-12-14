@@ -81,7 +81,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
     func encodedReport(delivery: PhoneDelivery?) throws -> Data {
         var report = sanitized()
         report.phoneDelivery = delivery
-        return try Self.coder().0.encode(report)
+        return try RemoteFolder.checkedPayload(Self.coder().0.encode(report))
     }
 
     /// A build of deskdash, as the build scripts stamp it into the bundle's Info.plist (`DeskdashCommit`,
@@ -375,6 +375,12 @@ enum RemoteFolder {
     /// A status is a few KB; anything much larger is not one.
     static let maxBytes = 256 * 1024
 
+    // Never replace a readable report with one the receiver must reject.
+    static func checkedPayload(_ data: Data) throws -> Data {
+        guard data.count <= maxBytes else { throw POSIXError(.EFBIG) }
+        return data
+    }
+
     enum Entry: Equatable, Sendable {
         /// `<id>.json`: a Mac's status (or a sync's conflict copy of one, "<id> 2.json": the id inside decides).
         case status(String)
@@ -493,6 +499,48 @@ enum RemoteFolder {
         return "could not be read: \(e.localizedDescription) (\(e.domain) \(e.code)\(errno))"
     }
 
+    // Reject links before coordination (which can resolve them), then check the opened
+    // descriptor again. A cloud provider can replace or grow a file after enumeration.
+    static func validateFile(_ url: URL) throws {
+        var info = stat()
+        guard lstat(url.deletingLastPathComponent().path, &info) == 0 else { throw fileError(errno) }
+        guard info.st_mode & S_IFMT == S_IFDIR else { throw CocoaError(.fileReadInvalidFileName) }
+        if lstat(url.path, &info) != 0 {
+            if errno == ENOENT { return }
+            throw fileError(errno)
+        }
+        try validateRegular(info)
+    }
+
+    private static func fileError(_ code: Int32) -> Error {
+        if code == ENOENT { return CocoaError(.fileReadNoSuchFile) }
+        return NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+    }
+
+    private static func validateRegular(_ info: stat) throws {
+        guard info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadInvalidFileName) }
+        guard info.st_size <= maxBytes else { throw CocoaError(.fileReadTooLarge) }
+    }
+
+    static func boundedData(_ url: URL) throws -> Data {
+        let dir = open(url.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard dir >= 0 else { throw fileError(errno) }
+        defer { close(dir) }
+        let fd = openat(dir, url.lastPathComponent, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw fileError(errno) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0 else { throw fileError(errno) }
+        try validateRegular(info)
+        var data = Data()
+        while let part = try handle.read(upToCount: maxBytes + 1 - data.count), !part.isEmpty {
+            data.append(part)
+            guard data.count <= maxBytes else { throw CocoaError(.fileReadTooLarge) }
+        }
+        return data
+    }
+
     /// A status file's bytes. The other Macs' files are ones a sync keeps replacing, once a minute each, and a login
     /// job that runs in the background read them only now and then (a shell, and the same program opened as an app,
     /// read them every time): so the read is made the way a synced file is meant to be read. This thread may fetch a
@@ -502,22 +550,23 @@ enum RemoteFolder {
     static func contents(_ url: URL, wait: TimeInterval = 20) throws -> Data {
         let first: Error
         do {
-            return try materializing { try Data(contentsOf: url) }
+            return try materializing { try boundedData(url) }
         } catch {
             first = error
         }
+        try validateFile(url)
         final class Box: @unchecked Sendable {
+            let coordinator = NSFileCoordinator(filePresenter: nil)
             var data: Data?
             var error: Error?
         }
         let box = Box()
         let done = DispatchSemaphore(value: 0)
-        let coordinator = NSFileCoordinator(filePresenter: nil)
         DispatchQueue.global(qos: .utility).async {
             var coordination: NSError?
-            coordinator.coordinate(readingItemAt: url, options: [], error: &coordination) { at in
+            box.coordinator.coordinate(readingItemAt: url, options: [], error: &coordination) { at in
                 do {
-                    box.data = try materializing { try Data(contentsOf: at) }
+                    box.data = try materializing { try boundedData(at) }
                 } catch {
                     box.error = error
                 }
@@ -526,7 +575,7 @@ enum RemoteFolder {
             done.signal()
         }
         guard done.wait(timeout: .now() + wait) == .success else {
-            coordinator.cancel()
+            box.coordinator.cancel()
             throw first
         }
         if let data = box.data { return data }
@@ -626,11 +675,17 @@ enum RemoteFolder {
     static func shared(_ setting: String) -> String { setting.isEmpty ? phoneFolder?.path ?? "" : setting }
 
     /// Ask iCloud to materialize an evicted folder and its existing status before the next pass.
+    static func publishReport(_ data: Data, to url: URL) throws {
+        try validateFile(url)
+        try data.write(to: url, options: .atomic)
+    }
+
     /// Never create a replacement folder or publish a delayed copy over a newer report.
     static func prepareForRetry(_ url: URL) {
         let folder = url.deletingLastPathComponent()
         DispatchQueue.global(qos: .utility).async {
             let fm = FileManager.default
+            guard (try? validateFile(url)) != nil else { return }
             guard fm.isUbiquitousItem(at: folder) || fm.isUbiquitousItem(at: url) else { return }
             requestDownload(folder, placeholder: nil)
             _ = try? fm.contentsOfDirectory(atPath: folder.path)
@@ -659,7 +714,7 @@ enum RemoteFolder {
                   let data = try? mac.encodedReport(delivery: .relayed) else { continue }
             let url = phone.appendingPathComponent(name)
             do {
-                try data.write(to: url, options: .atomic)
+                try publishReport(data, to: url)
                 copied.append(mac.id)
             } catch {
                 prepareForRetry(url)

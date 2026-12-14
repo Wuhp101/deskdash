@@ -238,7 +238,7 @@ final class SharePublisher {
             let url = folder.appendingPathComponent(RemoteFolder.fileName(status.id))
             do {
                 let direct = folder.standardizedFileURL == phone?.standardizedFileURL
-                try status.encodedReport(delivery: direct ? .direct : nil).write(to: url, options: .atomic)
+                try RemoteFolder.publishReport(status.encodedReport(delivery: direct ? .direct : nil), to: url)
                 wrote = true
             } catch {
                 RemoteFolder.prepareForRetry(url)

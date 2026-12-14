@@ -79,6 +79,32 @@ final class PhoneFolderTests: XCTestCase {
         }
     }
 
+    func testPublishAndRelayRejectLinkedDestinations() throws {
+        let fm = FileManager.default
+        let now = Date(timeIntervalSince1970: 1800000000)
+        let report = RemoteStatus(id: "sample", name: "Sample", written: now)
+        let bytes = try report.encodedReport(delivery: .direct)
+        for linkDirectory in [true, false] {
+            let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let source = root.appendingPathComponent("share")
+            let phone = root.appendingPathComponent("phone")
+            let other = root.appendingPathComponent("other")
+            for dir in [source, other] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+            let file = phone.appendingPathComponent("sample.json")
+            let outside = other.appendingPathComponent("sample.json")
+            try RemoteFolder.publishReport(bytes, to: source.appendingPathComponent("sample.json"))
+            if linkDirectory {
+                try fm.createSymbolicLink(at: phone, withDestinationURL: other)
+            } else {
+                try fm.createDirectory(at: phone, withIntermediateDirectories: true)
+                try fm.createSymbolicLink(at: file, withDestinationURL: outside)
+            }
+            XCTAssertThrowsError(try RemoteFolder.publishReport(bytes, to: file))
+            XCTAssertEqual(RemoteFolder.relay(from: source, to: phone, ownID: "own", now: now), [])
+            XCTAssertFalse(fm.fileExists(atPath: outside.path))
+        }
+    }
+
     func testRelaysOlderMacsIntoTheIPhonesFolder() throws {
         let t = Date(timeIntervalSince1970: 1_800_000_000)
         func status(_ id: String, _ age: TimeInterval) -> RemoteStatus { RemoteStatus(id: id, name: id, written: t - age) }

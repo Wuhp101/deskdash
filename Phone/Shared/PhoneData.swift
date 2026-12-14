@@ -275,7 +275,8 @@ enum PhoneShared {
         time.dateFormat = "HH:mm:ss"
         let who = Bundle.main.bundleURL.pathExtension == "appex" ? "widget" : "app"
         let url = folder.appendingPathComponent(".deskdash-iphone.log")
-        var kept = ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        guard (try? RemoteFolder.validateFile(url)) != nil else { return }
+        var kept = ((try? RemoteFolder.boundedData(url)).flatMap { String(data: $0, encoding: .utf8) } ?? "").split(separator: "\n").map(String.init)
         kept.append("\(time.string(from: Date())) \(who) " + lines.joined(separator: "; "))
         try? (kept.suffix(300).joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
     }

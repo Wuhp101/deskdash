@@ -136,6 +136,7 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         let url = Self.url(in: folder)
         let fm = FileManager.default
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try RemoteFolder.validateFile(url)
         var coordination: NSError?
         var outcome: Result<Self, Error>?
         NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: [], error: &coordination) { at in
@@ -143,14 +144,14 @@ struct PhoneSettings: Codable, Equatable, Sendable {
                 let (encoder, decoder) = Self.coder()
                 let current: Self?
                 do {
-                    let data = try Data(contentsOf: at)
+                    let data = try RemoteFolder.boundedData(at)
                     current = try decoder.decode(Self.self, from: data)
                 } catch CocoaError.fileReadNoSuchFile {
                     current = nil
                 }
                 let merged = Self.newer(self, current) ?? self
                 if current != merged {
-                    try encoder.encode(merged).write(to: at, options: .atomic)
+                    try RemoteFolder.checkedPayload(encoder.encode(merged)).write(to: at, options: .atomic)
                 }
                 return merged
             }
@@ -331,7 +332,8 @@ struct PhoneSeen: Codable, Equatable, Sendable {
     func write(to folder: URL) throws {
         let dir = folder.appendingPathComponent(PhoneSettings.folder, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try PhoneSettings.coder().0.encode(self).write(to: Self.url(in: folder), options: .atomic)
+        try RemoteFolder.validateFile(Self.url(in: folder))
+        try RemoteFolder.checkedPayload(PhoneSettings.coder().0.encode(self)).write(to: Self.url(in: folder), options: .atomic)
     }
 }
 
