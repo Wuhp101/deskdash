@@ -157,8 +157,20 @@ The receipt contains no device identifiers, names, paths or error descriptions. 
 can include app or widget read times, access results, counts and error codes. Older versions could include
 folder names or system error descriptions. The app and widgets can share a local snapshot
 through their app group or shared keychain. An opaque local generation identifies the selected
-folder configuration. Changing that selection invalidates the old snapshot. Widget views omit
-task titles, including when the Mac shares them with the app.
+folder configuration. Changing that selection invalidates the old snapshot. The widget extension can read that snapshot,
+including any shared task titles. It filters hidden devices and builds a separate entry for each
+widget size before handing entries to WidgetKit.
+
+Lock Screen entries contain aggregate counts only. Home Screen and StandBy entries can include
+the names, link identifiers, report times, reporting intervals and selected readings of the Macs
+shown. The large widget can include one meter name, label, value and display parameters, including
+a custom meter when shared. Entries omit task titles, project names, per-tool token counts,
+local model samples, process lists, storage volumes and measurement histories.
+
+A newer report replaces the older one even if fields have been removed. A change in shared data
+categories prompts the app to request a redraw when it reads that change. The system controls
+redraw timing. A disconnected device or a previously rendered widget can still show older data.
+Hiding a Mac filters the display and does not delete its report from the app cache or iCloud.
 
 When the companion is installed, the paired iPhone sends WatchConnectivity a replacement summary
 of the visible Macs’ report times and optional reporting intervals. These reveal activity timing

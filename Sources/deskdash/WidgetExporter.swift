@@ -79,8 +79,8 @@ final class WidgetExporter {
 
     /// Which other Macs there are, which of them are offline, and which have an agent waiting for you: a change here
     /// is worth a prompt redraw (the clock page shows another Mac's waiting agent), their numbers alone are not.
-    nonisolated static func presence(_ feed: WidgetFeed) -> [String] {
-        (feed.remotes ?? []).map { "\($0.id) \($0.offline(at: feed.written)) \(($0.reportedActivity?.waiting ?? 0) > 0)" }
+    nonisolated static func presence(_ feed: WidgetFeed) -> [WidgetReportPresence] {
+        (feed.remotes ?? []).map { WidgetReportPresence($0, at: feed.written, exactWaiting: false) }
     }
 
     private func reload() {

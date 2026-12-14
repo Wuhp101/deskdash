@@ -117,7 +117,7 @@ final class PhoneModel: ObservableObject {
     @Published var review: PhoneAttention?
     private var lastRead = Date.distantPast
     private var lastTurn = Date()
-    private var lastWidgetPresence: [String] = []
+    private var lastWidgetPresence: [WidgetReportPresence] = []
 
     init() {
         settings = PhoneShared.settings
@@ -235,7 +235,7 @@ final class PhoneModel: ObservableObject {
     /// comes or goes, or a session starts or stops waiting, and at most once a minute otherwise.
     private var lastWidgetReload = Date.distantPast
     private func reloadWidgets(_ s: PhoneSnapshot) {
-        let presence = s.shown(at: now).map { "\($0.id) \(s.offline($0, at: now)) \($0.reportedActivity?.waiting ?? 0)" }
+        let presence = s.shown(at: now).map { WidgetReportPresence($0, at: now, exactWaiting: true) }
         if presence != lastWidgetPresence || now < lastWidgetReload || now.timeIntervalSince(lastWidgetReload) > 60 {
             lastWidgetPresence = presence
             lastWidgetReload = now
@@ -523,7 +523,7 @@ struct DisplayView: View {
                             }
                             .scrollBounceBehavior(.basedOnSize)
                         case .mac(let id):
-                            if let mac = snapshot.macs.first(where: { $0.id == id }) {
+                            if let mac = snapshot.shown(at: model.now).first(where: { $0.id == id }) {
                                 MacPage(mac: mac, now: model.now)
                             }
                         }
@@ -981,7 +981,7 @@ struct StandByView: View {
                             TokensPage(snapshot: snapshot, now: model.now, compact: true)
                         }
                     case .mac(let id):
-                        if let mac = snapshot.macs.first(where: { $0.id == id }) {
+                        if let mac = snapshot.shown(at: model.now).first(where: { $0.id == id }) {
                             MacCard(mac: mac, now: model.now, big: true, history: !short).padding(-14)
                         }
                     }

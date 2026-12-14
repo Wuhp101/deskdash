@@ -966,6 +966,81 @@ struct ReportSummary: Equatable, Sendable {
     }
 }
 
+/// A change in the fields being shared should redraw widgets without waiting
+/// for a routine measurement refresh. This comparison stays in memory.
+struct WidgetReportPresence: Equatable {
+    let id: String
+    let name: String
+    let stale: Bool
+    let waiting: Int?
+    let system, battery, usage, sessions, models: Bool
+    let meters: Set<String>
+
+    init(_ mac: RemoteStatus, at now: Date, exactWaiting: Bool) {
+        id = mac.id
+        name = mac.name
+        stale = mac.offline(at: now)
+        waiting = mac.reportedActivity.map { exactWaiting ? $0.waiting : min(1, $0.waiting) }
+        system = mac.system != nil
+        battery = mac.battery != nil
+        usage = mac.tokens != nil
+        sessions = mac.sessions != nil
+        models = mac.models != nil
+        meters = Set(mac.meters?.all.map(\.id) ?? [])
+    }
+}
+
+/// Build the timeline payload before handing an entry to WidgetKit. Accessory
+/// entries have no place for a device identifier, session title or meter.
+enum PhoneWidgetContent: Sendable {
+    enum Surface: Sendable { case accessory, small, medium, large }
+    case accessory(ReportSummary)
+    case home(macs: [RemoteStatus], waiting: Int, meter: Meter?)
+
+    init(visible: [RemoteStatus], at now: Date, surface: Surface) {
+        let summary = ReportSummary(visible, at: now)
+        if surface == .accessory {
+            self = .accessory(summary)
+            return
+        }
+        let waitingOnly = surface == .small && summary.waiting > 0
+        let limit = surface == .large ? 4 : surface == .medium ? 3 : waitingOnly ? 2 : 1
+        let selected = waitingOnly ? visible.filter {
+            !$0.offline(at: now) && ($0.reportedActivity?.waiting ?? 0) > 0
+        } : visible
+        let macs = selected.prefix(limit).map { mac in
+            var row = RemoteStatus(id: mac.id, name: mac.name, written: mac.written, every: mac.every)
+            guard !waitingOnly, !mac.offline(at: now) else { return row }
+            if let a = mac.reportedActivity {
+                row.agents = .init(waiting: a.waiting, working: surface == .small ? a.working : 0)
+            }
+            if let b = mac.battery {
+                row.battery = .init(level: b.level, charging: false, onPower: b.onPower, minutesLeft: nil, lowPower: false)
+            }
+            if let s = mac.system {
+                row.system = .init(cpu: s.cpu, cores: 0, load: 0, temperature: surface == .small ? s.temperature : nil,
+                                   thermal: 0, memoryUsed: s.memory, memoryTotal: s.memoryTotal > 0 ? 1 : 0,
+                                   pressure: s.pressure, swapUsed: 0, volumes: [], cpuHistory: [],
+                                   memoryHistory: [], temperatureHistory: [], top: [])
+            }
+            return row
+        }
+        var meter: Meter?
+        if surface == .large && summary.waiting == 0 {
+            meter = RemoteStatus.merge([], visible, now: now).min {
+                $0.reading(at: now).tightness < $1.reading(at: now).tightness
+            }
+            meter?.id = "widget"
+            meter?.planBelowAlert = nil
+            meter?.source = nil
+            meter?.reportedBy = nil
+            meter?.plan = nil
+            meter?.group = nil
+        }
+        self = .home(macs: macs, waiting: summary.waiting, meter: meter)
+    }
+}
+
 /// The tokens of every Mac together (`PhoneSnapshot.tokens`).
 struct TokenTotals: Equatable {
     struct Mac: Equatable {

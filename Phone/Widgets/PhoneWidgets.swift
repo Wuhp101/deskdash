@@ -7,24 +7,36 @@ import WidgetKit
 
 struct MacsEntry: TimelineEntry {
     let date: Date
-    let snapshot: PhoneSnapshot?
+    let content: PhoneWidgetContent?
+
+    init(date: Date, snapshot: PhoneSnapshot?, family: WidgetFamily) {
+        self.date = date
+        let surface: PhoneWidgetContent.Surface = switch family {
+        case .systemSmall: .small
+        case .systemMedium: .medium
+        case .systemLarge: .large
+        default: .accessory
+        }
+        content = snapshot.map { PhoneWidgetContent(visible: $0.shown(at: date), at: date, surface: surface) }
+    }
 }
 
 struct MacsProvider: TimelineProvider {
-    func placeholder(in context: Context) -> MacsEntry { MacsEntry(date: Date(), snapshot: .demo(Date())) }
+    func placeholder(in context: Context) -> MacsEntry { MacsEntry(date: Date(), snapshot: .demo(Date()), family: context.family) }
 
     func getSnapshot(in context: Context, completion: @escaping (MacsEntry) -> Void) {
-        if context.isPreview { return completion(MacsEntry(date: Date(), snapshot: .demo(Date()))) }
-        completion(MacsEntry(date: Date(), snapshot: PhoneShared.current(reader: nil)))
+        if context.isPreview { return completion(MacsEntry(date: Date(), snapshot: .demo(Date()), family: context.family)) }
+        completion(MacsEntry(date: Date(), snapshot: PhoneShared.current(reader: nil), family: context.family))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MacsEntry>) -> Void) {
+        let family = context.family
         Task.detached(priority: .utility) {
             let reader = await PhoneShared.reader
-            let now = Date()
             let snapshot = PhoneShared.current(reader: reader)
+            let now = Date()
             let dates = RemoteStatus.phoneTimeline(snapshot?.shown(at: now) ?? [], from: now)
-            let entries = dates.map { MacsEntry(date: $0, snapshot: snapshot) }
+            let entries = dates.map { MacsEntry(date: $0, snapshot: snapshot, family: family) }
             completion(Timeline(entries: entries, policy: .after(now + 15 * 60)))
         }
     }
@@ -39,17 +51,15 @@ struct MacsWidgetView: View {
     var body: some View {
         let family = size ?? widgetFamily
         Group {
-            if let snapshot = entry.snapshot {
-                switch family {
-                case .accessoryCircular: Circular(summary: ReportSummary(snapshot.shown(at: entry.date), at: entry.date))
-                case .accessoryRectangular: Rectangular(summary: ReportSummary(snapshot.shown(at: entry.date), at: entry.date))
-                case .accessoryInline: Inline(summary: ReportSummary(snapshot.shown(at: entry.date), at: entry.date))
-                case .systemSmall: Small(snapshot: snapshot, now: entry.date)
-                case .systemMedium: Medium(snapshot: snapshot, now: entry.date)
-                default: Large(snapshot: snapshot, now: entry.date)
-                }
-            } else {
-                Empty(family: family)
+            switch (family, entry.content) {
+            case (.accessoryCircular, .accessory(let summary)): Circular(summary: summary)
+            case (.accessoryRectangular, .accessory(let summary)): Rectangular(summary: summary)
+            case (.accessoryInline, .accessory(let summary)): Inline(summary: summary)
+            case (.systemSmall, .home(let macs, let waiting, _)): Small(macs: macs, waiting: waiting, now: entry.date)
+            case (.systemMedium, .home(let macs, _, _)): Medium(macs: macs, now: entry.date)
+            case (.systemLarge, .home(let macs, let waiting, let meter)):
+                Large(macs: macs, waiting: waiting, meter: meter, now: entry.date)
+            default: Empty(family: family)
             }
         }
         .fontDesign(.rounded)
@@ -59,10 +69,14 @@ struct MacsWidgetView: View {
     }
 
     private func destination(_ family: WidgetFamily) -> URL? {
-        guard let s = entry.snapshot else { return nil }
-        if s.waiting(at: entry.date) > 0 { return PhoneRoute.agents.url }
-        if family == .systemSmall, let mac = s.shown(at: entry.date).first { return PhoneRoute.device(mac.id).url }
-        return PhoneRoute.overview.url
+        switch entry.content {
+        case .accessory(let summary): return summary.waiting > 0 ? PhoneRoute.agents.url : PhoneRoute.overview.url
+        case .home(let macs, let waiting, _):
+            if waiting > 0 { return PhoneRoute.agents.url }
+            if family == .systemSmall, let mac = macs.first { return PhoneRoute.device(mac.id).url }
+            return PhoneRoute.overview.url
+        case nil: return nil
+        }
     }
 }
 
@@ -86,18 +100,17 @@ private struct Empty: View {
 
 /// Small (and StandBy): the Mac that matters most, or how many sessions wait across all of them.
 private struct Small: View {
-    let snapshot: PhoneSnapshot
+    let macs: [RemoteStatus]
+    let waiting: Int
     let now: Date
 
     var body: some View {
-        let macs = snapshot.shown(at: now)
-        let waiting = snapshot.waiting(at: now)
         VStack(alignment: .leading, spacing: 4) {
             if waiting > 0 {
                 Text("\(waiting)").font(.dash(54, .heavy)).foregroundStyle(Tint.waiting)
                 Text(Words.t("need you")).font(.dash(15, .heavy)).foregroundStyle(Tint.waiting)
                 Spacer(minLength: 0)
-                ForEach(macs.filter { !$0.offline(at: now) && ($0.reportedActivity?.waiting ?? 0) > 0 }.prefix(2), id: \.id) { mac in
+                ForEach(macs, id: \.id) { mac in
                     MacTitle(mac: mac, now: now, size: 13)
                 }
             } else if let mac = macs.first {
@@ -112,11 +125,10 @@ private struct Small: View {
 
 /// Medium: up to three Macs side by side.
 private struct Medium: View {
-    let snapshot: PhoneSnapshot
+    let macs: [RemoteStatus]
     let now: Date
 
     var body: some View {
-        let macs = Array(snapshot.shown(at: now).prefix(3))
         HStack(spacing: 8) {
             ForEach(macs, id: \.id) { mac in Link(destination: PhoneRoute.device(mac.id).url) { Column(mac: mac, now: now) }.buttonStyle(.plain) }
             if macs.isEmpty {
@@ -171,12 +183,12 @@ private struct Column: View {
 
 /// Large: the Macs, then the sessions waiting, then the tightest plan limit.
 private struct Large: View {
-    let snapshot: PhoneSnapshot
+    let macs: [RemoteStatus]
+    let waiting: Int
+    let meter: Meter?
     let now: Date
 
     var body: some View {
-        let macs = Array(snapshot.shown(at: now).prefix(4))
-        let waiting = snapshot.waiting(at: now)
         VStack(alignment: .leading, spacing: 8) {
             if macs.isEmpty {
                 Text(Words.t("No visible reports")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
@@ -196,7 +208,7 @@ private struct Large: View {
                 Label(Words.t("All Macs · %d waiting", waiting), systemImage: "hand.raised.fill")
                     .font(.dash(15, .heavy)).foregroundStyle(Tint.waiting)
                     .lineLimit(1).minimumScaleFactor(0.7)
-            } else if let meter = snapshot.meters(at: now).min(by: { $0.reading(at: now).tightness < $1.reading(at: now).tightness }) {
+            } else if let meter {
                 MeterBar(meter: meter, now: now, size: 13)
             }
         }
@@ -285,19 +297,18 @@ struct WidgetGallery: View {
     let now: Date
 
     var body: some View {
-        let entry = MacsEntry(date: now, snapshot: snapshot)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top, spacing: 18) {
-                    frame(entry, .systemSmall, 170, 170)
+                    frame(.systemSmall, 170, 170)
                     VStack(alignment: .leading, spacing: 12) {
-                        frame(entry, .accessoryCircular, 76, 76, lock: true)
-                        frame(entry, .accessoryRectangular, 172, 76, lock: true)
+                        frame(.accessoryCircular, 76, 76, lock: true)
+                        frame(.accessoryRectangular, 172, 76, lock: true)
                     }
                 }
-                frame(entry, .accessoryInline, 300, 24, lock: true)
-                frame(entry, .systemMedium, 364, 170)
-                frame(entry, .systemLarge, 364, 382)
+                frame(.accessoryInline, 300, 24, lock: true)
+                frame(.systemMedium, 364, 170)
+                frame(.systemLarge, 364, 382)
             }
             .padding(20)
         }
@@ -305,8 +316,8 @@ struct WidgetGallery: View {
                                    startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
 
-    private func frame(_ entry: MacsEntry, _ family: WidgetFamily, _ w: CGFloat, _ h: CGFloat, lock: Bool = false) -> some View {
-        MacsWidgetView(entry: entry, size: family)
+    private func frame(_ family: WidgetFamily, _ w: CGFloat, _ h: CGFloat, lock: Bool = false) -> some View {
+        MacsWidgetView(entry: MacsEntry(date: now, snapshot: snapshot, family: family), size: family)
             .foregroundStyle(lock ? Color.white : Tint.text)
             .padding(lock ? 0 : 14)
             .frame(width: w, height: h)

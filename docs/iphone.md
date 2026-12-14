@@ -187,10 +187,12 @@ for a small widget without waits, or the overview. Each new widget link starts i
 Return goes to the dashboard, without retracing older widget taps. Invalid or ambiguous links
 leave the current inspection unchanged.
 
-Lock Screen accessories receive aggregate counts only. They omit device names, task titles,
+Lock Screen timeline entries contain aggregate counts only. They omit device names, task titles,
 usage and plan details. The rectangular view omits zero waiting when activity counts are missing.
 Home Screen and StandBy widgets can show device names and are marked privacy sensitive.
-Task names are omitted from iPhone widgets even when the app can show them.
+Each Home Screen entry keeps only the rows for its size, plus the total waiting count.
+The large widget can show one meter when no waiting session is reported. Task names stay
+out of the timeline even when the app can show them. See [privacy details](privacy.md#other-macs-the-shared-folder).
 The timeline includes freshness transitions and fallback entries for 30 minutes. These
 re-evaluate the same snapshot without claiming a new sync. iOS decides when a widget redraws: usually every 15 to 30 minutes, sooner after the app has been open. The app asks
 iOS for background time to reread the folder, which iOS gives when it sees fit. For figures by the second, open the

@@ -987,3 +987,92 @@ extension ReportSummaryTests {
         }
     }
 }
+
+final class PhoneWidgetPrivacyTests: XCTestCase {
+    private func sample() -> RemoteStatus {
+        var limit = window("example-account", 98, updated: -1, plan: "example-plan")
+        limit.source = "example-file"
+        var m = mac("example-device", "Sample Mac", meters: [limit])
+        m.sessions = [.init(kind: "codex", name: "private title", project: "private project",
+                            state: "working", since: now - 20)]
+        m.tokens = .init(today: 50, week: 75, byAgent: [:], weekByAgent: [:])
+        m.battery = .init(level: 0.5, charging: false, onPower: false, minutesLeft: 42, lowPower: true)
+        m.system = .init(cpu: 0.2, cores: 12, load: 3, temperature: 60, thermal: 1, memoryUsed: 4,
+                         memoryTotal: 8, pressure: 1, swapUsed: 2, download: 300, upload: 17,
+                         volumes: [.init(name: "private volume", isInternal: true, total: 200, free: 80)],
+                         cpuHistory: [0.2], memoryHistory: [0.5], temperatureHistory: [60], top: [])
+        m.build = .init(commit: "example", date: now)
+        return m
+    }
+
+    func testLimitedTimelinePayloads() throws {
+        let first = sample()
+        let fleet = [first, mac("b"), mac("c"), mac("d"), mac("e")]
+        let sizes: [(PhoneWidgetContent.Surface, Int)] = [(.accessory, 0), (.small, 1), (.medium, 3), (.large, 4)]
+        for (surface, count) in sizes {
+            switch PhoneWidgetContent(visible: fleet, at: now, surface: surface) {
+            case .accessory(let summary):
+                XCTAssertEqual(count, 0)
+                XCTAssertEqual(summary.recent, 5)
+                XCTAssertEqual(summary.reportingActivity, 1)
+                XCTAssertEqual(summary.activityCoverage, .partial)
+            case .home(let rows, let waiting, let meter):
+                XCTAssertEqual(rows.count, count)
+                XCTAssertEqual(waiting, 0)
+                let row = try XCTUnwrap(rows.first)
+                XCTAssertNil(row.sessions)
+                XCTAssertNil(row.tokens)
+                XCTAssertNil(row.build)
+                XCTAssertNil(row.meters)
+                XCTAssertNil(row.battery?.minutesLeft)
+                XCTAssertEqual(row.system?.reportedMemory, 0.5)
+                XCTAssertEqual(row.system?.volumes.count, 0)
+                XCTAssertNil(row.system?.download)
+                XCTAssertEqual(row.system?.cpuHistory.count, 0)
+                XCTAssertEqual(row.agents?.working, surface == .small ? 1 : 0)
+                XCTAssertEqual(meter?.value, surface == .large ? 98 : nil)
+                XCTAssertNil(meter?.source)
+                XCTAssertNil(meter?.reportedBy)
+                XCTAssertNil(meter?.plan)
+                XCTAssertNotEqual(meter?.id, "example-account")
+            }
+        }
+        let waiting = (0..<5).map { i in
+            var m = first
+            m.id = "device-\(i)"
+            m.agents = .init(waiting: 1)
+            return m
+        }
+        for (surface, count) in sizes {
+            switch PhoneWidgetContent(visible: waiting, at: now, surface: surface) {
+            case .accessory(let summary): XCTAssertEqual(summary.waiting, 5)
+            case .home(let rows, let total, let meter):
+                XCTAssertNil(meter)
+                XCTAssertEqual(total, 5)
+                XCTAssertEqual(rows.count, surface == .small ? 2 : count)
+                if surface == .small { XCTAssertNil(rows.first?.system) }
+            }
+        }
+    }
+
+    func testWithdrawnFieldsTriggerRefreshAndStayRemoved() throws {
+        let scope = PhoneReportScope(generation: Data([1]), demo: false)
+        let original = sample()
+        let removals: [(inout RemoteStatus) -> Void] = [
+            { $0.sessions = nil }, { $0.tokens = nil }, { $0.meters = nil },
+            { $0.battery = nil }, { $0.system = nil }, { $0.name = "Renamed" }
+        ]
+        for remove in removals {
+            var next = original
+            next.written = now + 1
+            remove(&next)
+            for exact in [true, false] {
+                XCTAssertNotEqual(WidgetReportPresence(original, at: now, exactWaiting: exact),
+                                  WidgetReportPresence(next, at: now, exactWaiting: exact))
+            }
+            let updated = scope.reports([next], cached: [original], from: scope, at: now + 1)
+            XCTAssertEqual(updated, [next])
+            XCTAssertEqual(scope.reports([original], cached: updated, from: scope, at: now + 2), [next])
+        }
+    }
+}

@@ -44,7 +44,7 @@ struct PortraitHeading: View {
         case .agents: Words.t("Agents")
         case .tokens: Words.t("Tokens")
         case .limits: Words.t("Plan limits")
-        case .mac(let id): model.snapshot?.macs.first { $0.id == id }?.name ?? Words.t("System")
+        case .mac(let id): model.snapshot?.shown(at: model.now).first { $0.id == id }?.name ?? Words.t("System")
         }
     }
 
@@ -54,7 +54,7 @@ struct PortraitHeading: View {
         let online = snapshot.map { data in data.shown(at: now).filter { !data.offline($0, at: now) }.count } ?? 0
         let waiting: Int = {
             if case .mac(let id) = page {
-                guard let mac = snapshot?.macs.first(where: { $0.id == id }), !mac.offline(at: now) else { return 0 }
+                guard let mac = snapshot?.shown(at: now).first(where: { $0.id == id }), !mac.offline(at: now) else { return 0 }
                 return mac.reportedActivity?.waiting ?? 0
             }
             return snapshot?.waiting(at: now) ?? 0
