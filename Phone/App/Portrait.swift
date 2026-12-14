@@ -144,6 +144,13 @@ struct PortraitMacs: View {
 }
 
 private struct PortraitDevice: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var stacked: Bool { typeSize >= .xxLarge }
+
+    private func reading(_ size: CGFloat, _ style: Font.TextStyle, _ weight: Font.Weight = .bold) -> Font {
+        typeSize > .large ? .system(style, design: .rounded, weight: weight) : .dash(size, weight)
+    }
+
     let mac: RemoteStatus
     let now: Date
     let offline: Bool
@@ -154,13 +161,17 @@ private struct PortraitDevice: View {
         let waiting = mac.reportedActivity?.waiting ?? 0
         let working = mac.reportedActivity?.working ?? 0
         VStack(alignment: .leading, spacing: roomy ? 19 : 13) {
-            HStack(spacing: 11) {
+            let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                 : AnyLayout(HStackLayout(spacing: 11))
+            header {
                 ReportMark(mac, at: now).icon(24).foregroundStyle(tone)
                     .frame(width: 40, height: 40).background(tone.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(mac.name).font(.dash(19)).foregroundStyle(offline ? Ink.muted : Tint.text)
-                        .lineLimit(2).minimumScaleFactor(0.82)
-                    HStack(spacing: 7) {
+                    Text(mac.name).font(reading(19, .title3)).foregroundStyle(offline ? Ink.muted : Tint.text)
+                        .lineLimit(stacked ? nil : 2).minimumScaleFactor(0.82)
+                    let details = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+                                                              : AnyLayout(HStackLayout(spacing: 7))
+                    details {
                         Text(SettingsView.ago(mac.written, now: now))
                         if !offline {
                             if let battery = mac.battery {
@@ -173,12 +184,12 @@ private struct PortraitDevice: View {
                             }
                         }
                     }
-                    .font(.dash(12, .medium)).foregroundStyle(Ink.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(reading(12, .footnote, .medium)).foregroundStyle(Ink.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                Spacer(minLength: 0)
+                if !stacked { Spacer(minLength: 0) }
                 if offline {
                     Text(Say.stale(mac, at: now)).foregroundStyle(Ink.muted)
-                } else {
+                } else if working > 0 || waiting > 0 {
                     HStack(spacing: 7) {
                         if working > 0 {
                             Label("\(working)", systemImage: "gearshape.2.fill").foregroundStyle(Ink.sky)
@@ -193,14 +204,16 @@ private struct PortraitDevice: View {
                     }
                 }
             }
-            .font(.dash(14, .bold))
+            .font(reading(14, .subheadline))
             if !offline, let system = mac.system {
-                HStack(alignment: .bottom, spacing: 16) {
+                let metrics = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+                                      : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))
+                metrics {
                     metric(Words.t("CPU"), system.cpu, tone: ReportSignal.load(system.cpu).tint)
                     metric(Words.t("Memory"), system.reportedMemory, tone: system.memorySignal.tint)
                     if system.cpuHistory.compactMap({ $0 }).count > 1 {
                         VStack(alignment: .trailing, spacing: 4) {
-                            Text(Words.t("CPU, 10 MIN")).font(.dash(11, .semibold)).foregroundStyle(Ink.muted)
+                            Text(Words.t("CPU, 10 MIN")).font(reading(11, .caption, .semibold)).foregroundStyle(Ink.muted)
                                 .lineLimit(1).minimumScaleFactor(0.7)
                             PortraitTrend(values: system.cpuHistory).frame(height: roomy ? 49 : 35)
                         }
@@ -216,8 +229,8 @@ private struct PortraitDevice: View {
         let fraction = min(1, max(0, share ?? 0))
         let tint = tone
         return VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.dash(12, .semibold)).foregroundStyle(Ink.muted)
-            Text(share.map(Say.percent) ?? "—").font(.dash(roomy ? 31 : 26)).foregroundStyle(Tint.text)
+            Text(title).font(reading(12, .footnote, .semibold)).foregroundStyle(Ink.muted)
+            Text(share.map(Say.percent) ?? "—").font(reading(roomy ? 31 : 26, .title)).foregroundStyle(Tint.text)
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
             GeometryReader { g in
                 Capsule().fill(Ink.line).overlay(alignment: .leading) {
