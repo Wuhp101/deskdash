@@ -808,6 +808,54 @@ enum RemoteFolder {
         }
     }
 
+    /// The two scans can be separated by an iCloud wait. Recheck both canonical
+    /// files under coordination so an old snapshot cannot restore removed fields
+    /// or displace a direct report which arrived during the wait.
+    private static func relayCurrent(_ candidate: RemoteStatus, from source: URL, to target: URL,
+                                     hadTarget: Bool, status: DownloadStatus) throws -> Bool {
+        try validateFile(source)
+        try validateFile(target)
+        func ready(_ url: URL, allowMissing: Bool) throws -> Bool {
+            var probe = url
+            probe.removeAllCachedResourceValues()
+            var info = stat()
+            let placeholder = url.deletingLastPathComponent().appendingPathComponent("." + url.lastPathComponent + ".icloud")
+            guard lstat(placeholder.path, &info) != 0, errno == ENOENT else { return false }
+            if lstat(url.path, &info) != 0 { return allowMissing && errno == ENOENT }
+            try validateRegular(info)
+            let values = try probe.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
+            return status(probe, values).map { $0 == .current } ?? true
+        }
+        var coordination: NSError?
+        var result: Result<Bool, Error>?
+        NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: [],
+            writingItemAt: target, options: [], error: &coordination) { from, to in
+            result = Result {
+                guard !Task.isCancelled, from.standardizedFileURL.path == source.standardizedFileURL.path,
+                      to.standardizedFileURL.path == target.standardizedFileURL.path,
+                      try ready(from, allowMissing: false), try ready(to, allowMissing: !hadTarget) else { return false }
+                let decoder = coder()
+                var current = try decoder.decode(RemoteStatus.self, from: boundedData(from))
+                if current.id.isEmpty { current.id = candidate.id }
+                current.observedAt = candidate.observedAt
+                guard current == candidate else { return false }
+                do {
+                    let existing = try decoder.decode(RemoteStatus.self, from: boundedData(to))
+                    guard existing.id.isEmpty || existing.id == current.id,
+                          existing.written < current.written else { return false }
+                } catch CocoaError.fileReadNoSuchFile {
+                    guard !hadTarget else { return false }
+                }
+                let data = try current.encodedReport(delivery: .relayed)
+                guard !Task.isCancelled else { return false }
+                try publishReport(data, to: to)
+                return true
+            }
+        }
+        if let coordination { throw coordination }
+        return try result?.get() ?? false
+    }
+
     /// Copies the other Macs' statuses from `source` (`share.folder`) into `phone` (`phoneFolder`) where the copy there
     /// is older or missing: a Mac on an older deskdash writes only into `share.folder`, and an iPhone that has its own
     /// folder no longer reads that one (its bookmark stops resolving once the app has iCloud). Leaves alone a file the
@@ -827,14 +875,15 @@ enum RemoteFolder {
         for mac in there.macs.sorted(by: { $0.id < $1.id }) {
             let name = fileName(mac.id)
             guard !unsure.contains(name), !unsure.contains("." + name + ".icloud"),
-                  mac.written > written[mac.id] ?? .distantPast,
-                  let data = try? mac.encodedReport(delivery: .relayed) else { continue }
+                  mac.written > written[mac.id] ?? .distantPast else { continue }
             let url = phone.appendingPathComponent(name)
             do {
                 // Permission or the source folder can change while waiting on iCloud.
                 guard !Task.isCancelled else { break }
-                try publishReport(data, to: url)
-                copied.append(mac.id)
+                if try relayCurrent(mac, from: source.appendingPathComponent(name), to: url,
+                                    hadTarget: written[mac.id] != nil, status: status) {
+                    copied.append(mac.id)
+                }
             } catch {
                 prepareForRetry(url)
                 NSLog("deskdash: relay write failed code=\((error as NSError).code); retrying next pass")

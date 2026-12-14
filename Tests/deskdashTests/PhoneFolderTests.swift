@@ -340,3 +340,60 @@ extension PhoneFolderTests {
         }
     }
 }
+
+extension PhoneFolderTests {
+    func testRelayRechecksConsentAndDestinationAfterScan() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let fm = FileManager.default
+        for change in ["redact", "move", "sourcePending", "targetPending", "placeholder", "fresh", "same", "removed", "unchanged"] {
+            let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let source = root.appendingPathComponent("source")
+            let target = root.appendingPathComponent("target")
+            for folder in [source, target] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+            let from = source.appendingPathComponent("desk.json")
+            let to = target.appendingPathComponent("desk.json")
+            var sample = RemoteStatus(id: "desk", name: "Example", written: now - 10)
+            sample.sessions = [.init(kind: "sample", name: "Example task", project: "", state: "waiting", since: now - 50)]
+            try sample.encodedReport(delivery: nil).write(to: from)
+            sample.sessions = nil
+            let redacted = try sample.encodedReport(delivery: nil)
+            sample.written = now - 120
+            let initial = try sample.encodedReport(delivery: .direct)
+            try initial.write(to: to)
+            sample.written = change == "fresh" ? now : now - 10
+            let direct = try sample.encodedReport(delivery: .direct)
+            var reads = [String: Int]()
+            let copied = RemoteFolder.relay(from: source, to: target, ownID: "local", now: now) { url, _ in
+                let folder = url.deletingLastPathComponent().lastPathComponent
+                reads[folder, default: 0] += 1
+                if folder == "target", reads[folder] == 1 {
+                    do {
+                        switch change {
+                        case "redact": try redacted.write(to: from, options: .atomic)
+                        case "move": try fm.moveItem(at: from, to: root.appendingPathComponent("prior"))
+                        case "placeholder": try Data().write(to: target.appendingPathComponent(".desk.json.icloud"))
+                        default: break
+                        }
+                    } catch { XCTFail(String(describing: error)) }
+                }
+                if reads[folder] == 2 {
+                    if change == folder + "Pending" { return .downloaded }
+                    if folder == "target", change == "removed" {
+                        do { try fm.moveItem(at: to, to: root.appendingPathComponent("previous")) }
+                        catch { XCTFail(String(describing: error)) }
+                    }
+                    if folder == "target", ["fresh", "same"].contains(change) {
+                        do { try direct.write(to: to, options: .atomic) } catch { XCTFail(String(describing: error)) }
+                    }
+                }
+                return .current
+            }
+            XCTAssertEqual(copied, change == "unchanged" ? ["desk"] : [], change)
+            if change == "removed" {
+                XCTAssertFalse(fm.fileExists(atPath: to.path))
+            } else if change != "unchanged" {
+                XCTAssertEqual(try Data(contentsOf: to), ["fresh", "same"].contains(change) ? direct : initial, change)
+            }
+        }
+    }
+}

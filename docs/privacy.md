@@ -152,7 +152,11 @@ on the next launch. To keep publishing off across launches, save `share.publish`
 
 A Mac can relay older clients’ reports from the custom folder into iCloud, keeping the original report time.
 When the feeder detects a sharing change, it cancels the previous relay. The relay checks for cancellation
-after reading each folder and before writing each report. A write that already started may finish.
+after reading each folder and before writing each report. It rereads the original device file
+and destination under file coordination. A changed or missing source, a pending download,
+a destination that disappeared during this pass or an equal or newer destination defers the copy.
+A conflict copy alone cannot authorize a relay. Coordination only covers changes visible on this Mac.
+A write that already started may finish.
 Turning off publication does not erase earlier reports or clear copies cached on other devices.
 
 The iPhone, iPad and Mac also share layout settings in `settings/phone.json`.
