@@ -138,6 +138,14 @@ card only after a valid reading falls on the safe side of the threshold. Missing
 keeps the card visible. Disabling the threshold also shows the card. These options sync per
 card independently of order and participate in board undo.
 
+When devices edit the board offline, each card kind has its own inclusion revision.
+Reordering cards on one device cannot undo another device's addition or removal.
+The newest order applies to the cards still present. Concurrent additions missing from
+that order follow in a fixed order, independent of sync timing. A blank board removes
+the cards visible to its editor. A card another device added independently can still
+appear. Older editors continue to see the visible list, but their own list edits
+apply to the entire board.
+
 Automatic chooses a recently reporting Mac when available, preferring a stable device ID. A pinned
 Mac is never silently replaced. The name and age above the grid identify the source. Device values
 become unavailable when the source stops reporting. The time and date cards use the phone's clock.

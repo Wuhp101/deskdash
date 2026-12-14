@@ -35,7 +35,7 @@ Keep all nine rows open until their remaining checks have evidence. A simulator 
 | 4 | Enrollment and delayed delivery retries, staged image integrity and cache preservation tests, recovery and fresh running-build comparisons against bounded receipts. Publisher rejection simulated in staging tests. | Exercise first install, migration, pause, rollback and two successive private releases on the fleet. |
 | 5 | Source controls, local probes and selective aggregate sharing. | Verify capabilities, revocation and stale samples against supported local and custom providers. |
 | 6 | Shared typography, report symbols and two-orientation previews. | Check VoiceOver, larger text, contrast and actual StandBy on hardware. |
-| 7 | Board editor, duplication, conditional cards, thresholds, layout overrides and undo. Synthetic Mac reconnect with independent portrait and landscape edits. | Check disconnected simultaneous edits, reset and persistence after upgrade across devices. |
+| 7 | Board editor, duplication, conditional cards, thresholds, layout overrides and undo. Synthetic Mac reconnect, independent portrait and landscape edits, all six delivery orders for three offline editors, reset and older settings files. | Check disconnected simultaneous edits, reset and persistence after upgrade across devices. |
 | 8 | Seven presets, foreground crossings, redacted notifications and route tests. | Verify system delivery, deep links, lock-screen previews and energy use on devices. |
 | 9 | iPad layouts, paired iPhone and Watch simulator delivery, hidden-device clearing and restoration, unsigned three-target archive. | Test on hardware, verify distribution and disclosures, then record owner review and availability. |
 

@@ -374,3 +374,69 @@ extension PhoneSettingsTests {
         XCTAssertFalse(history.available(settings, redo: false))
     }
 }
+
+extension PhoneSettingsTests {
+    func testOfflineCardMembershipAcrossReorderAndDelayedWrites() throws {
+        let time = Date(timeIntervalSince1970: 1_800_000_000)
+        let start = PhoneSettings().editing(by: "Mac", at: time) {
+            $0.boardEnabled = true
+            $0.boardCards = [.cpu, .memory, .agents]
+        }
+        let phone = start.editing(by: "Phone", at: time + 1) {
+            $0.boardCards = [.cpu, .agents, .battery]
+            $0[fullWidth: .battery] = true
+        }
+        let tablet = start.editing(by: "Tablet", at: time + 2) {
+            $0.boardCards = [.clock, .cpu, .memory, .agents]
+        }
+        let mac = start.editing(by: "Mac", at: time + 3) {
+            $0.boardCards = [.agents, .cpu, .memory]
+            $0.portraitColumns = 1
+        }
+        let expected = try XCTUnwrap(PhoneSettings.newer(PhoneSettings.newer(phone, tablet), mac))
+        XCTAssertEqual(expected.boardCards, [.agents, .cpu, .battery, .clock])
+        XCTAssertTrue(expected[fullWidth: .battery])
+        XCTAssertEqual(expected.portraitColumns, 1)
+        for order in [[mac, phone, tablet], [tablet, mac, phone], [phone, tablet, mac],
+                      [phone, mac, tablet], [tablet, phone, mac], [mac, tablet, phone]] {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            for item in order + [start] { try item.write(to: folder) }
+            let joined = try XCTUnwrap(PhoneSettings.read(from: folder))
+            XCTAssertEqual(joined, expected)
+            let reset = joined.editing(by: "Phone", at: time + 4) { $0.boardCards = [] }
+            let restored = reset.editing(by: "Tablet", at: time + 5) { $0.boardCards = [.memory] }
+            for delayed in order + [expected, start] {
+                XCTAssertEqual(PhoneSettings.newer(reset, delayed), reset)
+                XCTAssertEqual(PhoneSettings.newer(delayed, restored), restored)
+            }
+        }
+    }
+}
+
+extension PhoneSettingsTests {
+    func testCardOrderSurvivesMixedVersionRoundTrips() throws {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        let (encoder, decoder) = PhoneSettings.coder()
+        let seed = PhoneSettings().editing(by: "Mac", at: t) { $0.boardCards = [.clock, .battery, .cpu] }
+        // Simulate the previous board editor, which only stamped boardCards.
+        var file = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(seed)) as? [String: Any])
+        let stamps = try XCTUnwrap(file["revisions"] as? [String: Any])
+        file["revisions"] = stamps.filter { !$0.key.hasPrefix("included.") }
+        let old = try decoder.decode(PhoneSettings.self, from: JSONSerialization.data(withJSONObject: file))
+        let remove = old.editing(by: "Mac", at: t + 1) { $0.boardCards.removeAll { $0 == .battery } }
+        let add = old.editing(by: "Phone", at: t + 2) { $0.boardCards.append(.network) }
+        let reordered = old.editing(by: "Tablet", at: t + 3) { $0.boardCards = [.cpu, .clock, .battery] }
+        let merged = try XCTUnwrap(PhoneSettings.newer(remove, add))
+        XCTAssertEqual(merged.boardCards, [.clock, .cpu, .network])
+        let roundTrip = try decoder.decode(PhoneSettings.self, from: encoder.encode(merged))
+        XCTAssertEqual(roundTrip, merged)
+        let unrelated = roundTrip.editing(by: "Mac", at: t + 4) { $0.language = "ja" }
+        let final = try XCTUnwrap(PhoneSettings.newer(unrelated, reordered))
+        XCTAssertEqual(final.boardCards, [.cpu, .clock, .network])
+        XCTAssertEqual(final.language, "ja")
+        XCTAssertEqual(PhoneSettings.newer(final, old), final)
+        let moved = final.editing(by: "Phone", at: t + 5) { $0.boardCards = [.network, .clock, .cpu] }
+        XCTAssertEqual(PhoneSettings.newer(moved, final), moved)
+        XCTAssertEqual(try decoder.decode(PhoneSettings.self, from: encoder.encode(moved)), moved)
+    }
+}

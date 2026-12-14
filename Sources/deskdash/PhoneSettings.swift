@@ -40,6 +40,14 @@ struct PhoneSettings: Codable, Equatable, Sendable {
     var planAlerts = true
     var boardSource = ""
     var boardCards = ReportCard.standard
+    // Preserve the winning editor's order separately when a merge changes
+    // membership. Replaying a third replica must not promote appended cards
+    // into that editor's order or forget a temporarily hidden position.
+    private var boardOrder: [ReportCard]?
+    private var orderEvidence: [ReportCard] {
+        get { boardOrder ?? boardCards }
+        set { boardOrder = newValue }
+    }
     var portraitColumns = 2
     var landscapeColumns = 3
 
@@ -54,6 +62,9 @@ struct PhoneSettings: Codable, Equatable, Sendable {
     }
     private var revisions: [String: Revision]?
 
+    private var orderRevision: Revision {
+        revisions?["boardCards"] ?? Revision(time: Date.distantPast.timeIntervalSince1970, nonce: "")
+    }
     private var fallback: Revision { Revision(time: changed.timeIntervalSince1970, nonce: "") }
     private var latest: Revision { revisions?.values.max() ?? fallback }
 
@@ -247,7 +258,35 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         }
         merge("boardEnabled", \.boardEnabled, legacy: false)
         merge("boardSource", \.boardSource, legacy: false)
-        merge("boardCards", \.boardCards, legacy: false)
+        if let edit {
+            let changed = original.boardCards != other.boardCards
+            stamps["boardCards"] = changed ? edit : other.orderRevision
+            if changed { result.boardOrder = nil }
+        } else {
+            merge("boardCards", \.orderEvidence, legacy: false)
+        }
+        let order = result.orderEvidence
+        var included = Set<ReportCard>()
+        for card in ReportCard.allCases {
+            let key = "included." + card.rawValue
+            let a = original.boardCards.contains(card), b = other.boardCards.contains(card)
+            // Earlier board writers had a single revision for the entire list.
+            let left = original.revisions?[key] ?? original.orderRevision
+            let right = other.revisions?[key] ?? other.orderRevision
+            if let edit {
+                stamps[key] = a == b ? right : edit
+            } else {
+                stamps[key] = max(left, right)
+                let present = left == right && a != b ? order.contains(card) : (left > right ? a : b)
+                if present { included.insert(card) }
+            }
+        }
+        if edit == nil {
+            // Concurrent additions outside the selected order have a stable
+            // tie-break independent of the sequence of file deliveries.
+            result.boardCards = (order + ReportCard.allCases).filter { included.remove($0) != nil }
+            result.boardOrder = result.boardCards == order ? nil : order
+        }
         merge("portraitColumns", \.portraitColumns, legacy: false)
         merge("landscapeColumns", \.landscapeColumns, legacy: false)
         result.revisions = stamps
@@ -299,6 +338,10 @@ struct PhoneSettings: Codable, Equatable, Sendable {
         if let kinds = try? c.decode([String].self, forKey: .boardCards) {
             var seen = Set<ReportCard>()
             boardCards = kinds.compactMap(ReportCard.init(rawValue:)).filter { seen.insert($0).inserted }
+        }
+        if let order = try? c.decode([String].self, forKey: .boardOrder) {
+            var seen = Set<ReportCard>()
+            boardOrder = order.compactMap(ReportCard.init(rawValue:)).filter { seen.insert($0).inserted }
         }
         revisions = try? c.decodeIfPresent([String: Revision].self, forKey: .revisions)
     }
