@@ -560,3 +560,29 @@ extension UpdatesTests {
         }
     }
 }
+
+extension UpdatesTests {
+    func testRestartAllowsLateRegistrationOnlyBeforeStableObservation() {
+        for (samples, success, delays): ([Int?], Bool, [Double]) in [
+            ([11, 11], true, [2, 10]),
+            ([nil, nil, 11, 11], true, [2, 2, 2, 10]),
+            ([11, 12, 12], false, [2, 10]),
+            ([11, nil, 11], false, [2, 10]),
+            (Array(repeating: nil, count: 6), false, Array(repeating: 2, count: 6))
+        ] {
+            var reads = samples.makeIterator()
+            var waits: [Double] = []
+            do {
+                try ReleaseChannel.verifyRestart(wait: { waits.append($0) }) {
+                    guard let pid = reads.next() ?? nil else { throw Problem.unavailable }
+                    return pid
+                }
+                XCTAssertTrue(success)
+            } catch {
+                XCTAssertFalse(success)
+                XCTAssertEqual(error as? Problem, .unavailable)
+            }
+            XCTAssertEqual(waits, delays)
+        }
+    }
+}

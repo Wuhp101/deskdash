@@ -30,6 +30,21 @@ struct Release: Codable {
 struct ReleaseChannel {
     let directory: URL
 
+    /// launchd may accept kickstart before it reports a PID. Only allow
+    /// startup grace before the first observation, never after a crash.
+    static func verifyRestart(wait: (TimeInterval) -> Void, pid: () throws -> Int) throws {
+        for attempt in 0...5 {
+            wait(2)
+            let first: Int
+            do { first = try pid() }
+            catch Problem.unavailable where attempt < 5 { continue }
+            wait(10)
+            guard try pid() == first else { throw Problem.unavailable }
+            return
+        }
+        throw Problem.unavailable
+    }
+
     /// At login the job can run before the service or while setup is still open.
     /// Only the check before mounting may request a short retry.
     static func preflight(_ ready: () throws -> Void) throws {
@@ -225,12 +240,16 @@ struct Transaction {
         state.highest = build
         state.pending = staged.path
         try save(state)
+        var phase = "exchange"
         do {
             try exchange(live, staged)
+            phase = "restart"
             try restart(staged)
+            phase = "journal"
             state.pending = nil
             try save(state)
         } catch {
+            NSLog("DeskDash update rollback build=%ld phase=%@", build, phase)
             try recover()
             throw Problem.restart
         }

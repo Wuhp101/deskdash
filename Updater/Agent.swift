@@ -128,10 +128,12 @@ private struct Target {
             try run("/usr/bin/pluginkit", ["-a", live.appendingPathComponent("Contents/PlugIns/DeskDashWidgets.appex").path])
         }
         try run("/bin/launchctl", ["kickstart", "-k", service])
-        sleep(2)
-        let first = try runningPID()
-        sleep(10)
-        guard try runningPID() == first else { throw Problem.unavailable }
+        do {
+            try ReleaseChannel.verifyRestart(wait: { Thread.sleep(forTimeInterval: $0) }, pid: runningPID)
+        } catch {
+            NSLog("DeskDash update: service stability check failed for %@", kind.rawValue)
+            throw error
+        }
         if kind == .widgets {
             try run(live.appendingPathComponent("Contents/MacOS/deskdash-widgets").path, ["reload"])
         }
