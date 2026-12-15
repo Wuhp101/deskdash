@@ -74,7 +74,7 @@ def generate(out, app, team, number, revision, shared):
         images=[dict(filename="icon.png", idiom="universal", platform="watchos", size="1024x1024")],
         info=dict(author="deskdash", version=1))))
     version = plist(Path("Phone/App-Info.plist"))["CFBundleShortVersionString"]
-    watch = dict(CFBundleIdentifier=watch_id, CFBundleExecutable="DeskDashWatch", CFBundleName="Pockii", CFBundleDisplayName="Pockii",
+    watch = dict(CFBundleIdentifier=watch_id, CFBundleExecutable="DeskDashWatch", CFBundleName="DeskDash", CFBundleDisplayName="DeskDash",
                  CFBundlePackageType="APPL", CFBundleVersion=number, CFBundleShortVersionString=version,
                  WKApplication=True, WKCompanionAppBundleIdentifier=app, DeskdashCommit=revision,
                  CFBundleLocalizations=["en", "zh-Hant", "ja"])
@@ -186,7 +186,7 @@ def verify(out, app, team, number, revision, signed):
     widget = main/"PlugIns/DeskDashPhoneWidgets.appex"
     watch = main/"Watch/DeskDashWatch.app"
     watch_info = plist(watch/"Info.plist")
-    for key, value in dict(CFBundleDisplayName="Pockii", CFBundleIdentifier=app+".watchkitapp", WKCompanionAppBundleIdentifier=app,
+    for key, value in dict(CFBundleDisplayName="DeskDash", CFBundleIdentifier=app+".watchkitapp", WKCompanionAppBundleIdentifier=app,
                            WKApplication=True, UIDeviceFamily=[4], DTPlatformName="watchos", DeskdashCommit=revision,
                            CFBundleVersion=number, CFBundleShortVersionString=meta["CFBundleShortVersionString"]).items():
         require(watch_info.get(key) == value, f"incorrect Watch {key}")
@@ -200,7 +200,7 @@ def verify(out, app, team, number, revision, signed):
     for bundle in (main, widget):
         info = plist(bundle/"Info.plist")
         ident = app if bundle == main else app+".widgets"
-        expected = dict(CFBundleDisplayName="Pockii", UIDeviceFamily=[1, 2], CFBundleIdentifier=ident, CFBundleVersion=number, DeskdashCommit=revision,
+        expected = dict(CFBundleDisplayName="DeskDash", UIDeviceFamily=[1, 2], CFBundleIdentifier=ident, CFBundleVersion=number, DeskdashCommit=revision,
                         CFBundleShortVersionString=meta["CFBundleShortVersionString"],
                         DeskdashKeychainGroup=team+"."+app+".shared", DTPlatformName="iphoneos")
         for key, value in expected.items():

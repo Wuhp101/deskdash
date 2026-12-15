@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Pockii</string>
+	<string>DeskDash</string>
 	<key>CFBundleExecutable</key>
 	<string>DeskDashWidgets</string>
 	<key>CFBundleIdentifier</key>
@@ -18,7 +18,7 @@
 		<string>zh-Hant</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Pockii</string>
+	<string>DeskDash</string>
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>

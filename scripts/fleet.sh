@@ -61,8 +61,8 @@ assemble_fleet() {
   meta="$agent/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string local.deskdash.updates "$meta"
   plutil -replace CFBundleExecutable -string updates "$meta"
-  plutil -replace CFBundleName -string "Pockii Updates" "$meta"
-  plutil -replace CFBundleDisplayName -string "Pockii Updates" "$meta"
+  plutil -replace CFBundleName -string "DeskDash Updates" "$meta"
+  plutil -replace CFBundleDisplayName -string "DeskDash Updates" "$meta"
   plutil -replace PublisherTeam -string "$team" "$meta"
   copy_words "$agent/Contents/Resources" "$meta"
   for arch in $archs; do
@@ -93,10 +93,10 @@ verify_fleet_bundles() {
     [ "$(plutil -extract DeskdashPhoneBundleID raw "$meta")" = "$DESKDASH_PHONE_BUNDLE_ID" ] || exit 1
     [ "$(plutil -extract DeskdashRelease raw "$meta")" = "$build" ] || exit 1
     case "$bundle" in
-      "$app"|"$appex") display=Pockii ;;
-      "$dock") display="Pockii Dock" ;;
-      "$feeder") display="Pockii Feeder" ;;
-      *) display="Pockii Updates" ;;
+      "$app"|"$appex") display=DeskDash ;;
+      "$dock") display="DeskDash Dock" ;;
+      "$feeder") display="DeskDash Feeder" ;;
+      *) display="DeskDash Updates" ;;
     esac
     [ "$(plutil -extract CFBundleDisplayName raw "$meta")" = "$display" ] || {
       echo "Unexpected display name in $bundle" >&2; exit 1

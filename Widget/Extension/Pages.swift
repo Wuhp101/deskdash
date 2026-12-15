@@ -917,7 +917,7 @@ struct MarketsPage: View {
     var body: some View {
         if markets.isEmpty {
             Quiet(title: Words.t("MARKETS"), message: Words.t("No prices yet"), symbol: "chart.line.uptrend.xyaxis",
-                  hint: entry.quoteNote ?? Words.t("Click to choose symbols in Pockii."),
+                  hint: entry.quoteNote ?? Words.t("Click to choose symbols in DeskDash."),
                   link: .settings(tab: "markets"))
         } else if family.isSmall {
             let m = markets[0]

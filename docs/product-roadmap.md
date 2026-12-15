@@ -1,6 +1,6 @@
-# Pockii product roadmap
+# DeskDash product roadmap
 
-**Pockii** is the chosen product name for this fork of deskdash. Use this spelling across Mac, iPhone, iPad and Apple Watch. The main app displays Pockii. The separate Mac dashboard for an external screen displays Pockii Dock. The Mac helper apps display Pockii Feeder and Pockii Updates. Existing installations retain their original names until updated. App Store name availability and trademark clearance remain unconfirmed.
+**DeskDash** is the chosen product name for this fork of deskdash. Use this spelling across Mac, iPhone, iPad and Apple Watch. The main app displays DeskDash. The separate Mac dashboard for an external screen displays DeskDash Dock. The Mac helper apps display DeskDash Feeder and DeskDash Updates. Existing installations retain their original names until updated. The Traditional Chinese iOS listing in App Store Connect uses DeskDash. Trademark clearance and App Review remain pending.
 
 Keep the deskdash folder name in folder pickers and instructions. Keep existing bundle identifiers, the iCloud container, update paths and upstream attribution intact during the branding change. Verify that an existing installation retains its settings, widgets and device history after upgrading.
 

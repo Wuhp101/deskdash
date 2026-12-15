@@ -125,7 +125,7 @@ struct MacsTab: View {
                     Note(t("Each Mac writes a small status file into this folder and reads the others'. Choose the same folder on "
                        + "each Mac: one your own sync already shares between them. Nothing goes anywhere else."))
                 }
-                Note(t("macOS asks once before Pockii may read iCloud Drive (for this app, and for Pockii Feeder, which "
+                Note(t("macOS asks once before DeskDash may read iCloud Drive (for this app, and for DeskDash Feeder, which "
                        + "runs in the background). That question is for the person at this Mac: answer it here."))
             }
             Section(t("This Mac")) {

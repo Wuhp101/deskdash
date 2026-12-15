@@ -161,7 +161,7 @@ struct WelcomeView: View {
     @ObservedObject var welcome: WelcomeModel
 
     static let titles = [
-        t("What Pockii found on this Mac"),
+        t("What DeskDash found on this Mac"),
         t("[widget] Plan limits"),
         t("Weather and clock"),
         t("Put a widget on the desktop"),
@@ -172,7 +172,7 @@ struct WelcomeView: View {
         let last = AppRoute.steps.count - 1
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text(t("Welcome to Pockii")).font(.title2.bold())
+                Text(t("Welcome to DeskDash")).font(.title2.bold())
                 Spacer()
                 StepDots(count: AppRoute.steps.count, current: welcome.step)
             }
@@ -265,7 +265,7 @@ struct FoundStep: View {
         let missing = [("Claude Code", found.claude), ("Codex", !found.codex.isEmpty), ("Gemini CLI", found.gemini),
                        ("Muse Code", found.muse), ("Spotify", found.spotify)].filter { !$0.1 }.map(\.0)
         VStack(alignment: .leading, spacing: 4) {
-            Note(t("Turn off what the widgets should leave out. Pockii looked only at whether these folders and apps exist."))
+            Note(t("Turn off what the widgets should leave out. DeskDash looked only at whether these folders and apps exist."))
                 .padding(.bottom, 6)
             if found.claude {
                 FoundRow(symbol: "sparkle", name: "Claude Code",
@@ -327,7 +327,7 @@ struct LimitsStep: View {
     var body: some View {
         let found = welcome.found
         VStack(alignment: .leading, spacing: 14) {
-            Note(t("Each tool reports its plan's limits its own way. Pockii never signs in anywhere and never reads a key."))
+            Note(t("Each tool reports its plan's limits its own way. DeskDash never signs in anywhere and never reads a key."))
             if !found.codex.isEmpty {
                 Part(symbol: "checkmark.circle.fill", tint: .green, title: "Codex",
                      text: t("Codex reports its own limits after every reply. Nothing to set up."))
@@ -339,7 +339,7 @@ struct LimitsStep: View {
                      text: t("Neither was found on this Mac. Their limits show once one of them runs here."))
             }
             Part(symbol: "plus.circle", tint: .secondary, title: t("Other providers"),
-                 text: t("Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and Pockii shows it.")) {
+                 text: t("Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and DeskDash shows it.")) {
                 Button(t("Open Meters: add your own")) { welcome.finish(tab: "meters", model) }
             }
         }
@@ -348,7 +348,7 @@ struct LimitsStep: View {
     @ViewBuilder private func terminal(_ found: Detection) -> some View {
         if found.statusLine {
             Part(symbol: "checkmark.circle.fill", tint: .green, title: t("Claude Code in a terminal"),
-                 text: t("Its status line is Pockii's: the limits arrive with Claude Code's replies."))
+                 text: t("Its status line is DeskDash's: the limits arrive with Claude Code's replies."))
         } else {
             let script = ClaudeSetup.hooks.appendingPathComponent(ClaudeSetup.statusLineScript).path
             let lines = ClaudeSetup.statusLineJSON(script: script)
@@ -359,10 +359,10 @@ struct LimitsStep: View {
                 CopyButton(id: "statusline", welcome: welcome) {
                     welcome.copy("statusline", lines, script: ClaudeSetup.statusLineScript)
                 }
-                Note(t("Pockii leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts "
-                       + "the script this line runs in Pockii's own folder."))
+                Note(t("DeskDash leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts "
+                       + "the script this line runs in DeskDash's own folder."))
                 if let other = found.otherStatusLine {
-                    Note(t("Your status line (%@) keeps working: Pockii's runs it after itself and shows its line.", other))
+                    Note(t("Your status line (%@) keeps working: DeskDash's runs it after itself and shows its line.", other))
                 }
                 if !found.jq {
                     Note(t("The script needs jq: macOS 15 and later have it; on macOS 14, install it with Homebrew."))
@@ -381,7 +381,7 @@ struct LimitsStep: View {
             CopyButton(id: "claudemd", welcome: welcome) {
                 welcome.copy("claudemd", text, script: ClaudeSetup.usageScript)
             }
-            Note(t("Pockii never edits that file: it is yours, and Claude reads all of it in every session."))
+            Note(t("DeskDash never edits that file: it is yours, and Claude reads all of it in every session."))
         }
     }
 }
@@ -490,16 +490,16 @@ struct WidgetsStep: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .accessibilityLabel(t("Sample Pockii widgets on a desktop"))
+                    .accessibilityLabel(t("Sample DeskDash widgets on a desktop"))
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(t("1. Right-click an empty part of the desktop → Edit Widgets."))
-                Text(t("2. Search for \"Pockii\"."))
+                Text(t("2. Search for \"DeskDash\"."))
                 Text(t("3. Drag a widget onto the desktop, in the size you like."))
             }
             .font(.callout)
             Divider().padding(.vertical, 2)
-            Part(symbol: "arrow.left.arrow.right", tint: .secondary, title: t("Pockii (rotating)"),
+            Part(symbol: "arrow.left.arrow.right", tint: .secondary, title: t("DeskDash (rotating)"),
                  text: t("Turns through the pages ticked in the Pages tab; click its left or right half to turn it yourself."))
             Part(symbol: "square.grid.2x2", tint: .secondary, title: t("Board"),
                  text: t("Tiles of your choosing, in any size: compose it in the Boards tab, pick it with right-click → Edit."))
@@ -531,8 +531,8 @@ struct FeederStatus: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Note(t("The widgets draw what a small background program, Pockii's feeder, gathers on this Mac. Without it they "
-                   + "have nothing to show and say \"Pockii isn't running\"."))
+            Note(t("The widgets draw what a small background program, DeskDash's feeder, gathers on this Mac. Without it they "
+                   + "have nothing to show and say \"DeskDash isn't running\"."))
             switch state {
             case .on:
                 if let lastFeed, Date().timeIntervalSince(lastFeed) < 600 {
@@ -547,7 +547,7 @@ struct FeederStatus: View {
                 }
             case .needsApproval:
                 Part(symbol: "exclamationmark.circle.fill", tint: .orange, title: t("Waiting for your approval"),
-                     text: t("macOS asks you to allow it: in Login Items, turn on Pockii.")) {
+                     text: t("macOS asks you to allow it: in Login Items, turn on DeskDash.")) {
                     Button(t("Open Login Items")) { SMAppService.openSystemSettingsLoginItems() }
                 }
             case .off:

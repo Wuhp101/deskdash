@@ -1,6 +1,6 @@
-# Pockii
+# DeskDash
 
-This fork uses **Pockii** for the widget settings app and mobile apps, and **Pockii Dock** for the external display dashboard. Finder, scripts and older releases may still show `deskdash Widgets.app` and `deskdash.app`. Keep these filenames and the `deskdash` iCloud folder unchanged so existing installations can update.
+This fork uses **DeskDash** for the widget settings app and mobile apps, and **DeskDash Dock** for the external display dashboard. Finder, scripts and older releases may still show `deskdash Widgets.app` and `deskdash.app`. Keep these filenames and the `deskdash` iCloud folder unchanged so existing installations can update.
 
 > This is [Wuhp101/deskdash](https://github.com/Wuhp101/deskdash), a fork of [xyzlabsplt/deskdash](https://github.com/xyzlabsplt/deskdash) by xyzlabsplt. The fork adds deskdash Widgets, the desktop widgets below. It is not the original author's release: report problems with the widgets here, not upstream.
 

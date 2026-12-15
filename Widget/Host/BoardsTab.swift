@@ -406,7 +406,7 @@ struct TileInspector: View {
             }
             switch kind?.argument {
             case .symbol?:
-                TextField(t("Symbol: AAPL, 2330.TW, BTC… (empty: Pockii's first ticker)"),
+                TextField(t("Symbol: AAPL, 2330.TW, BTC… (empty: DeskDash's first ticker)"),
                           text: Binding(get: { tile.argument ?? "" }, set: { model.set(argument: $0) }))
                     .textFieldStyle(.roundedBorder)
             case .meter?:

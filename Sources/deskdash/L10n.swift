@@ -43,7 +43,7 @@ enum L10n {
     static func days(_ count: Int) -> String { chinese ? "\(count) 天" : count == 1 ? "1 day" : "\(count) days" }
 
     static func menuHeader(page: String, screen: String) -> String {
-        chinese ? "Pockii：\(t(page))（\(screen)）" : "Pockii: \(page) on \(screen)"
+        chinese ? "DeskDash：\(t(page))（\(screen)）" : "DeskDash: \(page) on \(screen)"
     }
 
     private static let zhHant: [String: String] = [
@@ -54,10 +54,10 @@ enum L10n {
         "Show Page": "顯示頁面", "Next Page": "下一頁", "Previous Page": "上一頁", "Pause Rotation": "暫停輪播",
         "Virtual Main Display When Alone": "只剩這個螢幕時加入虛擬主螢幕",
         "Hide for 10 Minutes": "隱藏 10 分鐘", "Show Dashboard": "顯示儀表板", "Settings…": "設定…",
-        "Quit Pockii Dock": "結束 Pockii Dock", "Quit Pockii Dock (until next login)": "結束 Pockii Dock（直到下次登入）",
+        "Quit DeskDash Dock": "結束 DeskDash Dock", "Quit DeskDash Dock (until next login)": "結束 DeskDash Dock（直到下次登入）",
         // alerts
         "An agent": "有個 AI 代理", "A plan limit is running low": "方案用量快用完了",
-        "A preview of Pockii's alert": "Pockii 提醒預覽", "CLICK TO DISMISS": "點一下關閉", "Close": "關閉",
+        "A preview of DeskDash's alert": "DeskDash 提醒預覽", "CLICK TO DISMISS": "點一下關閉", "Close": "關閉",
         "permission prompt": "等你允許權限", "input needed": "等你回覆",
         // pages
         "NEEDS YOU": "需要你", "WORKING": "工作中", "DONE": "完成", "IDLE": "閒置", "in the background": "背景執行中",
@@ -121,7 +121,7 @@ enum L10n {
         "Installing…": "安裝中…",
         "Could not run %@.": "無法執行 %@。",
         "Reading the Photos app's albums…": "正在讀取「照片」App 的相簿…",
-        "Pockii may not read the Photos library: allow it in System Settings → Privacy & Security → Photos.": "Pockii 沒有讀取照片圖庫的權限：請到「系統設定 → 隱私權與安全性 → 照片」允許。",
+        "DeskDash may not read the Photos library: allow it in System Settings → Privacy & Security → Photos.": "DeskDash 沒有讀取照片圖庫的權限：請到「系統設定 → 隱私權與安全性 → 照片」允許。",
         "The Photos app has no albums with pictures.": "「照片」App 裡沒有含照片的相簿。",
         "General": "一般",
         "Weather & Time": "天氣與時間",
@@ -178,7 +178,7 @@ enum L10n {
         "Crop each picture to fill the screen": "裁切照片填滿螢幕",
         "The time and date in the corner": "角落顯示時間與日期",
         "Each picture stays": "每張照片停留",
-        "A different picture each time the page comes round. Pockii only reads the pictures, and keeps no copies; pictures kept only in iCloud are downloaded at the size the dock screen needs.": "每次輪到這頁會換一張照片。Pockii 只讀取照片，不會另存副本；只存在 iCloud 的照片會以擴充座螢幕需要的大小下載。",
+        "A different picture each time the page comes round. DeskDash only reads the pictures, and keeps no copies; pictures kept only in iCloud are downloaded at the size the dock screen needs.": "每次輪到這頁會換一張照片。DeskDash 只讀取照片，不會另存副本；只存在 iCloud 的照片會以擴充座螢幕需要的大小下載。",
         "Choose": "選擇",
         "Location": "地點",
         "A place without a name": "未命名的地點",
@@ -212,7 +212,7 @@ enum L10n {
         "New posts": "新貼文",
         "Each one shows for": "每則顯示",
         "Check for them every": "檢查間隔",
-        "Public channels only: Pockii reads Telegram's public preview page, without an account. Preview shows a channel's newest post on the dock screen.": "僅限公開頻道：Pockii 讀取 Telegram 的公開預覽頁，不需要帳號。按「預覽」會在擴充座螢幕顯示頻道的最新貼文。",
+        "Public channels only: DeskDash reads Telegram's public preview page, without an account. Preview shows a channel's newest post on the dock screen.": "僅限公開頻道：DeskDash 讀取 Telegram 的公開預覽頁，不需要帳號。按「預覽」會在擴充座螢幕顯示頻道的最新貼文。",
         "That is not a channel link or name.": "這不是頻道連結或名稱。",
         "Already watching t.me/%@.": "已經在追蹤 t.me/%@。",
         "Checking t.me/%@…": "正在檢查 t.me/%@…",
@@ -242,13 +242,13 @@ enum L10n {
         "Alert when less than this is left": "剩餘低於此值時提醒",
         "Never": "不提醒",
         "…and jump to the limits page": "…並跳到用量頁",
-        "Codex reports its limits in its own logs. Claude Code reports them to its status line, in a terminal; run this in Terminal to pass them on:": "Codex 的用量記錄在它自己的 log 裡。Claude Code 只在終端機版的狀態列提供用量；在「終端機」執行以下指令即可轉給 Pockii：",
+        "Codex reports its limits in its own logs. Claude Code reports them to its status line, in a terminal; run this in Terminal to pass them on:": "Codex 的用量記錄在它自己的 log 裡。Claude Code 只在終端機版的狀態列提供用量；在「終端機」執行以下指令即可轉給 DeskDash：",
         "Token usage": "Token 用量",
         "Weeks in the heatmap": "熱度圖週數",
         "Counted from the logs Claude Code, Codex, Gemini CLI and Muse Code keep on this Mac, reading only their token counts.": "從這台 Mac 上 Claude Code、Codex、Gemini CLI 和 Muse Code 的 log 計算，只讀取 token 數量。",
         "Each day's totals are also kept in %@, since Claude Code deletes transcripts after 30 days.": "因為 Claude Code 會在 30 天後刪除對話紀錄，每日總數另外保存在 %@。",
         "The Tokens page is under General → Pages.": "Token 用量頁的開關在「一般 → 頁面」。",
-        "Codex sessions appear once Pockii's hook is installed. Run this in Terminal:": "安裝 Pockii 的 hook 後，Codex 的工作階段才會出現。請在「終端機」執行：",
+        "Codex sessions appear once DeskDash's hook is installed. Run this in Terminal:": "安裝 DeskDash 的 hook 後，Codex 的工作階段才會出現。請在「終端機」執行：",
         "Then type /hooks in Codex to trust it.": "然後在 Codex 輸入 /hooks 信任它。",
         "That is not a Dyson Wi-Fi name. It looks like DYSON-XXX-XX-XXXXXXXX-664.": "這不是 Dyson 的 Wi-Fi 名稱。它長得像 DYSON-XXX-XX-XXXXXXXX-664。",
         "Type the whole email address you sign in to the Dyson app with.": "請輸入你登入 Dyson App 的完整電子郵件。",

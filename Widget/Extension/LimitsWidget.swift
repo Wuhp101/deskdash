@@ -273,7 +273,7 @@ struct LimitsPage: View {
                 Text(allHidden ? Words.t("All meters hidden") : Words.t("No limits yet"))
                     .font(.dash(15))
                     .foregroundStyle(Palette.text)
-                EmptyHint(allHidden ? Words.t("Click to show them in Pockii → Meters.")
+                EmptyHint(allHidden ? Words.t("Click to show them in DeskDash → Meters.")
                           : Words.t("Click to see how your tools report them."))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

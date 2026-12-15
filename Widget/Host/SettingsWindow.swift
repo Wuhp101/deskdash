@@ -60,7 +60,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     Label {
-                        Text(Words.t("[brand] Pockii"))
+                        Text(Words.t("[brand] DeskDash"))
                     } icon: {
                         Image(nsImage: NSApp.applicationIconImage)
                             .resizable().scaledToFit().frame(width: 32, height: 32)
@@ -465,9 +465,9 @@ struct OverviewPage: View {
                         WidgetPicture(page: "limits", family: .systemSmall, scale: 0.5)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(overview.placed == nil ? t("Looking for the widgets on the desktop…")
-                                 : t("No Pockii widget on the desktop yet."))
+                                 : t("No DeskDash widget on the desktop yet."))
                                 .font(.callout.weight(.medium)).foregroundStyle(.white)
-                            Text(t("Right-click the desktop → Edit Widgets, and look for Pockii."))
+                            Text(t("Right-click the desktop → Edit Widgets, and look for DeskDash."))
                                 .font(.footnote).foregroundStyle(.white.opacity(0.8))
                         }
                     }
@@ -572,7 +572,7 @@ struct OverviewPage: View {
                              action: (t("Choose…"), { model.tab = "photos" }))
         }
         if !album.isEmpty, model.photosAccess == .denied || model.photosAccess == .restricted {
-            return StatusRow(level: .bad, symbol: "photo", title: title, detail: t("Photos access is off for Pockii."),
+            return StatusRow(level: .bad, symbol: "photo", title: title, detail: t("Photos access is off for DeskDash."),
                              action: (t("Open System Settings"), {
                                  NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
                              }))

@@ -321,10 +321,10 @@ struct NoFeed: View {
         VStack(alignment: .leading, spacing: 6) {
             Caption(title).minimumScaleFactor(0.6)  // a board's own name can be long
             Spacer(minLength: 0)
-            Text(Words.t("Pockii isn't running"))
+            Text(Words.t("DeskDash isn't running"))
                 .font(.dash(14))
                 .foregroundStyle(Palette.text)
-            EmptyHint(Words.t("Click to open Pockii and start it."))
+            EmptyHint(Words.t("Click to open DeskDash and start it."))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetURL(AppRoute.feeder.url)

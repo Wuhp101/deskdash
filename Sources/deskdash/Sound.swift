@@ -100,7 +100,7 @@ enum Notifier {
     }
 
     static func post(_ event: Notice, sound: String) {
-        let body = event.body, title = "Pockii"
+        let body = event.body, title = "DeskDash"
         var script = "display notification \(quote(body)) with title \(quote(title))"
         if !sound.isEmpty { script += " sound name \(quote(sound))" }
         let osascript = Process()

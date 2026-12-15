@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         if let error = dash.configError { log(error) }
         // The bundle ID is what macOS's Local Network permission follows; a bare binary has none.
-        log("Pockii started as \(Bundle.main.bundleIdentifier ?? "a bare binary, not deskdash.app") (config: \(store.path)"
+        log("DeskDash started as \(Bundle.main.bundleIdentifier ?? "a bare binary, not deskdash.app") (config: \(store.path)"
             + (launchdJob.map { ", launchd job \($0))" } ?? ")"))
         dash.managesScreen = !options.windowed
         applyConfig()
@@ -241,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if window == nil {
             let w = NSWindow(contentRect: NSRect(origin: .zero, size: Theme.canvas),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-            w.title = "Pockii Dock"
+            w.title = "DeskDash Dock"
             w.contentAspectRatio = Theme.canvas
             w.isReleasedWhenClosed = false
             w.contentView = makeContentView()
@@ -295,14 +295,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "Pockii Dock"
+        image.accessibilityDescription = "DeskDash Dock"
         return image
     }
 
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = Self.menuIcon()
-        item.button?.toolTip = "Pockii Dock"
+        item.button?.toolTip = "DeskDash Dock"
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -363,7 +363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                                         : item("Show Dashboard", #selector(menuShow)))
         items.append(item("Settings…", #selector(menuSettings), key: ","))
         items.append(.separator())
-        items.append(item(launchdJob == nil ? "Quit Pockii Dock" : "Quit Pockii Dock (until next login)", #selector(menuQuit)))
+        items.append(item(launchdJob == nil ? "Quit DeskDash Dock" : "Quit DeskDash Dock (until next login)", #selector(menuQuit)))
         return items
     }
 
@@ -412,7 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             let w = SettingsPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 560),
                                   styleMask: [.titled, .closable, .miniaturizable, .nonactivatingPanel],
                                   backing: .buffered, defer: false)
-            w.title = "Pockii Dock Settings"
+            w.title = "DeskDash Dock Settings"
             w.isReleasedWhenClosed = false
             w.hidesOnDeactivate = false  // a panel hides whenever its app deactivates, by default
             w.collectionBehavior = .moveToActiveSpace  // reopening it brings it to this Space
@@ -512,7 +512,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             var id: IOPMAssertionID = 0
             let result = IOPMAssertionCreateWithName("PreventUserIdleDisplaySleep" as CFString,
                                                      IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                     "Pockii keeps the desk display on" as CFString, &id)
+                                                     "DeskDash keeps the desk display on" as CFString, &id)
             if result == kIOReturnSuccess {
                 displayAssertion = id
                 log("holding displays awake (" + (dash.config.schedule.keepAwakeOutsideSleep ? "outside sleep hours"

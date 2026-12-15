@@ -30,7 +30,7 @@ struct PageView: View {
                 }
             }
         } else {
-            NoFeed(title: "POCKII")
+            NoFeed(title: "DeskDash")
         }
     }
 }
@@ -78,8 +78,8 @@ struct PhotoWidget: Widget {
 /// how fast, and the market symbols its markets page shows. Which pages, in which order, is set for all of them in
 /// deskdash Widgets.app (`WidgetPages`), where a list can be dragged into order.
 struct RotationSettings: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Pockii pages"
-    static let description = IntentDescription("Pages and their order: open the Pockii app.")
+    static let title: LocalizedStringResource = "DeskDash pages"
+    static let description = IntentDescription("Pages and their order: open the DeskDash app.")
 
     @Parameter(title: "Turn pages by themselves", default: true) var auto: Bool
     @Parameter(title: "Each page for", default: .minute) var interval: RotationInterval
@@ -259,7 +259,7 @@ struct RotatingWidget: Widget {
                 .containerBackground(for: .widget) { PageBackground(entry: entry, page: entry.page ?? "clock") }
                 .transition(.push(from: .trailing))
         }
-        .configurationDisplayName(Words.t("Pockii"))
+        .configurationDisplayName(Words.t("DeskDash"))
         .description(Words.t("The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them, "
                              + "how long each stays, or to pause."))
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
@@ -320,7 +320,7 @@ struct MusicWidget: Widget {
 
 /// The markets widget's settings: the symbols to show, or deskdash's own when left empty.
 struct MarketSettings: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Pockii markets"
+    static let title: LocalizedStringResource = "DeskDash markets"
     static let description = IntentDescription("Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas.")
 
     @Parameter(title: "Market symbols", default: "") var symbols: String
@@ -358,7 +358,7 @@ struct MarketsWidget: Widget {
                 .containerBackground(for: .widget) { Palette.backdrop }
         }
         .configurationDisplayName(Words.t("Markets"))
-        .description(Words.t("Stocks, funds or crypto you choose (right-click → Edit), or Pockii's Hyperliquid prices."))
+        .description(Words.t("Stocks, funds or crypto you choose (right-click → Edit), or DeskDash's Hyperliquid prices."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
     }
 }

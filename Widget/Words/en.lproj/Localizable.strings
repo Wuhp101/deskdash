@@ -9,11 +9,11 @@
 
 /* Widget/Extension/Board.swift */
 "This board is empty" = "This board is empty";
-"Click to add tiles in Pockii → Boards." = "Click to add tiles in Pockii → Boards.";
+"Click to add tiles in DeskDash → Boards." = "Click to add tiles in DeskDash → Boards.";
 "Board" = "Board";
-"Tiles you choose and arrange in the Pockii app. Right-click → Edit picks the board." = "Tiles you choose and arrange in the Pockii app. Right-click → Edit picks the board.";
-"Pockii board" = "Pockii board";
-"Arrange boards in the Pockii app." = "Arrange boards in the Pockii app.";
+"Tiles you choose and arrange in the DeskDash app. Right-click → Edit picks the board." = "Tiles you choose and arrange in the DeskDash app. Right-click → Edit picks the board.";
+"DeskDash board" = "DeskDash board";
+"Arrange boards in the DeskDash app." = "Arrange boards in the DeskDash app.";
 
 /* Widget/Extension/Common.swift */
 "%@d" = "%@d";
@@ -26,8 +26,8 @@
 "WORKING" = "WORKING";
 "DONE" = "DONE";
 "IDLE" = "IDLE";
-"Pockii isn't running" = "Pockii isn't running";
-"Click to open Pockii and start it." = "Click to open Pockii and start it.";
+"DeskDash isn't running" = "DeskDash isn't running";
+"Click to open DeskDash and start it." = "Click to open DeskDash and start it.";
 
 /* Widget/Extension/CostLine.swift */
 "EST. COST" = "EST. COST";
@@ -49,7 +49,7 @@
 "LIMITS" = "LIMITS";
 "All meters hidden" = "All meters hidden";
 "No limits yet" = "No limits yet";
-"Click to show them in Pockii → Meters." = "Click to show them in Pockii → Meters.";
+"Click to show them in DeskDash → Meters." = "Click to show them in DeskDash → Meters.";
 "Click to see how your tools report them." = "Click to see how your tools report them.";
 "At an even pace %@%% would be left: %@%% to spare." = "At an even pace %@%% would be left: %@%% to spare.";
 "At an even pace %@%% would be left: %@%% over." = "At an even pace %@%% would be left: %@%% over.";
@@ -112,7 +112,7 @@
 "Busiest: %@" = "Busiest: %@";
 "MARKETS" = "MARKETS";
 "No prices yet" = "No prices yet";
-"Click to choose symbols in Pockii." = "Click to choose symbols in Pockii.";
+"Click to choose symbols in DeskDash." = "Click to choose symbols in DeskDash.";
 "PHOTOS" = "PHOTOS";
 "No photos" = "No photos";
 "Click to choose an album or a folder." = "Click to choose an album or a folder.";
@@ -151,14 +151,14 @@
 "No price yet" = "No price yet";
 
 /* Widget/Extension/Turn.swift */
-"Turn the Pockii page" = "Turn the Pockii page";
+"Turn the DeskDash page" = "Turn the DeskDash page";
 "Page" = "Page";
 "Widget" = "Widget";
 
 /* Widget/Extension/Widgets.swift */
 "Photos" = "Photos";
 "The photos page's pictures, a new one every few minutes." = "The photos page's pictures, a new one every few minutes.";
-"Pockii" = "Pockii";
+"DeskDash" = "DeskDash";
 "The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them, how long each stays, or to pause." = "The dashboard's pages in turn, as on the dock screen. Right-click → Edit to choose them, how long each stays, or to pause.";
 "[widget] Plan limits" = "Plan limits";
 "What is left of your plans, credits and budgets." = "What is left of your plans, credits and budgets.";
@@ -175,10 +175,10 @@
 "Now Playing" = "Now Playing";
 "What Music or Spotify is playing." = "What Music or Spotify is playing.";
 "Markets" = "Markets";
-"Stocks, funds or crypto you choose (right-click → Edit), or Pockii's Hyperliquid prices." = "Stocks, funds or crypto you choose (right-click → Edit), or Pockii's Hyperliquid prices.";
-"Pockii pages" = "Pockii pages";
-"Pockii markets" = "Pockii markets";
-"Pages and their order: open the Pockii app." = "Pages and their order: open the Pockii app.";
+"Stocks, funds or crypto you choose (right-click → Edit), or DeskDash's Hyperliquid prices." = "Stocks, funds or crypto you choose (right-click → Edit), or DeskDash's Hyperliquid prices.";
+"DeskDash pages" = "DeskDash pages";
+"DeskDash markets" = "DeskDash markets";
+"Pages and their order: open the DeskDash app." = "Pages and their order: open the DeskDash app.";
 "Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas." = "Symbols such as AAPL, 2039.HK or BTC-USD, separated by commas.";
 "Turn pages by themselves" = "Turn pages by themselves";
 "Each page for" = "Each page for";
@@ -210,7 +210,7 @@
 "Tile %@: %@, %@" = "Tile %@: %@, %@";
 "Tile" = "Tile";
 "Size" = "Size";
-"Symbol: AAPL, 2330.TW, BTC… (empty: Pockii's first ticker)" = "Symbol: AAPL, 2330.TW, BTC… (empty: Pockii's first ticker)";
+"Symbol: AAPL, 2330.TW, BTC… (empty: DeskDash's first ticker)" = "Symbol: AAPL, 2330.TW, BTC… (empty: DeskDash's first ticker)";
 "Meter" = "Meter";
 "Closest to running out" = "Closest to running out";
 "Second closest" = "Second closest";
@@ -226,7 +226,7 @@
 "This copy of the app carries no LaunchAgent for the feeder; build it with scripts/release-widget.sh." = "This copy of the app carries no LaunchAgent for the feeder; build it with scripts/release-widget.sh.";
 "Gather data for the widgets, at login too" = "Gather data for the widgets, at login too";
 "Now" = "Now";
-"macOS asks you to allow it: System Settings → General → Login Items, turn on Pockii." = "macOS asks you to allow it: System Settings → General → Login Items, turn on Pockii.";
+"macOS asks you to allow it: System Settings → General → Login Items, turn on DeskDash." = "macOS asks you to allow it: System Settings → General → Login Items, turn on DeskDash.";
 "Open Login Items" = "Open Login Items";
 "Without it, the widgets have nothing to show but the clock." = "Without it, the widgets have nothing to show but the clock.";
 "On, not running yet" = "On, not running yet";
@@ -253,7 +253,7 @@
 "Language" = "Language";
 "Same as macOS" = "Same as macOS";
 "24-hour clock" = "24-hour clock";
-"These are Pockii's settings on this Mac, apart from the dock screen's. Pockii never keeps the screen awake or plays sounds here: the Mac's own settings decide." = "These are Pockii's settings on this Mac, apart from the dock screen's. Pockii never keeps the screen awake or plays sounds here: the Mac's own settings decide.";
+"These are DeskDash's settings on this Mac, apart from the dock screen's. DeskDash never keeps the screen awake or plays sounds here: the Mac's own settings decide." = "These are DeskDash's settings on this Mac, apart from the dock screen's. DeskDash never keeps the screen awake or plays sounds here: the Mac's own settings decide.";
 "Show the config file" = "Show the config file";
 "Place" = "Place";
 "None" = "None";
@@ -268,7 +268,7 @@
 "Pictures from" = "Pictures from";
 "Album in Photos" = "Album in Photos";
 "[off] None" = "None";
-"Photos access is off for Pockii: System Settings → Privacy & Security → Photos." = "Photos access is off for Pockii: System Settings → Privacy & Security → Photos.";
+"Photos access is off for DeskDash: System Settings → Privacy & Security → Photos." = "Photos access is off for DeskDash: System Settings → Privacy & Security → Photos.";
 "Or a folder" = "Or a folder";
 "Choose…" = "Choose…";
 "An album, if one is chosen, comes first." = "An album, if one is chosen, comes first.";
@@ -293,7 +293,7 @@
 "Stop sharing" = "Stop sharing";
 "iCloud Drive is off on this Mac: System Settings → Apple Account → iCloud → iCloud Drive. Or choose a folder another sync shares (Dropbox, Syncthing, a NAS share)." = "iCloud Drive is off on this Mac: System Settings → Apple Account → iCloud → iCloud Drive. Or choose a folder another sync shares (Dropbox, Syncthing, a NAS share).";
 "Each Mac writes a small status file into this folder and reads the others'. Choose the same folder on each Mac: one your own sync already shares between them. Nothing goes anywhere else." = "Each Mac writes a small status file into this folder and reads the others'. Choose the same folder on each Mac: one your own sync already shares between them. Nothing goes anywhere else.";
-"macOS asks once before Pockii may read iCloud Drive (for this app, and for Pockii Feeder, which runs in the background). That question is for the person at this Mac: answer it here." = "macOS asks once before Pockii may read iCloud Drive (for this app, and for Pockii Feeder, which runs in the background). That question is for the person at this Mac: answer it here.";
+"macOS asks once before DeskDash may read iCloud Drive (for this app, and for DeskDash Feeder, which runs in the background). That question is for the person at this Mac: answer it here." = "macOS asks once before DeskDash may read iCloud Drive (for this app, and for DeskDash Feeder, which runs in the background). That question is for the person at this Mac: answer it here.";
 "Write this Mac's status into the folder" = "Write this Mac's status into the folder";
 "Include session names" = "Include session names";
 "Off, the other Macs see only how many sessions need you or are working. A session's title and its project's name can say what you are working on, and the file goes wherever the folder syncs." = "Off, the other Macs see only how many sessions need you or are working. A session's title and its project's name can say what you are working on, and the file goes wherever the folder syncs.";
@@ -324,7 +324,7 @@
 "Show All" = "Show All";
 "No meters yet" = "No meters yet";
 "Claude's and ChatGPT's limits appear once they have been used on this Mac; anything else, as a file you write (Add Your Own…)." = "Claude's and ChatGPT's limits appear once they have been used on this Mac; anything else, as a file you write (Add Your Own…).";
-"Pockii isn't running on this Mac yet, so there is nothing to list." = "Pockii isn't running on this Mac yet, so there is nothing to list.";
+"DeskDash isn't running on this Mac yet, so there is nothing to list." = "DeskDash isn't running on this Mac yet, so there is nothing to list.";
 "Show this group" = "Show this group";
 "The header on the widgets; empty keeps \"%@\"" = "The header on the widgets; empty keeps \"%@\"";
 "Small sizes show" = "Small sizes show";
@@ -335,7 +335,7 @@
 "small sizes" = "small sizes";
 "The small widget, the medium cards and the clock show this one" = "The small widget, the medium cards and the clock show this one";
 "Add your own meter" = "Add your own meter";
-"A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. Pockii never sees your keys: your script calls your provider and writes only the numbers." = "A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. Pockii never sees your keys: your script calls your provider and writes only the numbers.";
+"A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. DeskDash never sees your keys: your script calls your provider and writes only the numbers." = "A meter is one number you watch run down or fill up: prepaid credits, a monthly budget, a plan's window. Anything beyond Claude and ChatGPT is a small JSON file that a script of yours writes into this folder, on a timer. DeskDash never sees your keys: your script calls your provider and writes only the numbers.";
 "The three kinds" = "The three kinds";
 "a share used of a period that resets: value is the percent USED (0-100)." = "a share used of a period that resets: value is the percent USED (0-100).";
 "an amount left that only goes down until topped up: value is what is LEFT; limit (optional) is what it started from." = "an amount left that only goes down until topped up: value is what is LEFT; limit (optional) is what it started from.";
@@ -345,7 +345,7 @@
 "An example" = "An example";
 "Copy the Example" = "Copy the Example";
 "Rules" = "Rules";
-"Write to a temporary file in the same folder, then rename it over the old one (mv does), so Pockii never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file." = "Write to a temporary file in the same folder, then rename it over the old one (mv does), so Pockii never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file.";
+"Write to a temporary file in the same folder, then rename it over the old one (mv does), so DeskDash never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file." = "Write to a temporary file in the same folder, then rename it over the old one (mv does), so DeskDash never reads half a file. Keep it small (under 64 KB, 50 meters). Update updatedAt each time, so old numbers look old. Keep ids stable; Claude's and ChatGPT's (claude-…, chatgpt-…) are taken. Never put a key in the file. To remove a meter, delete its file.";
 "Check it" = "Check it";
 "This tab lists every meter found, with where it came from and when it last reported. In Terminal, deskdash meters prints what the widget makes of each file and what is wrong with it." = "This tab lists every meter found, with where it came from and when it last reported. In Terminal, deskdash meters prints what the widget makes of each file and what is wrong with it.";
 "Ready-made scripts" = "Ready-made scripts";
@@ -355,16 +355,16 @@
 /* Widget/Host/Welcome.swift */
 "This copy of the app carries no %@. From a source checkout, use the script in hooks/ there." = "This copy of the app carries no %@. From a source checkout, use the script in hooks/ there.";
 "Copied. The script is in place: %@" = "Copied. The script is in place: %@";
-"What Pockii found on this Mac" = "What Pockii found on this Mac";
+"What DeskDash found on this Mac" = "What DeskDash found on this Mac";
 "Weather and clock" = "Weather and clock";
 "Put a widget on the desktop" = "Put a widget on the desktop";
 "Keep the widgets fed" = "Keep the widgets fed";
-"Welcome to Pockii" = "Welcome to Pockii";
+"Welcome to DeskDash" = "Welcome to DeskDash";
 "Skip the welcome" = "Skip the welcome";
 "Back" = "Back";
 "Next" = "Next";
 "Step %@ of %@" = "Step %@ of %@";
-"Turn off what the widgets should leave out. Pockii looked only at whether these folders and apps exist." = "Turn off what the widgets should leave out. Pockii looked only at whether these folders and apps exist.";
+"Turn off what the widgets should leave out. DeskDash looked only at whether these folders and apps exist." = "Turn off what the widgets should leave out. DeskDash looked only at whether these folders and apps exist.";
 "in a terminal" = "in a terminal";
 "in the Claude app" = "in the Claude app";
 "sessions, tokens, plan limits" = "sessions, tokens, plan limits";
@@ -379,40 +379,40 @@
 "Need nothing installed: worth having on their own." = "Need nothing installed: worth having on their own.";
 "Not found: %@. Each shows up here once it has run on this Mac." = "Not found: %@. Each shows up here once it has run on this Mac.";
 "[list separator], " = ", ";
-"Each tool reports its plan's limits its own way. Pockii never signs in anywhere and never reads a key." = "Each tool reports its plan's limits its own way. Pockii never signs in anywhere and never reads a key.";
+"Each tool reports its plan's limits its own way. DeskDash never signs in anywhere and never reads a key." = "Each tool reports its plan's limits its own way. DeskDash never signs in anywhere and never reads a key.";
 "Codex reports its own limits after every reply. Nothing to set up." = "Codex reports its own limits after every reply. Nothing to set up.";
 "Neither was found on this Mac. Their limits show once one of them runs here." = "Neither was found on this Mac. Their limits show once one of them runs here.";
 "Other providers" = "Other providers";
-"Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and Pockii shows it." = "Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and Pockii shows it.";
+"Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and DeskDash shows it." = "Credits or a budget elsewhere (OpenRouter, an API account): a small script of yours writes a file, and DeskDash shows it.";
 "Open Meters: add your own" = "Open Meters: add your own";
 "Claude Code in a terminal" = "Claude Code in a terminal";
-"Its status line is Pockii's: the limits arrive with Claude Code's replies." = "Its status line is Pockii's: the limits arrive with Claude Code's replies.";
+"Its status line is DeskDash's: the limits arrive with Claude Code's replies." = "Its status line is DeskDash's: the limits arrive with Claude Code's replies.";
 "Claude Code passes its limits to a status line. Add this line inside the outer braces of ~/.claude/settings.json; they arrive after the next reply." = "Claude Code passes its limits to a status line. Add this line inside the outer braces of ~/.claude/settings.json; they arrive after the next reply.";
-"Pockii leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in Pockii's own folder." = "Pockii leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in Pockii's own folder.";
-"Your status line (%@) keeps working: Pockii's runs it after itself and shows its line." = "Your status line (%@) keeps working: Pockii's runs it after itself and shows its line.";
+"DeskDash leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in DeskDash's own folder." = "DeskDash leaves Claude Code's settings to you: one missing comma and it can't read them. Copy also puts the script this line runs in DeskDash's own folder.";
+"Your status line (%@) keeps working: DeskDash's runs it after itself and shows its line." = "Your status line (%@) keeps working: DeskDash's runs it after itself and shows its line.";
 "The script needs jq: macOS 15 and later have it; on macOS 14, install it with Homebrew." = "The script needs jq: macOS 15 and later have it; on macOS 14, install it with Homebrew.";
 "Claude Code in the Claude app" = "Claude Code in the Claude app";
 "The app runs no status line, but Claude in it can read the app's usage card. Paste this into ~/.claude/CLAUDE.md, and Claude passes the limits on as you work, at most every 15 minutes (a little of your plan each time)." = "The app runs no status line, but Claude in it can read the app's usage card. Paste this into ~/.claude/CLAUDE.md, and Claude passes the limits on as you work, at most every 15 minutes (a little of your plan each time).";
-"Pockii never edits that file: it is yours, and Claude reads all of it in every session." = "Pockii never edits that file: it is yours, and Claude reads all of it in every session.";
+"DeskDash never edits that file: it is yours, and Claude reads all of it in every session." = "DeskDash never edits that file: it is yours, and Claude reads all of it in every session.";
 "Copy" = "Copy";
 "For the weather on the clock page. Optional: without a place, the clock shows no weather." = "For the weather on the clock page. Optional: without a place, the clock shows no weather.";
 "None yet" = "None yet";
 "Searching sends the name you type to Open-Meteo's free city search; the weather comes from Open-Meteo too." = "Searching sends the name you type to Open-Meteo's free city search; the weather comes from Open-Meteo too.";
-"Sample Pockii widgets on a desktop" = "Sample Pockii widgets on a desktop";
+"Sample DeskDash widgets on a desktop" = "Sample DeskDash widgets on a desktop";
 "1. Right-click an empty part of the desktop → Edit Widgets." = "1. Right-click an empty part of the desktop → Edit Widgets.";
-"2. Search for \"Pockii\"." = "2. Search for \"Pockii\".";
+"2. Search for \"DeskDash\"." = "2. Search for \"DeskDash\".";
 "3. Drag a widget onto the desktop, in the size you like." = "3. Drag a widget onto the desktop, in the size you like.";
-"Pockii (rotating)" = "Pockii (rotating)";
+"DeskDash (rotating)" = "DeskDash (rotating)";
 "Turns through the pages ticked in the Pages tab; click its left or right half to turn it yourself." = "Turns through the pages ticked in the Pages tab; click its left or right half to turn it yourself.";
 "Tiles of your choosing, in any size: compose it in the Boards tab, pick it with right-click → Edit." = "Tiles of your choosing, in any size: compose it in the Boards tab, pick it with right-click → Edit.";
-"The widgets draw what a small background program, Pockii's feeder, gathers on this Mac. Without it they have nothing to show and say \"Pockii isn't running\"." = "The widgets draw what a small background program, Pockii's feeder, gathers on this Mac. Without it they have nothing to show and say \"Pockii isn't running\".";
+"The widgets draw what a small background program, DeskDash's feeder, gathers on this Mac. Without it they have nothing to show and say \"DeskDash isn't running\"." = "The widgets draw what a small background program, DeskDash's feeder, gathers on this Mac. Without it they have nothing to show and say \"DeskDash isn't running\".";
 "Running" = "Running";
 "It wrote the widgets' data %@. Nothing to do." = "It wrote the widgets' data %@. Nothing to do.";
 "On, starting" = "On, starting";
 "The first data arrives within a minute." = "The first data arrives within a minute.";
 "Check again" = "Check again";
 "Waiting for your approval" = "Waiting for your approval";
-"macOS asks you to allow it: in Login Items, turn on Pockii." = "macOS asks you to allow it: in Login Items, turn on Pockii.";
+"macOS asks you to allow it: in Login Items, turn on DeskDash." = "macOS asks you to allow it: in Login Items, turn on DeskDash.";
 "Turn it on: it starts now and at every login, and macOS lists it in Login Items." = "Turn it on: it starts now and at every login, and macOS lists it in Login Items.";
 "Turn On" = "Turn On";
 "Run by scripts/build-widget.sh" = "Run by scripts/build-widget.sh";
@@ -462,7 +462,7 @@
 "Last heard from %@" = "Last heard from %@";
 "Looking for the widgets on the desktop…" = "Looking for the widgets on the desktop…";
 "Needs you" = "Needs you";
-"No Pockii widget on the desktop yet." = "No Pockii widget on the desktop yet.";
+"No DeskDash widget on the desktop yet." = "No DeskDash widget on the desktop yet.";
 "No other Mac in the shared folder yet." = "No other Mac in the shared folder yet.";
 "No place chosen." = "No place chosen.";
 "None chosen." = "None chosen.";
@@ -474,8 +474,8 @@
 "On, but the widgets' data is from %@" = "On, but the widgets' data is from %@";
 "Open System Settings" = "Open System Settings";
 "Overview" = "Overview";
-"Photos access is off for Pockii." = "Photos access is off for Pockii.";
-"Right-click the desktop → Edit Widgets, and look for Pockii." = "Right-click the desktop → Edit Widgets, and look for Pockii.";
+"Photos access is off for DeskDash." = "Photos access is off for DeskDash.";
+"Right-click the desktop → Edit Widgets, and look for DeskDash." = "Right-click the desktop → Edit Widgets, and look for DeskDash.";
 "Running · data updated %@" = "Running · data updated %@";
 "Sample numbers: no data on this Mac yet." = "Sample numbers: no data on this Mac yet.";
 "Set Up…" = "Set Up…";
@@ -494,7 +494,7 @@
 "[limits] Read %@" = "Read %@";
 
 /* S3: the pages gathered (SectionTabs.swift). */
-"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show Pockii's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show Pockii's Hyperliquid crypto prices: the second line, by their Hyperliquid names.";
+"Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show DeskDash's Hyperliquid crypto prices: the second line, by their Hyperliquid names." = "Separated by commas: Hong Kong 2039.HK, Taiwan 2330.TW, US AAPL, crypto BTC-USD. For the Markets widgets and markets pages whose own Edit leaves the symbols empty. Left empty here too, they show DeskDash's Hyperliquid crypto prices: the second line, by their Hyperliquid names.";
 "Cached input" = "Cached input";
 "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once." = "Click a page to tick it; drag it, or use the arrows, to move it. Changes apply at once.";
 "Input" = "Input";
@@ -505,8 +505,8 @@
 "Read the plan limits of" = "Read the plan limits of";
 "The agents widget." = "The agents widget.";
 "The tokens widget." = "The tokens widget.";
-"When empty, Pockii's own" = "When empty, Pockii's own";
-"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. Pockii ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. Pockii ships no prices; look up current ones (docs/token-prices.md in the repository says where).";
+"When empty, DeskDash's own" = "When empty, DeskDash's own";
+"US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. DeskDash ships no prices; look up current ones (docs/token-prices.md in the repository says where)." = "US dollars per million tokens, by agent: the tokens widget then shows what they would cost, today and this month. An agent left empty is left out. A Claude or ChatGPT subscription does not bill by token: the figure is what the API would charge, not your bill. DeskDash ships no prices; look up current ones (docs/token-prices.md in the repository says where).";
 "[settings] Market symbols" = "Market symbols";
 
 /* S4: each Mac's build (MacsTab.swift, SettingsWindow.swift). */
@@ -531,7 +531,7 @@
 /* deskdash for iPhone (Phone/) */
 "The folder could not be read. Choose it again in Settings." = "The folder could not be read. Choose it again in Settings.";
 "Your Macs, on your iPhone" = "Your Macs, on your iPhone";
-"Open Pockii on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder." = "Open Pockii on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder.";
+"Open DeskDash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder." = "Open DeskDash on each Mac using the same iCloud account. This app checks iCloud automatically. You can also choose a shared folder.";
 "Choose the deskdash folder" = "Choose the deskdash folder";
 "Only choose a folder you trust. Shared settings are also written there." = "Only choose a folder you trust. Shared settings are also written there.";
 "Look first, with sample Macs" = "Look first, with sample Macs";
@@ -539,7 +539,7 @@
 "%d waiting" = "%d waiting";
 "SAMPLE" = "SAMPLE";
 "No Mac has written here yet" = "No Mac has written here yet";
-"On each Mac: Pockii › Other Macs › Use iCloud Drive." = "On each Mac: Pockii › Other Macs › Use iCloud Drive.";
+"On each Mac: DeskDash › Other Macs › Use iCloud Drive." = "On each Mac: DeskDash › Other Macs › Use iCloud Drive.";
 "+%d more" = "+%d more";
 "%d working" = "%d working";
 "%@ tokens today" = "%@ tokens today";
@@ -548,7 +548,7 @@
 "Where the Macs write" = "Where the Macs write";
 "Keep the screen on" = "Keep the screen on";
 "Display" = "Display";
-"Long-press the Home Screen or Lock Screen, tap Edit, then add the Pockii widgets. On a charger, turned on its side, StandBy shows them large." = "Long-press the Home Screen or Lock Screen, tap Edit, then add the Pockii widgets. On a charger, turned on its side, StandBy shows them large.";
+"Long-press the Home Screen or Lock Screen, tap Edit, then add the DeskDash widgets. On a charger, turned on its side, StandBy shows them large." = "Long-press the Home Screen or Lock Screen, tap Edit, then add the DeskDash widgets. On a charger, turned on its side, StandBy shows them large.";
 "done" = "done";
 "idle" = "idle";
 "MEM" = "MEM";
@@ -579,12 +579,12 @@
 "Until" = "Until";
 "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does." = "For an iPhone standing on the desk, on its charger. A tap on the left or right turns the page. At night the screen turns dim and red, as StandBy does.";
 "For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded." = "For the Macs to show at once: in Files, long-press iCloud Drive › deskdash and choose Keep Downloaded.";
-"Drag to change the order. A page with nothing to show is skipped. The same settings are in Pockii on your Macs: Other Macs › iPhone." = "Drag to change the order. A page with nothing to show is skipped. The same settings are in Pockii on your Macs: Other Macs › iPhone.";
+"Drag to change the order. A page with nothing to show is skipped. The same settings are in DeskDash on your Macs: Other Macs › iPhone." = "Drag to change the order. A page with nothing to show is skipped. The same settings are in DeskDash on your Macs: Other Macs › iPhone.";
 "Could not write the iPhone's settings into the folder: %@" = "Could not write the iPhone's settings into the folder: %@";
 "iPhone" = "iPhone";
 "Last read the folder" = "Last read the folder";
 "%@ · %d Macs" = "%@ · %d Macs";
-"No iPhone has read this folder yet. On the iPhone: Pockii › Choose the deskdash folder › iCloud Drive › deskdash." = "No iPhone has read this folder yet. On the iPhone: Pockii › Choose the deskdash folder › iCloud Drive › deskdash.";
+"No iPhone has read this folder yet. On the iPhone: DeskDash › Choose the deskdash folder › iCloud Drive › deskdash." = "No iPhone has read this folder yet. On the iPhone: DeskDash › Choose the deskdash folder › iCloud Drive › deskdash.";
 "Last changed" = "Last changed";
 "The same settings are on the iPhone (the gear): a change on either side reaches the other at its next read, the later change winning." = "The same settings are on the iPhone (the gear): a change on either side reaches the other at its next read, the later change winning.";
 "A page with nothing to show is skipped." = "A page with nothing to show is skipped.";
@@ -592,20 +592,20 @@
 "Macs on the iPhone" = "Macs on the iPhone";
 "iCloud (by itself)" = "iCloud (by itself)";
 "Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it." = "Nothing to set: the Macs signed in to the same iCloud account find this iPhone's folder and write into it.";
-"Open Pockii on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "Open Pockii on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab.";
+"Open DeskDash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab." = "Open DeskDash on the iPhone once, signed in to the same iCloud account: this Mac then finds its folder by itself. Or choose a shared folder in the Macs tab.";
 "The iPhone's iCloud folder (by itself)" = "The iPhone's iCloud folder (by itself)";
 "Also reads" = "Also reads";
 "Stop reading this folder" = "Stop reading this folder";
 
 /* Automatic updates */
-"Automatic Pockii updates" = "Automatic Pockii updates";
-"Check iCloud Drive at login and hourly. Replace only installed Pockii apps and share update results using this Mac’s Pockii ID." = "Check iCloud Drive at login and hourly. Replace only installed Pockii apps and share update results using this Mac’s Pockii ID.";
+"Automatic DeskDash updates" = "Automatic DeskDash updates";
+"Check iCloud Drive at login and hourly. Replace only installed DeskDash apps and share update results using this Mac’s DeskDash ID." = "Check iCloud Drive at login and hourly. Replace only installed DeskDash apps and share update results using this Mac’s DeskDash ID.";
 "Enable and check now" = "Enable and check now";
 "Cancel" = "Cancel";
 "Pause updates" = "Pause updates";
 "Updates enabled. See Other Macs for results." = "Updates enabled. See Other Macs for results.";
 "Could not change update settings." = "Could not change update settings.";
-"No Pockii login service found." = "No Pockii login service found.";
+"No DeskDash login service found." = "No DeskDash login service found.";
 "Running build %@" = "Running build %@";
 "Installation reported · %@ · %@" = "Installation reported · %@ · %@";
 "Waiting to update · %@" = "Waiting to update · %@";
@@ -619,10 +619,10 @@
 
 /* Mac settings */
 "[overview] Inactive" = "Inactive";
-"[phone] Waiting for iPhone" = "Open Pockii on your iPhone to read this iCloud folder automatically.";
+"[phone] Waiting for iPhone" = "Open DeskDash on your iPhone to read this iCloud folder automatically.";
 "Use automatic folder" = "Use automatic folder";
 "[Macs] Automatic publishing" = "When sharing is on, this Mac writes to the iPhone’s iCloud folder and any folder you choose. Turn off writing below to stop publishing to both.";
-"[brand] Pockii" = "Pockii";
+"[brand] DeskDash" = "DeskDash";
 
 "Last report %@" = "Last report %@";
 "No reports" = "No reports";
@@ -659,7 +659,7 @@
 "Token totals by tool" = "Token totals by tool";
 "Built-in plan limits" = "Built-in plan limits";
 "Custom meter labels and values" = "Custom meter labels and values";
-"Open Pockii to check iCloud sync." = "Open Pockii to check iCloud sync.";
+"Open DeskDash to check iCloud sync." = "Open DeskDash to check iCloud sync.";
 "%d recent reports" = "%d recent reports";
 "%d delayed reports" = "%d delayed reports";
 "Partial activity" = "Partial activity";
