@@ -45,7 +45,7 @@ extension Font {
 
 enum Say {
     static func stale(_ mac: RemoteStatus, at now: Date) -> String {
-        mac.reportDelayed(at: now) ? Words.t("Delayed") : Words.t("No update")
+        ReportMark(mac, at: now).title
     }
 
     static func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }

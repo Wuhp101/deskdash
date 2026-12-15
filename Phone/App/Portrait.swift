@@ -212,6 +212,9 @@ private struct PortraitDevice: View {
                 }
             }
             .font(typeSize.reading(14, .subheadline))
+            if !offline, mac.reportedActivity?.uncertain == true {
+                Text(Words.t("Partial activity")).font(typeSize.reading(13, .footnote)).foregroundStyle(Ink.amber)
+            }
             if !offline, let system = mac.system {
                 let metrics = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
                                       : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))

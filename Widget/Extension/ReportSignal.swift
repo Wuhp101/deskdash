@@ -27,6 +27,14 @@ enum ReportMark {
         }
     }
 
+    func status(age: String) -> String {
+        switch self {
+        case .recent: title + " · " + age
+        case .delayed: Words.t("Delayed · %@", age)
+        case .missing: Words.t("Last report %@", age)
+        }
+    }
+
     func icon(_ size: CGFloat) -> some View {
         ReportTrace(state: self)
             .stroke(style: StrokeStyle(lineWidth: max(1.3, size * 0.095), lineCap: .round, lineJoin: .round))

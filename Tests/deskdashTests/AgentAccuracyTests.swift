@@ -20,6 +20,14 @@ final class AgentAccuracyTests: XCTestCase {
         }
     }
 
+    func testUnknownDoesNotBecomeIdle() {
+        let cfg = Config.Agents()
+        let old = now - cfg.doneMinutes * 60
+        XCTAssertEqual(AgentsService.state("new-status", since: old, started: nil, now: now, cfg: cfg), .unknown)
+        XCTAssertEqual(AgentsService.state("done", since: old, started: nil, now: now, cfg: cfg), .idle)
+        XCTAssertNil(AgentsService.state("new-status", since: now - cfg.maxIdleHours * 3600, started: nil, now: now, cfg: cfg))
+    }
+
     func testTransitions() {
         func sample(_ state: AgentSession.State, _ offset: Double) -> AgentSession {
             AgentSession(id: "sample", kind: .codex, name: "Example", project: "", state: state,
@@ -290,5 +298,16 @@ extension AgentAccuracyTests {
                 XCTAssertFalse(String(decoding: record, as: UTF8.self).contains("fictional-sensitive-input"))
             }
         }
+    }
+}
+
+extension AgentAccuracyTests {
+    func testIncompleteStartupDoesNotAnnounceRestoredWait() {
+        var tracker = SessionTracker()
+        let wait = AgentSession(id: "sample", kind: .codex, name: "", project: "", state: .waiting, since: now, detail: nil)
+        _ = tracker.observe([], now: now, complete: false)
+        XCTAssertFalse(tracker.observe([wait], now: now + 1).waiting)
+        let next = AgentSession(id: "next", kind: .claude, name: "", project: "", state: .waiting, since: now + 2, detail: nil)
+        XCTAssertTrue(tracker.observe([wait, next], now: now + 2).waiting)
     }
 }

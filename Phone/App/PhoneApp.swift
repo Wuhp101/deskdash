@@ -115,7 +115,7 @@ final class PhoneModel: ObservableObject {
     private var timer: Timer?
     private var attention = PhoneAttentionTracker()
     @Published var review: PhoneAttention?
-    private var lastRead = Date.distantPast
+    private var retry = ReportRetry()
     private var lastTurn = Date()
     private var lastWidgetPresence: [WidgetReportPresence] = []
 
@@ -185,8 +185,7 @@ final class PhoneModel: ObservableObject {
         if settings.turns, !paused, inspected == nil, review == nil, alert == nil, !showSettings, now.timeIntervalSince(lastTurn) >= settings.seconds {
             step(1, user: false)
         }
-        if PhoneReportScope.due(at: now, lastRead: lastRead, hasSource: hasSource,
-                                pending: snapshot?.downloading?.isEmpty == false) { refresh() }
+        if retry.due(at: now, normal: hasSource ? 15 : 60) { refresh() }
     }
 
     func deferTurn() { lastTurn = Date() }
@@ -202,8 +201,8 @@ final class PhoneModel: ObservableObject {
     /// Reads the folder off the main thread; the widgets are asked to redraw when what they show changed.
     func refresh() {
         guard !reading else { return }
-        lastRead = Date()
         if PhoneShared.demo {
+            retry.record(pending: false, at: Date())
             snapshot = .demo(Date())
             return
         }
@@ -219,6 +218,8 @@ final class PhoneModel: ObservableObject {
                 model.reading = false
                 guard PhoneShared.scope == active else { model.sourceChanged(); return }
                 model.applyAwake()
+                let pending = fresh.map { $0.downloading?.isEmpty == false || $0.problems?.isEmpty == false }
+                model.retry.record(pending: pending ?? (hadFolder || PhoneShared.hasFolder || previous != nil), at: Date())
                 if let fresh {
                     model.snapshot = fresh
                     model.problem = nil
@@ -321,6 +322,7 @@ final class PhoneModel: ObservableObject {
     }
 
     func sourceChanged() {
+        retry = ReportRetry()
         WatchBridge.shared.refresh()
         history = []
         origin = nil

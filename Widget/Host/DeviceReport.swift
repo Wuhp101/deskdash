@@ -71,11 +71,9 @@ struct DeviceReport: View {
                             if let battery = mac.battery {
                                 fact(Words.t("Battery"), value: (battery.onPower ? "⚡︎ " : "") + percent(battery.level))
                             }
-                            if let a = mac.reportedActivity, !mac.offline(at: now) {
-                                fact(Words.t("Agents"), value: Words.t("%d waiting", a.waiting) + " · " + Words.t("%d working", a.working))
-                            }
                         }.monospacedDigit()
                         if !mac.offline(at: now) {
+                            fact(Words.t("Agents"), value: activityText(mac))
                             fact(Words.t("Tokens today"), value: usageText(mac))
                         }
                         ForEach(Array((mac.models ?? []).prefix(8).enumerated()), id: \.offset) { _, sample in
@@ -103,9 +101,19 @@ struct DeviceReport: View {
         .environment(\.colorScheme, .dark)
     }
 
+    private func activityText(_ mac: RemoteStatus) -> String {
+        guard let a = mac.reportedActivity else { return Words.t("Activity unavailable") }
+        var parts = [String]()
+        if !a.uncertain || a.waiting > 0 { parts.append(Words.t("%d waiting", a.waiting)) }
+        if !a.uncertain || a.working > 0 { parts.append(Words.t("%d working", a.working)) }
+        if a.uncertain { parts.append(Words.t("Partial activity")) }
+        return parts.joined(separator: " · ")
+    }
+
     private func usageText(_ mac: RemoteStatus) -> String {
         if let tokens = mac.currentTokens(at: now) {
-            return tokens.today > 0 ? tokens.today.formatted(.number.locale(Words.locale)) : Words.t("No usage recorded")
+            let value = tokens.today > 0 ? tokens.today.formatted(.number.locale(Words.locale)) : Words.t("No usage recorded")
+            return tokens.dayStart == nil ? value + " · " + Words.t("Usage unverified") : value
         }
         switch mac.currentUsageGap(at: now) {
         case .incomplete: return Words.t("Incomplete usage data")

@@ -59,13 +59,13 @@ final class RemoteStatusDecodingTests: XCTestCase {
                 XCTAssertNil(m.every)
             },
             Case(name: "a newer deskdash's file: unknown parts ignored",
-                 json: #"{"version":3,"id":"b2","name":"Office iMac","written":\#(ms),"gpuCores":40,"agents":{"waiting":2,"blocked":5},"tokens":{"today":5,"cost":1.2}}"#,
+                 json: #"{"version":3,"id":"b2","name":"Office iMac","written":\#(ms),"gpuCores":40,"agents":{"waiting":2,"blocked":5},"tokens":{"today":5,"week":8,"cost":1.2}}"#,
                  decodes: true) { m in
                 XCTAssertEqual(m.version, 3)
                 XCTAssertEqual(m.agents?.waiting, 2)
                 XCTAssertEqual(m.agents?.working, 0)
                 XCTAssertEqual(m.tokens?.today, 5)
-                XCTAssertEqual(m.tokens?.week, 0)
+                XCTAssertEqual(m.tokens?.week, 8)
             },
             Case(name: "a part of another shape is left out, not the file",
                  json: #"{"name":"Mac","written":\#(ms),"system":{"cpu":"high"},"battery":[1],"agents":{"waiting":2}}"#,
@@ -737,7 +737,7 @@ extension ReportSummaryTests {
 
     func testMissingCountsDoNotBecomeZero() throws {
         for (payload, valid) in [
-            (#"{"week":23}"#, false), (#"{"today":null,"week":23}"#, false),
+            (#"{"today":5}"#, false), (#"{"today":0}"#, false), (#"{"week":23}"#, false), (#"{"today":null,"week":23}"#, false),
             (#"{"today":"12","week":23}"#, false), (#"{"today":12,"week":"23"}"#, false),
             (#"{"today":12,"week":23,"byAgent":{"codex":"12"}}"#, false),
             (#"{"today":0,"week":23}"#, true), (#"{"today":12,"week":23}"#, true)
@@ -882,8 +882,9 @@ extension ReportSummaryTests {
             (14, true, false, false), (15, true, false, true),
             (2, true, true, false), (3, true, true, true), (-3600, false, false, true)
         ] {
-            XCTAssertEqual(PhoneReportScope.due(at: now, lastRead: now - age,
-                                                 hasSource: configured, pending: downloading), due)
+            var retry = ReportRetry()
+            retry.record(pending: configured && downloading, at: now - age)
+            XCTAssertEqual(retry.due(at: now, normal: configured ? 15 : 60), due)
         }
     }
 }
@@ -1110,6 +1111,77 @@ final class UsageGapTests: XCTestCase {
             let bytes = Data(#"{"name":"Sample","written":1800000000000,"usageGap":"\#(text)"}"#.utf8)
             let decoded = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: bytes)
             XCTAssertEqual(decoded.currentUsageGap(at: now), text == "scanning" ? .scanning : nil)
+        }
+    }
+}
+
+extension ReportSummaryTests {
+    func testRetryIsBoundedResetsAndSurvivesClockChanges() {
+        for normal in [15.0, 60.0] {
+            var schedule = ReportRetry()
+            XCTAssertTrue(schedule.due(at: now, normal: normal))
+            for delay in [3.0, 6, 12, 24, 48, 60, 60] {
+                schedule.record(pending: true, at: now)
+                XCTAssertFalse(schedule.due(at: now + min(normal, delay) - 0.1, normal: normal))
+                XCTAssertTrue(schedule.due(at: now + min(normal, delay), normal: normal))
+                XCTAssertTrue(schedule.due(at: now - 1, normal: normal))
+            }
+            schedule.record(pending: false, at: now)
+            XCTAssertFalse(schedule.due(at: now + normal - 1, normal: normal))
+            schedule.record(pending: true, at: now)
+            XCTAssertTrue(schedule.due(at: now + 3, normal: normal))
+        }
+    }
+
+    func testAmbiguousActivityAndClockCorrection() {
+        var active = mac("a")
+        active.agents = .init(waiting: 1)
+        var tracker = WaitingTracker()
+        XCTAssertFalse(tracker.observe([active], at: now))
+        var gap = active
+        gap.written = now + 1
+        gap.agents = .init()
+        gap.agents?.record("unknown")
+        XCTAssertEqual(ReportSummary([gap], at: now + 1).activityCoverage, .partial)
+        XCTAssertFalse(tracker.observe([gap], at: now + 1))
+        active.written = now + 2
+        XCTAssertFalse(tracker.observe([active], at: now + 2))
+        var idle = mac("a", age: 3600)
+        idle.agents = .init()
+        idle.agents?.record("replyEnded")
+        XCTAssertEqual(ReportSummary([idle], at: idle.written).activityCoverage, .complete)
+        XCTAssertFalse(tracker.observe([idle], at: idle.written))
+        active.written = idle.written + 1
+        XCTAssertTrue(tracker.observe([active], at: active.written))
+    }
+
+    func testDamagedCountsDoNotBecomeActivityOrZeroUsage() throws {
+        var sample = mac("a")
+        sample.sessions = [.init(kind: "codex", name: "", project: "", state: "waiting", since: now)]
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: RemoteStatus.coder().0.encode(sample)) as? [String: Any])
+        for counts: Any in [NSNull(), ["waiting": "bad"], [:] as [String:Int]] {
+            object["agents"] = counts
+            object["tokens"] = ["today": 11, "week": 10]
+            let data = try JSONSerialization.data(withJSONObject: object)
+            let received = try RemoteStatus.coder().1.decode(RemoteStatus.self, from: data)
+            XCTAssertEqual(received.reportedActivity?.waiting, counts is NSNull ? 1 : nil)
+            XCTAssertNil(received.currentTokens(at: now))
+            XCTAssertEqual(received.currentUsageGap(at: now), .unverified)
+        }
+    }
+
+    func testWidgetRedrawForPhaseAndCoverage() {
+        let idle = RemoteStatus(id: "a", name: "Example", written: now, agents: .init())
+        for exact in [true, false] {
+            func key(_ m: RemoteStatus, _ date: Date) -> WidgetReportPresence {
+                WidgetReportPresence(m, at: date, exactWaiting: exact)
+            }
+            for state in ["unknown", "working"] {
+                var changed = idle
+                changed.agents?.record(state)
+                XCTAssertNotEqual(key(changed, now), key(idle, now))
+            }
+            XCTAssertNotEqual(key(idle, now + idle.offlineAfter + 1), key(idle, now + idle.offlineAfter + 601))
         }
     }
 }

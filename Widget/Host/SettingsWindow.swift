@@ -597,8 +597,7 @@ struct OverviewPage: View {
             let age = MacsTab.ago(mac.written, now)
             let late = mac.offline(at: now)
             let behind = MacsTab.behind(mac)
-            let report = late ? (mac.reportDelayed(at: now) ? t("Delayed · %@", age) : t("Last report %@", age))
-                              : t("Recent report") + " · " + age
+            let report = ReportMark(mac, at: now).status(age: age)
             let version = behind ? " · " + t("Older build: update it on that Mac (%@)", MacsTab.buildText(mac.build)) : ""
             return StatusRow(level: behind || late ? .warn : .ok,
                              symbol: "laptopcomputer", title: mac.name, detail: report + version, mark: ReportMark(mac, at: now),

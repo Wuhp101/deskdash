@@ -462,7 +462,6 @@
 /* The settings window: sections, Overview, the pictures of the widgets (SettingsWindow.swift). */
 "%@ limits" = "%@ 額度";
 "Album “%@”" = "相簿「%@」";
-"Last heard from %@" = "最後一次回報：%@";
 "Looking for the widgets on the desktop…" = "正在找桌面上的小工具…";
 "Needs you" = "需要你處理";
 "No DeskDash widget on the desktop yet." = "桌面上還沒有 DeskDash 小工具。";

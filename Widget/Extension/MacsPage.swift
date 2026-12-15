@@ -326,7 +326,7 @@ struct LastSeen: View {
 
     var body: some View {
         let age = now.timeIntervalSince(mac.written)
-        Text(mac.reportDelayed(at: now) ? Words.t("Delayed · %@", Words.ago(age)) : Words.t("Last report %@", Words.ago(age)))
+        Text(ReportMark(mac, at: now).status(age: Words.ago(age)))
             .font(.dash(size, .semibold))
             .foregroundStyle(age > Self.quietAfter ? Palette.secondary : Palette.waiting)
             .lineLimit(1)
@@ -355,7 +355,7 @@ struct MacAgents: View {
                 if !compact { Text(Words.t("Activity unavailable")).foregroundStyle(Palette.secondary) }
             } else if a.waiting == 0 && a.working == 0 {
                 if !compact {
-                    Text(Words.t("No agent working")).foregroundStyle(Palette.secondary)
+                    Text(a.uncertain ? Words.t("Partial activity") : Words.t("No agent working")).foregroundStyle(Palette.secondary)
                 }
             } else {
                 if a.waiting > 0 { count(a.waiting, Palette.waiting, Words.t("need you")) }

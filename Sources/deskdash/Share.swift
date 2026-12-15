@@ -250,7 +250,7 @@ final class SharePublisher {
         guard usage != .waiting else { return }
         let phone = RemoteFolder.phoneFolder
         let folders = targets(phone: phone)
-        schedule.record(at: now, every: every, retry: usage == .omit)
+        schedule.record(at: now, every: every, retry: usage == .omit || folders.isEmpty)
         guard !folders.isEmpty else {
             last = nil
             return
@@ -327,7 +327,7 @@ final class ShareReader {
     private let dash: Dashboard
     private(set) var macs: [RemoteStatus] = []
     private var reading = false
-    private var readAt = Date.distantPast
+    private var retry = ReportRetry()
     private var folderFor = ""
     private var lastDiagnostic: String?
     private var unlistedSince: Date?
@@ -341,9 +341,9 @@ final class ShareReader {
         self.ownID = ownID
     }
 
-    /// Called once a second; reads every minute.
+    /// Normal reads are one minute apart. Retry incomplete reads sooner.
     func tick(_ now: Date = Date()) {
-        guard !reading, now < readAt || now.timeIntervalSince(readAt) >= 60 || folderFor != dash.config.share.folder else { return }
+        guard !reading, retry.due(at: now, normal: 60) || folderFor != dash.config.share.folder else { return }
         refresh()
     }
 
@@ -353,7 +353,6 @@ final class ShareReader {
         guard !reading else { return }
         let setting = dash.config.share.folder
         let folder = RemoteFolder.shared(setting)  // the iPhone app's folder while the setting is ""
-        readAt = Date()
         if folderFor != setting {
             folderFor = setting
             lastDiagnostic = nil
@@ -361,7 +360,7 @@ final class ShareReader {
             if !macs.isEmpty { macs = []; changed?(macs) }
         }
         guard !folder.isEmpty else {
-            if !macs.isEmpty { macs = []; changed?(macs) }
+            accept(RemoteFolder.Scan())
             then?()
             return
         }
@@ -375,19 +374,24 @@ final class ShareReader {
                 refresh(then: then)
                 return
             }
-            let now = Date()
-            unlistedSince = scan.listed ? nil : unlistedSince ?? now
-            let diagnostic = ShareDiagnostics.scan(scan)
-            if lastDiagnostic != diagnostic {
-                log(diagnostic)
-                lastDiagnostic = diagnostic
-            }
-            let next = Self.merge(macs, scan, unlistedFor: unlistedSince.map { now.timeIntervalSince($0) } ?? 0)
-            if next != macs {
-                macs = next
-                changed?(macs)
-            }
+            accept(scan)
             then?()
+        }
+    }
+
+    private func accept(_ scan: RemoteFolder.Scan) {
+        let now = Date()
+        retry.record(pending: !scan.listed || !scan.downloading.isEmpty || !scan.problems.isEmpty, at: now)
+        unlistedSince = scan.listed ? nil : min(unlistedSince ?? now, now)
+        let diagnostic = ShareDiagnostics.scan(scan)
+        if lastDiagnostic != diagnostic {
+            log(diagnostic)
+            lastDiagnostic = diagnostic
+        }
+        let next = Self.merge(macs, scan, unlistedFor: unlistedSince.map { now.timeIntervalSince($0) } ?? 0, now: now)
+        if next != macs {
+            macs = next
+            changed?(macs)
         }
     }
 

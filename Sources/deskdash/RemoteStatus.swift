@@ -145,6 +145,9 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
             }
         }
 
+        /// "Other" also carries known terminal outcomes from newer senders.
+        var uncertain: Bool { counts.contains { $0.0 == "unknown" && $0.1 > 0 } }
+
         var counts: [(String, Int)] {
             let basic = [("waiting", waiting), ("working", working), ("done", done), ("idle", idle)]
             guard let outcomes else { return basic + [("unknown", other)] }
@@ -213,7 +216,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         /// Validate all counts before stripping unknown labels. A custom history key might be a
         /// project or account name. Its usage stays in the total without forwarding that string.
         var publishable: Self? {
-            guard today >= 0, week >= 0 else { return nil }
+            guard today >= 0, week >= today else { return nil }
             var dailyRoom = today
             var weeklyRoom = week
             for value in weekByAgent.values {
@@ -254,7 +257,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
             dayStart = try c.decodeIfPresent(Date.self, forKey: .dayStart)
             weekStart = try c.decodeIfPresent(Date.self, forKey: .weekStart)
             today = try c.decode(Int.self, forKey: .today)
-            week = try c.decodeIfPresent(Int.self, forKey: .week) ?? 0
+            week = try c.decode(Int.self, forKey: .week)
             byAgent = try c.decodeIfPresent([String: Int].self, forKey: .byAgent) ?? [:]
             weekByAgent = try c.decodeIfPresent([String: Int].self, forKey: .weekByAgent) ?? [:]
         }
@@ -299,9 +302,18 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
             }
             models = valid.isEmpty ? nil : valid
         }
-        sessions = try? c.decodeIfPresent([WidgetFeed.Session].self, forKey: .sessions)
+        // Only legacy senders without an aggregate may use the session fallback.
+        // A damaged aggregate plus a truncated list cannot establish a total.
+        let invalidActivity = agents == nil && c.contains(.agents) && (try? c.decodeNil(forKey: .agents)) != true
+        sessions = invalidActivity ? nil : try? c.decodeIfPresent([WidgetFeed.Session].self, forKey: .sessions)
         tokens = (try? c.decodeIfPresent(Tokens.self, forKey: .tokens))?.publishable
-        if tokens == nil { usageGap = try? c.decodeIfPresent(UsageGap.self, forKey: .usageGap) }
+        if tokens == nil {
+            if c.contains(.tokens), (try? c.decodeNil(forKey: .tokens)) != true {
+                usageGap = .unverified
+            } else {
+                usageGap = try? c.decodeIfPresent(UsageGap.self, forKey: .usageGap)
+            }
+        }
         meters = try? c.decodeIfPresent(MeterList.self, forKey: .meters)
         build = try? c.decodeIfPresent(Build.self, forKey: .build)
         observedAt = try? c.decodeIfPresent(Date.self, forKey: .observedAt)
@@ -894,15 +906,28 @@ enum RemoteFolder {
     #endif
 }
 
+/// Briefly retry a transient iCloud failure. Bound repeated work on a permanently
+/// unreadable file. Deadlines start at completion so a slow read cannot spin.
+struct ReportRetry {
+    private var failures = 0
+    private var finished: Date?
+
+    mutating func record(pending: Bool, at now: Date) {
+        failures = pending ? min(failures + 1, 6) : 0
+        finished = now
+    }
+
+    func due(at now: Date, normal: TimeInterval) -> Bool {
+        guard let finished, now >= finished else { return true }
+        let interval = failures == 0 ? normal : min(normal, Double(3 << (failures - 1)))
+        return now.timeIntervalSince(finished) >= interval
+    }
+}
+
 /// Local generation for a chosen-folder change. Never put a bookmark or a path in the cache.
 struct PhoneReportScope: Codable, Equatable, Sendable {
     let generation: Data
     let demo: Bool
-
-    static func due(at now: Date, lastRead: Date, hasSource: Bool, pending: Bool) -> Bool {
-        let interval: TimeInterval = !hasSource ? 60 : pending ? 3 : 15
-        return now < lastRead || now.timeIntervalSince(lastRead) >= interval
-    }
 
     func accepts(_ stored: Self?) -> Bool { !demo && stored == self }
 
@@ -1008,19 +1033,22 @@ struct ReportSummary: Equatable, Sendable {
     var waiting = 0
     var reportingActivity = 0
 
+    private var uncertain = false
     enum ActivityCoverage { case unavailable, partial, complete }
 
     /// Include stale visible Macs when deciding if a fleet total is known.
     var activityCoverage: ActivityCoverage {
         guard reportingActivity > 0 else { return .unavailable }
-        return stale == 0 && reportingActivity == recent ? .complete : .partial
+        return !uncertain && stale == 0 && reportingActivity == recent ? .complete : .partial
     }
 
     init(_ visible: [RemoteStatus], at now: Date) {
         for mac in visible {
             guard !mac.offline(at: now) else { stale += 1; continue }
             recent += 1
-            guard let count = mac.reportedActivity?.waiting, count >= 0 else { continue }
+            guard let activity = mac.reportedActivity else { continue }
+            let count = activity.waiting
+            if activity.uncertain { uncertain = true }
             reportingActivity += 1
             waiting += min(Int.max - waiting, count)
         }
@@ -1033,6 +1061,7 @@ struct WidgetReportPresence: Equatable {
     let id: String
     let name: String
     let stale: Bool
+    let delayed, uncertain, working: Bool
     let waiting: Int?
     let system, battery, usage, sessions, models: Bool
     let meters: Set<String>
@@ -1041,7 +1070,11 @@ struct WidgetReportPresence: Equatable {
         id = mac.id
         name = mac.name
         stale = mac.offline(at: now)
-        waiting = mac.reportedActivity.map { exactWaiting ? $0.waiting : min(1, $0.waiting) }
+        delayed = mac.reportDelayed(at: now)
+        let activity = mac.reportedActivity
+        uncertain = activity?.uncertain == true
+        working = (activity?.working ?? 0) > 0
+        waiting = activity.map { exactWaiting ? $0.waiting : min(1, $0.waiting) }
         system = mac.system != nil
         battery = mac.battery != nil
         usage = mac.tokens != nil
@@ -1215,14 +1248,16 @@ struct WaitingTracker {
     private(set) var triggeredIDs: Set<String> = []
 
     mutating func observe(_ visible: [RemoteStatus], at now: Date) -> Bool {
-        seen = seen.filter { now.timeIntervalSince($0.value.written) < RemoteStatus.forgetAfter }
-        latestReport = latestReport.filter { now.timeIntervalSince($0.value) < RemoteStatus.forgetAfter }
+        seen = seen.filter { $0.value.written <= now + 120 && now.timeIntervalSince($0.value.written) < RemoteStatus.forgetAfter }
+        latestReport = latestReport.filter { $0.value <= now + 120 && now.timeIntervalSince($0.value) < RemoteStatus.forgetAfter }
         triggeredIDs.removeAll()
         for mac in visible where !mac.offline(at: now) {
             if let latest = latestReport[mac.id], latest >= mac.written { continue }
             latestReport[mac.id] = mac.written
             let starts = mac.sessions?.filter { $0.state == "waiting" && $0.since <= mac.written }.map(\.since)
             guard let count = mac.reportedActivity?.waiting, count >= 0 else { continue }
+            // An incomplete zero is not proof that the previous wait was answered.
+            if count == 0 && mac.reportedActivity?.uncertain == true { continue }
             let before = seen[mac.id]
             let dates = starts.flatMap { $0.count == count ? Set($0) : nil }
             if started && count > 0 {

@@ -459,7 +459,6 @@
 /* The settings window: sections, Overview, the pictures of the widgets (SettingsWindow.swift). */
 "%@ limits" = "%@ limits";
 "Album “%@”" = "Album “%@”";
-"Last heard from %@" = "Last heard from %@";
 "Looking for the widgets on the desktop…" = "Looking for the widgets on the desktop…";
 "Needs you" = "Needs you";
 "No DeskDash widget on the desktop yet." = "No DeskDash widget on the desktop yet.";

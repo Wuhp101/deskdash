@@ -469,7 +469,6 @@
 /* The settings window: sections, Overview, the pictures of the widgets (SettingsWindow.swift). */
 "%@ limits" = "%@ の上限";
 "Album “%@”" = "アルバム「%@」";
-"Last heard from %@" = "最終連絡：%@";
 "Looking for the widgets on the desktop…" = "デスクトップのウィジェットを探しています…";
 "Needs you" = "対応が必要";
 "No DeskDash widget on the desktop yet." = "デスクトップにまだ DeskDash ウィジェットがありません。";

@@ -70,8 +70,8 @@ struct SessionTracker {
     private var previous: [String: (state: AgentSession.State, since: Date, evidence: Date, observed: Date)] = [:]
     private var baselined = false
 
-    mutating func observe(_ records: [AgentSession], now: Date) -> (sessions: [AgentSession], waiting: Bool, finished: Bool) {
-        previous = previous.filter { now.timeIntervalSince($0.value.observed) < 86400 }
+    mutating func observe(_ records: [AgentSession], now: Date, complete: Bool = true) -> (sessions: [AgentSession], waiting: Bool, finished: Bool) {
+        previous = previous.filter { $0.value.evidence <= now + 60 && now.timeIntervalSince($0.value.observed) < 86400 }
         let valid = records.filter { $0.evidenceTime <= now + 60 && $0.since <= $0.evidenceTime }
         func conflict(_ record: AgentSession, since: Date) -> AgentSession {
             AgentSession(id: record.id, kind: record.kind, name: "", project: "", state: .unknown,
@@ -88,7 +88,7 @@ struct SessionTracker {
         for var s in latest.values {
             let before = previous[s.id]
             if let before {
-                if s.evidenceTime < before.evidence && before.evidence <= now + 60 { continue }
+                if s.evidenceTime < before.evidence { continue }
                 if s.evidenceTime == before.evidence {
                     // The same record can age out without a new event. Otherwise
                     // disagreement remains unknown until a newer observation.
@@ -106,7 +106,8 @@ struct SessionTracker {
             }
             previous[s.id] = (s.state, s.since, s.evidenceTime, now)
         }
-        baselined = true
+        // Recovering an unreadable registry is not an agent transition.
+        if complete && latest.count == sessions.count && valid.count == records.count { baselined = true }
         return (sessions.sorted(), waiting, finished)
     }
 }
@@ -209,7 +210,7 @@ final class AgentsService {
         }
         lastSources = cfg
         let scan = registries.read(cfg, home: WidgetFeed.home, now: now)
-        let events = tracker.observe(scan.sessions, now: now)
+        let events = tracker.observe(scan.sessions, now: now, complete: scan.complete)
         let found = events.sessions
         let complete = scan.complete && Set(scan.sessions.map(\.id)).count == found.count
         if dash.activityComplete != complete { dash.activityComplete = complete }
@@ -406,7 +407,7 @@ final class AgentsService {
             }
         }
         guard age < cfg.maxIdleHours * 3600 else { return nil }
-        return age < cfg.doneMinutes * 60 ? outcome : .idle
+        return outcome == .unknown || age < cfg.doneMinutes * 60 ? outcome : .idle
     }
 
     private static func projectName(_ cwd: String?) -> String {

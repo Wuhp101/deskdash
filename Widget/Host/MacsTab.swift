@@ -197,7 +197,7 @@ struct MacsTab: View {
         let behind = Self.behind(mac)
         return LabeledContent {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(offline ? t("Last heard from %@", ago) : Words.t("Recent report") + " · " + ago)
+                Text(ReportMark(mac, at: now).status(age: ago))
                     .foregroundStyle(offline ? warning : Color.secondary)
                 Text(Self.buildText(mac.build))
                     .font(.caption)
