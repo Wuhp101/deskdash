@@ -772,6 +772,24 @@ enum RemoteFolder {
     }
 
     #if os(macOS)
+    /// Lets this whole process bring down iCloud folders and files that macOS has evicted to save space ("dataless").
+    /// A background job (the feeder's ProcessType Background) may start with that off: then any lstat, write or listing
+    /// inside an evicted folder fails with EDEADLK (11) until something else touches the folder. That kept the iPhone's
+    /// folder without this Mac's report and the relayed ones for days (2026-12-17 to 12-20). Call it before reading or
+    /// writing a shared folder: two system calls when it is already on.
+    static func allowEvictedFiles() {
+        guard !allowsEvictedFiles else { return }
+        if setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS,
+                          IOPOL_MATERIALIZE_DATALESS_FILES_ON) != 0 {
+            FileHandle.standardError.write(Data("share: could not allow evicted iCloud files (errno \(errno))\n".utf8))
+        }
+    }
+
+    /// Whether this process may bring down evicted iCloud items (`allowEvictedFiles`).
+    static var allowsEvictedFiles: Bool {
+        getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS) == IOPOL_MATERIALIZE_DATALESS_FILES_ON
+    }
+
     /// A suffix is not proof that another app's container belongs to this release.
     static var phoneFolder: URL? {
         let bundle = Bundle.main

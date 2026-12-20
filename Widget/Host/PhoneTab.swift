@@ -20,6 +20,7 @@ final class PhoneSettingsStore: ObservableObject {
 
     /// Reads `path` off the main thread (iCloud may make a read wait while it brings a file down).
     func load(_ path: String, periodic: Bool = false) {
+        RemoteFolder.allowEvictedFiles()
         if periodic && pendingRead != nil { return }
         pendingRead = nil
         guard !path.isEmpty else {

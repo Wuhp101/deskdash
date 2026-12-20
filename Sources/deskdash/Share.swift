@@ -183,6 +183,7 @@ final class SharePublisher {
     var keepsID = true
 
     init(dash: Dashboard) {
+        RemoteFolder.allowEvictedFiles()
         self.dash = dash
     }
 
@@ -246,6 +247,7 @@ final class SharePublisher {
 
     func publish(_ now: Date = Date(), scanningSince: Date?) {
         guard dash.config.share.publish else { return }
+        RemoteFolder.allowEvictedFiles()
         let usage = PublicationSchedule.usage(at: now, started: scanningSince, enabled: dash.config.share.usage)
         guard usage != .waiting else { return }
         let phone = RemoteFolder.phoneFolder
@@ -337,6 +339,7 @@ final class ShareReader {
     private let ownID: (Bool) -> String
 
     init(dash: Dashboard, ownID: @escaping (Bool) -> String = MachineID.current) {
+        RemoteFolder.allowEvictedFiles()
         self.dash = dash
         self.ownID = ownID
     }

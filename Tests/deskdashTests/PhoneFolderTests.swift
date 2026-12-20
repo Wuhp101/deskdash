@@ -461,4 +461,19 @@ extension PhoneFolderTests {
         XCTAssertEqual(next.counts?.matchingDirect, 2)
         XCTAssertTrue(next.shouldReplace(first, at: now + 60))
     }
+
+    /// A background job may start unable to bring down evicted iCloud items (EDEADLK on any lstat or write inside an
+    /// evicted folder); the share side turns that on for the whole process.
+    func testAllowsEvictedICloudFiles() {
+        let was = getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS)
+        defer { setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, max(was, 0)) }
+        for start in [IOPOL_MATERIALIZE_DATALESS_FILES_OFF, IOPOL_MATERIALIZE_DATALESS_FILES_DEFAULT,
+                      IOPOL_MATERIALIZE_DATALESS_FILES_ON] {
+            setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, start)
+            RemoteFolder.allowEvictedFiles()
+            XCTAssertTrue(RemoteFolder.allowsEvictedFiles, "from \(start)")
+            RemoteFolder.allowEvictedFiles()
+            XCTAssertTrue(RemoteFolder.allowsEvictedFiles, "again from \(start)")
+        }
+    }
 }
