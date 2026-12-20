@@ -355,3 +355,7 @@ critical level, and at a value of 0 the label alone is shown. The first meter's 
 other meter is a row: its `label`, "value / limit unit", and a bar of the share reached when it has a `limit`. A tap
 folds the card to its headline and back; the choice is kept on the iPhone. The landscape page lists each group's
 first meter before the plan limits.
+
+While such a group is on it the limits page is titled "Progress and limits". On the Macs page, the card of the Mac
+that reported a group carries that group's headline under its name. With `share.sessionNames` on, that Mac's
+sessions are listed by name on the Agents page instead of as a count.

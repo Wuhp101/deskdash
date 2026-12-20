@@ -51,7 +51,10 @@ struct PortraitHeading: View {
         case .overview: Words.t("Your Macs")
         case .agents: Words.t("Agents")
         case .tokens: Words.t("Tokens")
-        case .limits: Words.t("Plan limits")
+        case .limits:
+            // With a group of the owner's own meters on it (a job's progress), the page is no longer only plan limits.
+            MeterGroup.split(model.snapshot?.meters(at: model.now) ?? []).groups.isEmpty
+                ? Words.t("Plan limits") : Words.t("Progress and limits")
         case .mac(let id): model.snapshot?.shown(at: model.now).first { $0.id == id }?.name ?? Words.t("System")
         }
     }
@@ -214,6 +217,17 @@ private struct PortraitDevice: View {
             .font(typeSize.reading(14, .subheadline))
             if !offline, mac.reportedActivity?.uncertain == true {
                 Text(Words.t("Partial activity")).font(typeSize.reading(13, .footnote)).foregroundStyle(Ink.amber)
+            }
+            // What this Mac's own group of meters says it is doing (a job's progress), as the limits page headlines it.
+            if !offline, let head = MeterGroup.split(mac.meters?.all ?? []).groups.first?.meters.first {
+                let tone = Tint.level(head.reading(at: now).level)
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Circle().fill(tone).frame(width: 8, height: 8)
+                    Text(verbatim: head.name).foregroundStyle(Ink.muted).lineLimit(1)
+                    Text(verbatim: MeterGroup.headline(head, at: now)).foregroundStyle(tone).monospacedDigit().lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .font(typeSize.reading(15, .subheadline, .semibold)).minimumScaleFactor(0.8)
             }
             if !offline, let system = mac.system {
                 let metrics = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
@@ -489,6 +503,23 @@ struct MeterGroup: Identifiable {
 
     static func isBuiltIn(_ group: String) -> Bool { group.hasPrefix("claude") || group.hasPrefix("chatgpt") }
 
+    private static func count(_ value: Double) -> String {
+        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+    }
+
+    /// "6 / 6 jobs" for an amount with a limit; otherwise the meter's usual figure.
+    static func amount(_ meter: Meter, at now: Date) -> String {
+        let unit = meter.unit.map { " " + $0 } ?? ""
+        if meter.kind != .window, let limit = meter.limit { return "\(count(meter.value)) / \(count(limit))\(unit)" }
+        return meter.figure(meter.reading(at: now))
+    }
+
+    /// The first meter of a group, as a sentence: its label and amount, or at 0 the label alone ("Stopped").
+    static func headline(_ head: Meter, at now: Date) -> String {
+        head.value == 0 ? (head.label ?? head.figure(head.reading(at: now)))
+                        : "\(head.label.map { $0 + " " } ?? "")\(amount(head, at: now))"
+    }
+
     /// The groups of two or more meters, in the order they first appear, and every other meter.
     static func split(_ meters: [Meter]) -> (groups: [MeterGroup], rest: [Meter]) {
         var order: [String] = []
@@ -523,17 +554,7 @@ struct MeterGroupCard: View {
     let now: Date
     @ObservedObject var folds: MeterFolds
 
-    private static func count(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
-    }
-
-    private func amount(_ meter: Meter) -> String {
-        let unit = meter.unit.map { " " + $0 } ?? ""
-        if meter.kind != .window, let limit = meter.limit {
-            return "\(Self.count(meter.value)) / \(Self.count(limit))\(unit)"
-        }
-        return meter.figure(meter.reading(at: now))
-    }
+    private func amount(_ meter: Meter) -> String { MeterGroup.amount(meter, at: now) }
 
     var body: some View {
         let head = group.meters[0]
@@ -550,8 +571,7 @@ struct MeterGroupCard: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Circle().fill(tone).frame(width: 10, height: 10)
-                    Text(verbatim: head.value == 0 ? (head.label ?? head.figure(reading))
-                                                   : "\(head.label.map { $0 + " " } ?? "")\(amount(head))")
+                    Text(verbatim: MeterGroup.headline(head, at: now))
                         .font(.dash(26, .heavy)).foregroundStyle(tone).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
