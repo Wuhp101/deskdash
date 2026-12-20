@@ -510,9 +510,17 @@ final class ReportSummaryTests: XCTestCase {
         let absent = mac("b")
         var old = mac("c", age: 86400)
         old.agents = .init(waiting: 1)
+        // A Mac that stopped reporting with nothing running (asleep, shut down) leaves nothing out; one that stopped
+        // with work under way, or that never shared its activity, does.
+        var asleep = mac("d", age: 86400)
+        asleep.agents = .init()
+        var busy = mac("e", age: 86400)
+        busy.agents = .init(working: 2)
+        let silent = mac("f", age: 86400)
         let rows: [([RemoteStatus], ReportSummary.ActivityCoverage)] = [
             ([], .unavailable), ([old], .unavailable), ([absent], .unavailable),
-            ([idle], .complete), ([idle, absent], .partial), ([idle, old], .partial)
+            ([idle], .complete), ([idle, absent], .partial), ([idle, old], .partial),
+            ([idle, asleep], .complete), ([idle, busy], .partial), ([idle, silent], .partial)
         ]
         for (reports, expected) in rows {
             XCTAssertEqual(ReportSummary(reports, at: now).activityCoverage, expected)

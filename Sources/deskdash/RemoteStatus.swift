@@ -1048,6 +1048,9 @@ extension WidgetFeed.System {
 struct ReportSummary: Equatable, Sendable {
     var recent = 0
     var stale = 0
+    /// Stale Macs whose last report had work under way or waiting, or no activity field at all: what they are doing
+    /// now is unknown. One that last reported nothing running (asleep, shut down) leaves nothing out of the total.
+    var staleWithWork = 0
     var waiting = 0
     var reportingActivity = 0
 
@@ -1057,12 +1060,16 @@ struct ReportSummary: Equatable, Sendable {
     /// Include stale visible Macs when deciding if a fleet total is known.
     var activityCoverage: ActivityCoverage {
         guard reportingActivity > 0 else { return .unavailable }
-        return !uncertain && stale == 0 && reportingActivity == recent ? .complete : .partial
+        return !uncertain && staleWithWork == 0 && reportingActivity == recent ? .complete : .partial
     }
 
     init(_ visible: [RemoteStatus], at now: Date) {
         for mac in visible {
-            guard !mac.offline(at: now) else { stale += 1; continue }
+            guard !mac.offline(at: now) else {
+                stale += 1
+                if let last = mac.reportedActivity, last.working == 0, last.waiting == 0, !last.uncertain {} else { staleWithWork += 1 }
+                continue
+            }
             recent += 1
             guard let activity = mac.reportedActivity else { continue }
             let count = activity.waiting
