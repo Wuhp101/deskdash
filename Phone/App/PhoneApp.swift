@@ -642,7 +642,11 @@ struct LimitsPage: View {
     let short: Bool
 
     var body: some View {
-        let meters = snapshot.meters(at: now).sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
+        // A group of someone's own meters leads with its first one (what it is doing now); its other rows are the
+        // portrait page's (MeterGroupCard).
+        let split = MeterGroup.split(snapshot.meters(at: now))
+        let meters = split.groups.map { $0.meters[0] }
+            + split.rest.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
         let rows = short ? 3 : 4
         VStack(spacing: short ? 12 : 16) {
             ForEach(Array(meters.prefix(rows).enumerated()), id: \.offset) { _, m in

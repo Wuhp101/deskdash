@@ -404,8 +404,12 @@ struct PortraitLimits: View {
     }
 
     func rows(_ readings: [Meter]) -> some View {
-        let meters = readings.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
+        // A group of someone's own meters (a job's progress, say) is one thing to its owner: it stays together, in the
+        // order its file gave, above the plan limits, instead of being scattered among them by how little is left.
+        let groups = MeterGroup.split(readings)
+        let meters = groups.rest.sorted { $0.reading(at: now).tightness < $1.reading(at: now).tightness }
         return VStack(spacing: 12) {
+            ForEach(groups.groups) { group in MeterGroupCard(group: group, now: now, folds: MeterFolds.shared) }
             ForEach(Array(meters.enumerated()), id: \.offset) { _, meter in
                 VStack(alignment: .leading, spacing: 9) {
                     MeterBar(meter: meter, now: now, size: 17)
@@ -474,5 +478,123 @@ struct ReminderReview: View {
         .padding(.horizontal, 16)
         .frame(maxWidth: 760, maxHeight: .infinity, alignment: .topLeading)
         .frame(maxWidth: .infinity)
+    }
+}
+
+
+/// Meters a file put in one group, other than the built-in plans': shown as one card.
+struct MeterGroup: Identifiable {
+    let id: String
+    let meters: [Meter]
+
+    static func isBuiltIn(_ group: String) -> Bool { group.hasPrefix("claude") || group.hasPrefix("chatgpt") }
+
+    /// The groups of two or more meters, in the order they first appear, and every other meter.
+    static func split(_ meters: [Meter]) -> (groups: [MeterGroup], rest: [Meter]) {
+        var order: [String] = []
+        var members: [String: [Meter]] = [:]
+        for meter in meters {
+            guard let group = meter.group, !isBuiltIn(group) else { continue }
+            if members[group] == nil { order.append(group) }
+            members[group, default: []].append(meter)
+        }
+        let kept = order.filter { (members[$0]?.count ?? 0) > 1 }
+        let rest = meters.filter { meter in !(meter.group.map(kept.contains) ?? false) }
+        return (kept.map { MeterGroup(id: $0, meters: members[$0] ?? []) }, rest)
+    }
+}
+
+/// Which group cards are folded to their headline; kept across launches.
+final class MeterFolds: ObservableObject {
+    static let shared = MeterFolds()
+    @Published private(set) var folded: Set<String>
+    private init() { folded = Set(UserDefaults.standard.stringArray(forKey: "foldedMeterGroups") ?? []) }
+    func toggle(_ id: String) {
+        if folded.contains(id) { folded.remove(id) } else { folded.insert(id) }
+        UserDefaults.standard.set(Array(folded), forKey: "foldedMeterGroups")
+    }
+}
+
+/// One group as a card: the first meter is the headline (what it is doing now, red when that has stopped), the
+/// group's `plan` a line under it, then each other meter as "label   value / limit" with a bar of how far along it
+/// is. A tap folds it to the headline and back.
+struct MeterGroupCard: View {
+    let group: MeterGroup
+    let now: Date
+    @ObservedObject var folds: MeterFolds
+
+    private static func count(_ value: Double) -> String {
+        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+    }
+
+    private func amount(_ meter: Meter) -> String {
+        let unit = meter.unit.map { " " + $0 } ?? ""
+        if meter.kind != .window, let limit = meter.limit {
+            return "\(Self.count(meter.value)) / \(Self.count(limit))\(unit)"
+        }
+        return meter.figure(meter.reading(at: now))
+    }
+
+    var body: some View {
+        let head = group.meters[0]
+        let reading = head.reading(at: now)
+        let tone = Tint.level(reading.level)
+        let open = !folds.folded.contains(group.id)
+        Button { folds.toggle(group.id) } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: head.name).font(.dash(21, .bold)).foregroundStyle(Tint.text).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: open ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 14, weight: .bold)).foregroundStyle(Ink.muted)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(tone).frame(width: 10, height: 10)
+                    Text(verbatim: head.value == 0 ? (head.label ?? head.figure(reading))
+                                                   : "\(head.label.map { $0 + " " } ?? "")\(amount(head))")
+                        .font(.dash(26, .heavy)).foregroundStyle(tone).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                if let line = head.plan, !line.isEmpty {
+                    Text(verbatim: line).font(.dash(14, .medium)).foregroundStyle(Ink.muted)
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                }
+                if open {
+                    ForEach(Array(group.meters.dropFirst().enumerated()), id: \.offset) { _, meter in
+                        let r = meter.reading(at: now)
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(verbatim: meter.label ?? meter.name).font(.dash(16, .semibold))
+                                    .foregroundStyle(Tint.secondary).lineLimit(1)
+                                Spacer(minLength: 6)
+                                Text(verbatim: amount(meter)).font(.dash(17, .bold)).foregroundStyle(Tint.text)
+                                    .monospacedDigit().lineLimit(1)
+                            }
+                            if let left = r.left, meter.limit != nil {
+                                GeometryReader { g in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(Tint.faint)
+                                        Capsule().fill(Tint.level(r.level)).frame(width: g.size.width * min(1, max(0, left)))
+                                    }
+                                }
+                                .frame(height: 6)
+                            }
+                        }
+                    }
+                }
+                if let updated = head.updatedAt {
+                    HStack(spacing: 6) {
+                        if let source = head.reportedBy { Text(verbatim: source).lineLimit(1).truncationMode(.middle) }
+                        Spacer(minLength: 0)
+                        Text(Words.t("Reported %@", Say.ago(updated, now: now))).fixedSize()
+                    }
+                    .font(.dash(13, .medium)).foregroundStyle(Ink.muted)
+                }
+            }
+            .padding(16).plate(tone)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text(verbatim: open ? "−" : "+"))
     }
 }

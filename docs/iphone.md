@@ -345,3 +345,13 @@ The shared editor keeps the last 30 board changes in memory while open. Undo and
 fresh revision for the affected settings. Changing a different preference leaves history intact.
 If the board has changed elsewhere, the editor disables the previous history to avoid replacing
 the incoming layout. Per-iPhone overrides are separate from shared board edits.
+
+## Groups of your own meters
+
+On the limits page, two or more of your own meters that share a `group` ([meters.md](meters.md)) show as one card,
+above the plan limits and in the order their file gives them, rather than as separate bars sorted by how little is
+left. The first meter is the headline, with its `label` and "value / limit"; its dot and figure turn red at its
+critical level, and at a value of 0 the label alone is shown. The first meter's `plan` is the line under it. Each
+other meter is a row: its `label`, "value / limit unit", and a bar of the share reached when it has a `limit`. A tap
+folds the card to its headline and back; the choice is kept on the iPhone. The landscape page lists each group's
+first meter before the plan limits.
