@@ -551,7 +551,8 @@ extension ReportSummaryTests {
             let dates = RemoteStatus.phoneTimeline([report, report], from: now)
             XCTAssertEqual(dates, Array(Set(dates)).sorted())
             XCTAssertEqual(dates.first, now)
-            XCTAssertEqual(dates.last, now + 1800)
+            XCTAssertTrue(dates.contains(now + 1800))
+            XCTAssertTrue(dates.contains(now + RemoteStatus.widgetReadHolds + 1))
             XCTAssertTrue(dates.contains(now + expiry + 1))
             XCTAssertTrue(dates.contains(now + expiry + 601))
             XCTAssertFalse(report.offline(at: now + expiry))
@@ -560,6 +561,23 @@ extension ReportSummaryTests {
         }
         let many = (0..<100).map { mac(String($0), age: Double($0)) }
         XCTAssertLessThanOrEqual(RemoteStatus.phoneTimeline(many, from: now).count, 32)
+    }
+
+    /// Between two reads the widget must not call a Mac silent that was reporting at the last one.
+    func testPhoneWidgetJudgesAsOfItsLastRead() {
+        let read = now
+        let reporting = mac("a", age: 40), silent = mac("b", age: 1200)
+        for minutes in [0.0, 6, 14, 30, 60] {
+            let at = RemoteStatus.widgetMoment(read: read, at: read + minutes * 60)
+            XCTAssertEqual(at, read)
+            XCTAssertFalse(reporting.offline(at: at))
+            XCTAssertTrue(silent.offline(at: at))
+        }
+        // Read too long ago, or "read" in the future: the time it is drawn at.
+        for (r, n) in [(read, read + 3601), (read + 5, read)] {
+            XCTAssertEqual(RemoteStatus.widgetMoment(read: r, at: n), n)
+        }
+        XCTAssertTrue(reporting.offline(at: RemoteStatus.widgetMoment(read: read, at: read + 3601)))
     }
 }
 

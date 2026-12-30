@@ -7,6 +7,8 @@ import WidgetKit
 
 struct MacsEntry: TimelineEntry {
     let date: Date
+    /// The moment the Macs are judged at: the last read, not the redraw (`RemoteStatus.widgetMoment`).
+    let judged: Date
     let content: PhoneWidgetContent?
 
     init(date: Date, snapshot: PhoneSnapshot?, family: WidgetFamily) {
@@ -17,7 +19,9 @@ struct MacsEntry: TimelineEntry {
         case .systemLarge: .large
         default: .accessory
         }
-        content = snapshot.map { PhoneWidgetContent(visible: $0.shown(at: date), at: date, surface: surface) }
+        let judged = snapshot.map { RemoteStatus.widgetMoment(read: $0.written, at: date) } ?? date
+        self.judged = judged
+        content = snapshot.map { PhoneWidgetContent(visible: $0.shown(at: judged), at: judged, surface: surface) }
     }
 }
 
@@ -55,10 +59,10 @@ struct MacsWidgetView: View {
             case (.accessoryCircular, .accessory(let summary)): Circular(summary: summary)
             case (.accessoryRectangular, .accessory(let summary)): Rectangular(summary: summary)
             case (.accessoryInline, .accessory(let summary)): Inline(summary: summary)
-            case (.systemSmall, .home(let macs, let waiting, _)): Small(macs: macs, waiting: waiting, now: entry.date)
-            case (.systemMedium, .home(let macs, _, _)): Medium(macs: macs, now: entry.date)
+            case (.systemSmall, .home(let macs, let waiting, _)): Small(macs: macs, waiting: waiting, now: entry.date, judged: entry.judged)
+            case (.systemMedium, .home(let macs, _, _)): Medium(macs: macs, now: entry.date, judged: entry.judged)
             case (.systemLarge, .home(let macs, let waiting, let meter)):
-                Large(macs: macs, waiting: waiting, meter: meter, now: entry.date)
+                Large(macs: macs, waiting: waiting, meter: meter, now: entry.date, judged: entry.judged)
             default: Empty(family: family)
             }
         }
@@ -103,6 +107,7 @@ private struct Small: View {
     let macs: [RemoteStatus]
     let waiting: Int
     let now: Date
+    let judged: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -111,10 +116,10 @@ private struct Small: View {
                 Text(Words.t("need you")).font(.dash(15, .heavy)).foregroundStyle(Tint.waiting)
                 Spacer(minLength: 0)
                 ForEach(macs, id: \.id) { mac in
-                    MacTitle(mac: mac, now: now, size: 13)
+                    MacTitle(mac: mac, now: now, size: 13, judged: judged)
                 }
             } else if let mac = macs.first {
-                MacCard(mac: mac, now: now)
+                MacCard(mac: mac, now: now, judged: judged)
             } else {
                 Text(Words.t("No visible reports")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
             }
@@ -127,10 +132,11 @@ private struct Small: View {
 private struct Medium: View {
     let macs: [RemoteStatus]
     let now: Date
+    let judged: Date
 
     var body: some View {
         HStack(spacing: 8) {
-            ForEach(macs, id: \.id) { mac in Link(destination: PhoneRoute.device(mac.id).url) { Column(mac: mac, now: now) }.buttonStyle(.plain) }
+            ForEach(macs, id: \.id) { mac in Link(destination: PhoneRoute.device(mac.id).url) { Column(mac: mac, now: now, judged: judged) }.buttonStyle(.plain) }
             if macs.isEmpty {
                 Text(Words.t("No visible reports")).font(.dash(14, .semibold)).foregroundStyle(Tint.secondary)
             }
@@ -142,16 +148,21 @@ private struct Medium: View {
 private struct Column: View {
     let mac: RemoteStatus
     let now: Date
+    let judged: Date
 
     var body: some View {
-        let offline = mac.offline(at: now)
+        let offline = mac.offline(at: judged)
         VStack(alignment: .leading, spacing: 3) {
-            MacTitle(mac: mac, now: now, size: 13)
+            MacTitle(mac: mac, now: now, size: 13, judged: judged)
             if offline {
                 Spacer(minLength: 0)
-                Text(Say.stale(mac, at: now)).font(.dash(16)).foregroundStyle(Tint.secondary)
+                Text(Say.stale(mac, at: judged)).font(.dash(16)).foregroundStyle(Tint.secondary)
                 Text(Say.ago(mac.written, now: now)).font(.dash(11, .medium)).foregroundStyle(Tint.secondary)
             } else {
+                if mac.offline(at: now) {  // the figures are from the last read: say how old
+                    Text(Say.ago(mac.written, now: now)).font(.dash(11, .medium)).foregroundStyle(Tint.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
                 Spacer(minLength: 0)
                 if let s = mac.system {
                     row("CPU", s.cpu, ReportSignal.load(s.cpu).tint)
@@ -187,6 +198,7 @@ private struct Large: View {
     let waiting: Int
     let meter: Meter?
     let now: Date
+    let judged: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -198,7 +210,7 @@ private struct Large: View {
                     GridRow {
                         ForEach(0..<2, id: \.self) { c in
                             let i = r * 2 + c
-                            if i < macs.count { Link(destination: PhoneRoute.device(macs[i].id).url) { Column(mac: macs[i], now: now) }.buttonStyle(.plain) } else { Color.clear }
+                            if i < macs.count { Link(destination: PhoneRoute.device(macs[i].id).url) { Column(mac: macs[i], now: now, judged: judged) }.buttonStyle(.plain) } else { Color.clear }
                         }
                     }
                 }

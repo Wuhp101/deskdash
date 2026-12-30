@@ -215,7 +215,9 @@ Home Screen and StandBy widgets can show device names and are marked privacy sen
 Each Home Screen entry keeps only the rows for its size, plus the total waiting count.
 The large widget can show one meter when no waiting session is reported. Task names stay
 out of the timeline even when the app can show them. See [privacy details](privacy.md#other-macs-the-shared-folder).
-The timeline includes freshness transitions and fallback entries for 30 minutes. These
+A widget judges each Mac as of its own last read, for up to an hour: a Mac that was reporting then keeps its
+figures, with their age once they are over five minutes old, and one that was already silent shows as such.
+The timeline includes freshness transitions and fallback entries for 30 minutes, then a few up to six hours. These
 re-evaluate the same snapshot without claiming a new sync. iOS decides when a widget redraws: usually every 15 to 30 minutes, sooner after the app has been open. The app asks
 iOS for background time to reread the folder, which iOS gives when it sees fit. For figures by the second, open the
 app.

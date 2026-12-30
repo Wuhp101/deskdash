@@ -367,10 +367,21 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
         return result
     }
 
+    /// iOS lets a phone widget read again every 15 to 30 minutes, later at times, and a Mac counts as silent after five.
+    /// Judged at the moment it is drawn, every Mac on the widget went silent a few minutes after each read, whatever
+    /// the Mac did. So a widget judges the Macs as of its last read, for this long, and says how old the figures are.
+    static let widgetReadHolds: TimeInterval = 3600
+
+    /// The moment to judge the Macs at, for a widget drawn at `now` from what was read at `read`.
+    static func widgetMoment(read: Date, at now: Date) -> Date {
+        read <= now && now.timeIntervalSince(read) <= widgetReadHolds ? read : now
+    }
+
     /// Request redraws just after each boundary, even if the next iCloud read is deferred.
     /// Group transitions within the same second and keep the timeline bounded for large fleets.
     static func phoneTimeline(_ visible: [RemoteStatus], from now: Date) -> [Date] {
-        var dates = Set((0...6).map { now + Double($0) * 300 })
+        // Past half an hour only so that the ages keep counting, should iOS not ask for a new timeline.
+        var dates = Set((0...6).map { now + Double($0) * 300 } + [2700, widgetReadHolds + 1, 7200, 10800, 21600].map { now + $0 })
         for mac in visible where mac.plausible(at: now) {
             for delay in [0.0, 600.0] {
                 let cutoff = mac.written + mac.offlineAfter + delay
@@ -379,7 +390,7 @@ struct RemoteStatus: Codable, Equatable, Sendable, Identifiable {
             }
         }
         if dates.count > 32 {
-            return (0...30).map { now + Double($0) * 60 }
+            return ((0...26).map { Double($0) * 60 } + [2700, widgetReadHolds + 1, 7200, 10800, 21600]).map { now + $0 }
         }
         return dates.sorted()
     }

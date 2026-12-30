@@ -139,11 +139,13 @@ struct MacTitle: View {
     let mac: RemoteStatus
     let now: Date
     var size: CGFloat = 17
+    /// The moment to judge the Mac at, where that is not `now` (a widget: `RemoteStatus.widgetMoment`).
+    var judged: Date? = nil
 
     var body: some View {
-        let offline = mac.offline(at: now)
+        let offline = mac.offline(at: judged ?? now)
         HStack(spacing: 6) {
-            ReportMark(mac, at: now).icon(max(12, size * 0.94)).foregroundStyle(offline ? Tint.idle : Tint.up)
+            ReportMark(mac, at: judged ?? now).icon(max(12, size * 0.94)).foregroundStyle(offline ? Tint.idle : Tint.up)
             Text(mac.name).font(.dash(size, .heavy)).foregroundStyle(offline ? Tint.secondary : Tint.text).lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
@@ -158,13 +160,14 @@ struct MacCard: View {
     var big = false
     /// The last 10 minutes of CPU under the rings, where there is room (the display).
     var history = false
+    var judged: Date? = nil
 
     var body: some View {
-        let offline = mac.offline(at: now)
+        let offline = mac.offline(at: judged ?? now)
         let s: CGFloat = big ? 1.6 : 1
         VStack(alignment: .leading, spacing: 8 * s) {
             HStack {
-                MacTitle(mac: mac, now: now, size: 17 * s)
+                MacTitle(mac: mac, now: now, size: 17 * s, judged: judged)
                 Spacer(minLength: 4)
                 if let waiting = mac.reportedActivity?.waiting, waiting > 0, !offline {
                     WaitingBadge(count: waiting, size: 13 * s)
@@ -172,7 +175,7 @@ struct MacCard: View {
             }
             if offline {
                 Spacer(minLength: 0)
-                Text(Say.stale(mac, at: now)).font(.dash(22 * s)).foregroundStyle(Tint.secondary)
+                Text(Say.stale(mac, at: judged ?? now)).font(.dash(22 * s)).foregroundStyle(Tint.secondary)
                 Text(Say.ago(mac.written, now: now)).font(.dash(13 * s, .medium)).foregroundStyle(Tint.secondary)
                 Spacer(minLength: 0)
             } else if let system = mac.system {
@@ -185,6 +188,10 @@ struct MacCard: View {
                 .frame(maxHeight: .infinity)
                 if history {
                     Spark(values: system.cpuHistory, color: ReportSignal.load(system.cpu).tint).frame(height: 34 * s)
+                }
+                if mac.offline(at: now) {
+                    Text(Say.ago(mac.written, now: now)).font(.dash(12 * s, .semibold)).foregroundStyle(Tint.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 // A narrow card drops the temperature before it cuts a figure short.
                 ViewThatFits(in: .horizontal) {
