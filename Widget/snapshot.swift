@@ -3,7 +3,7 @@
 //     sh -c '. scripts/widget-sources.sh; xcrun swiftc -D SNAPSHOT -parse-as-library Widget/Extension/*.swift $WIDGET_SHARED \
 //         Widget/snapshot.swift -o /tmp/widget-snapshot'
 //     /tmp/widget-snapshot OUTDIR [--real] [--meters FILE] [--prefs DIR] [--cost] [--no-track] [--no-gpu] [--macs N] [--offline]
-//         [--english | --language CODE] [--at EPOCH] [PAGE...] [boards]
+//         [--wide-clock] [--english | --language CODE] [--at EPOCH] [PAGE...] [boards]
 //     /tmp/widget-snapshot OUTDIR --no-feed | --empty | --stale    (the empty states: see below)
 //     /tmp/widget-snapshot --welcome-picture FILE                  (the welcome's picture of widgets on a desktop)
 // Sample numbers by default; --real reads this Mac's feed (~/.local/state/deskdash/widgets). --meters FILE puts the
@@ -19,6 +19,7 @@
 // --stale with the sample feed written three hours ago. The words follow macOS's languages (`-AppleLanguages '(zh-Hant)'`
 // draws them in Chinese), --language CODE a table's (Widget/Words/CODE.lproj), --english English. --macs N draws the
 // Macs page with N of the sample Macs (0 to 4; 2 by default), --offline as if none had been heard from for a while.
+// --wide-clock gives the clock pages a live text as wide as macOS can measure one: they must draw as they do without it.
 // --at EPOCH draws the sample at that moment (seconds since 1970) rather than now, so two builds' PNGs can be compared.
 import AppKit
 import SwiftUI
@@ -69,6 +70,7 @@ enum Snapshot {
             at = Double(args[i + 1]).map { Date(timeIntervalSince1970: $0) }
             args.removeSubrange(i...(i + 1))
         }
+        SnapshotClock.wide = args.contains("--wide-clock")  // the live clock measured as endless: every page must still draw
         let names = args.filter { !$0.hasPrefix("--") }
         let out = URL(fileURLWithPath: names.first ?? ".")
         let only = Set(names.dropFirst())

@@ -16,20 +16,55 @@ extension WidgetFeed {
     var zone: TimeZone { timeZone.flatMap(TimeZone.init(identifier:)) ?? .current }
     // WidgetKit can defer a timeline reload. The wall clock and its date must not freeze at
     // the time of a page turn. Keep snapshots deterministic, including the settings previews.
-    func clockText(at date: Date, day: Bool = false) -> Text {
+    /// The time or the day, live. The entry's own text gives the size and the live one is drawn over it: archiving a
+    /// widget, macOS 27.3 can measure a live text as infinitely wide, and one such text among a page's rows gives every
+    /// bar on it an invalid place, which SwiftUI answers by ending the whole widget process (a blank widget).
+    @ViewBuilder
+    func clockText(at date: Date, day: Bool = false) -> some View {
+        let style = clockStyle(day: day)
+        let still = Text(date, format: style)
+        #if SNAPSHOT
+        if SnapshotClock.wide {
+            still.hidden().overlay(alignment: .topLeading) { SnapshotClock.Endless() { Color.clear } }
+        } else {
+            still
+        }
+        #elseif WIDGET_PREVIEW
+        still
+        #else
+        if #available(macOS 15, *) {
+            still.hidden().overlay(alignment: .topLeading) { Text(.currentDate, format: style) }
+        } else {
+            still
+        }
+        #endif
+    }
+
+    private func clockStyle(day: Bool) -> Date.FormatStyle {
         var style: Date.FormatStyle = day ? .dateTime.weekday(.abbreviated).day().month(.abbreviated)
             : .dateTime.hour().minute()
         style.timeZone = zone
         style.locale = day ? locale : Locale(identifier: use24h ? "en-GB" : "en-US")
-        #if !SNAPSHOT && !WIDGET_PREVIEW
-        if #available(macOS 15, *) { return Text(.currentDate, format: style) }
-        #endif
-        return Text(date, format: style)
+        return style
     }
 
     /// Dates and numbers in the words' language (its table's "@locale"), not the Mac's.
     var locale: Locale { Words.locale }
 }
+
+#if SNAPSHOT
+/// For `snapshot --wide-clock`: the live clock as wide as macOS can measure it, which must not reach the page's layout.
+enum SnapshotClock {
+    nonisolated(unsafe) static var wide = false
+
+    struct Endless: Layout {
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            CGSize(width: CGFloat.infinity, height: 10)
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {}
+    }
+}
+#endif
 
 // MARK: clock
 
