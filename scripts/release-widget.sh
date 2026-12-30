@@ -116,6 +116,8 @@ Nothing was built. docs/releasing.md has the one-time setup. To check the build 
   if $check_only; then echo "ready to release deskdash Widgets $version ($build)"; exit 0; fi
 fi
 
+scripts/check-widget-drawing.sh  # a page that cannot be drawn is a blank widget on every Mac this reaches
+
 sdk=$(xcrun --sdk macosx --show-sdk-path)
 toolchain=$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")
 xcode=$(xcodebuild -version | awk '/Build version/ { print $3 }')

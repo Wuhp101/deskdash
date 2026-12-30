@@ -54,6 +54,8 @@ Developer account, certificate and keychain, or publish under the owner's name. 
 
 ## What the script checks and makes
 
+- Draws every widget page and board first (`scripts/check-widget-drawing.sh`) and stops at one that cannot be drawn:
+  on a desktop that is a blank widget.
 - Stops before building if the identity or the notary profile is missing, and says how to set each up.
 - Builds the feeder (`swift build`), the app and the widget extension (`swiftc`, as `scripts/build-widget.sh` does,
   with the App Intents metadata) for arm64 and x86_64, joined with `lipo`; macOS 14 or later.

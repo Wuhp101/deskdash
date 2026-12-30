@@ -122,7 +122,7 @@ struct MeterBar: View {
     var height: CGFloat = 8
 
     var body: some View {
-        GeometryReader { geo in
+        Measured { geo in
             let width = geo.size.width
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.faint)

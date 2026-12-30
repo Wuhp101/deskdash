@@ -140,6 +140,9 @@ rm -rf "$dest"
 ditto "$app" "$dest"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest"
 pluginkit -a "$dest/Contents/PlugIns/DeskDashWidgets.appex" 2>/dev/null || true
+# Once more, now that the extension is known: the App Intents index can read the app before it, finds no intents, and
+# macOS then draws nothing for the widgets with settings (the rotating, board and market ones).
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f -R "$dest"
 pkill -x DeskDashWidgets 2>/dev/null || true  # one macOS started from the old bundle during the copy
 
 # The feeder's own settings, apart from the dock screen's config.json: this Mac is another place.

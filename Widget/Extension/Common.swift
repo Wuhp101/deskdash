@@ -226,6 +226,18 @@ struct Figure: View {
     }
 }
 
+/// A GeometryReader that draws nothing where the layout gave it no real size. SwiftUI ends the process on a view placed
+/// at an endless or undefined point, and a widget whose process ends stays blank: better one bar missing than the page.
+struct Measured<Content: View>: View {
+    @ViewBuilder let content: (GeometryProxy) -> Content
+
+    var body: some View {
+        GeometryReader { geo in
+            if geo.size.width.isFinite, geo.size.height.isFinite { content(geo) }
+        }
+    }
+}
+
 /// A rounded bar filled to `value` (0...1).
 struct FillBar: View {
     let value: Double
@@ -233,7 +245,7 @@ struct FillBar: View {
     var height: CGFloat = 6
 
     var body: some View {
-        GeometryReader { geo in
+        Measured { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.faint)
                 Capsule().fill(color)
@@ -252,7 +264,7 @@ struct AreaChart: View {
     var color = Palette.up
 
     var body: some View {
-        GeometryReader { geo in
+        Measured { geo in
             let points = values.compactMap { $0 }
             let top = max(maximum ?? (points.max() ?? 1), 1e-9)
             let n = max(values.count - 1, 1)
@@ -297,7 +309,7 @@ struct Sparkline: View {
     var color: Color
 
     var body: some View {
-        GeometryReader { geo in
+        Measured { geo in
             if let lo = values.min(), let hi = values.max(), values.count > 1 {
                 let span = max(hi - lo, 1e-12)
                 Path { p in
