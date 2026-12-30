@@ -265,6 +265,7 @@ keeps its own App ID ending in `.widgets` inside that record. Keep both IDs on t
 same iCloud Documents container (`iCloud.BUNDLE_ID`) and keychain group (`TEAM.BUNDLE_ID.shared`).
 The embedded Watch app uses a third identifier, `BUNDLE_ID.watchkitapp`, on the same team.
 It requires no iCloud or shared keychain entitlement. Verify provisioning before distribution.
+`DESKDASH_WITHOUT_WATCH=1` leaves the Watch app out, for a team that has not registered that identifier.
 
 * Run `scripts/testflight.sh --check` for a local arm64 Release archive with sample IDs and signing disabled.
   This checks the app, embedded widget, Watch companion, symbols, languages, metadata, privacy manifests and requested
